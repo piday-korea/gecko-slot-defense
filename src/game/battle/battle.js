@@ -692,6 +692,52 @@ export class Battle
         if (DL[d.t].wall && S.active) S.barrier = this.wallMax();
     }
 
+    // 딜러 칸이 모두 찼는지
+    full ()
+    {
+        return this.S.dl.length >= DEALERS.maxDealers;
+    }
+
+    // 대기 중인 딜러와 같은 종류·같은 ★인 보드 위 딜러들
+    sameOnBoard ()
+    {
+        const P = this.S.pending;
+
+        return P ? this.S.dl.filter((x) => x.t === P.t && x.star === P.star) : [];
+    }
+
+    // 칸이 꽉 찼어도 합체할 수 있으면(같은 딜러·같은 ★이 합체 수만큼 모임) 바로 합체.
+    // 합체할 짝 한 마리의 자리에 새 딜러를 놓고, place()의 합체가 그 짝들을 흡수한다. 합체했으면 true
+    mergePending ()
+    {
+        const S = this.S;
+        const same = this.sameOnBoard();
+
+        if (!S.pending || S.pending.star >= DEALERS.maxStar || same.length < DEALERS.mergeCount - 1) return false;
+
+        this.place(same[0].c, same[0].r);
+
+        return true;
+    }
+
+    // 교체 배치: (c, r) 칸의 딜러를 먹이로 바꾸고 그 자리에 대기 중인 딜러를 놓는다. 받은 먹이를 돌려줌
+    replaceAt (c, r)
+    {
+        const S = this.S;
+        const old = this.occ(c, r);
+
+        if (!S.pending || !old) return 0;
+
+        const food = this.foodOf(old);
+
+        S.food += food;
+        S.dl = S.dl.filter((x) => x !== old);
+        if (S.sel === old) S.sel = null;
+        this.place(c, r);
+
+        return food;
+    }
+
     feedPending ()
     {
         const S = this.S;

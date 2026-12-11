@@ -856,6 +856,9 @@ export class Game extends Scene
             S.pending = { t: r.summon.id, star: r.summon.star };
             S.sel = null;
 
+            // 칸이 꽉 찼어도 같은 딜러·같은 ★이 모여 있으면 바로 합체 (배치 대기 없음)
+            if (this.battle.full()) this.battle.mergePending();
+
             if (r.jackpot) this.jackpot(r.best.symbol === SLOT.jackpotFamily ? '전설!' : '잭팟!');
             else if (r.best.count === 4) { sfx.win(); this.coins(12); }
             else sfx.win();
@@ -1134,14 +1137,15 @@ export class Game extends Scene
         this.gNight.clear();
         this.gTop.clear();
 
-        // 배치할 수 있는 빈 칸 깜빡임
+        // 배치할 수 있는 빈 칸 깜빡임 (칸이 꽉 찼으면 교체할 수 있는 기존 딜러 칸을 분홍으로)
         if (S.pending)
         {
-            const c0 = Math.floor(t * 4) % 2 ? '#ffc04a' : '#ffffff';
+            const full = this.battle.full();
+            const c0 = Math.floor(t * 4) % 2 ? (full ? '#ff4f8b' : '#ffc04a') : '#ffffff';
 
             for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++)
             {
-                if (this.battle.occ(c, r)) continue;
+                if (!full && this.battle.occ(c, r)) continue;
 
                 const x = COLX[c] - 10;
                 const y = LANE[r] - 16;
@@ -1546,7 +1550,9 @@ export class Game extends Scene
             sig = 'p' + S.pending.t + S.pending.star;
             icon = 'rep-' + S.pending.t;
             name = `${speciesName(S.pending.t)} ${'★'.repeat(S.pending.star)}`;
-            desc = `${DEALERS.families[D.family]} · ${DEALERS.origins[D.origin]} · ${D.tip}\n전장 왼쪽 빛나는 칸을 눌러 배치${D.melee ? ' (근접은 오른쪽 칸 추천)' : ''}`;
+            desc = `${DEALERS.families[D.family]} · ${DEALERS.origins[D.origin]} · ${D.tip}\n` +
+                (B.full() ? '칸이 꽉 찼어요 · 기존 딜러를 눌러 교체하거나, 먹이로 바꾸세요' : `전장 왼쪽 빛나는 칸을 눌러 배치${D.melee ? ' (근접은 오른쪽 칸 추천)' : ''}`);
+            sig += B.full() ? 'f' : '';
             btns = [ [ `먹이로 · +${D.food * DEALERS.foodMult[S.pending.star - 1]}`, () => { B.feedPending(); this.autoNext(); } ] ];
         }
         else if (S.sel === 'hero')
@@ -1632,6 +1638,7 @@ export class Game extends Scene
             if (S.pending)
             {
                 if (!B.occ(c, r)) { B.place(c, r); this.autoNext(); }
+                else if (B.full()) this.openSwapDealer(c, r);
                 else { this.showBanner('이미 자리가 찼어요'); sfx.no(); }
 
                 return;
@@ -1644,7 +1651,7 @@ export class Game extends Scene
 
         if (S.pending)
         {
-            this.showBanner(S.dl.length >= DEALERS.maxDealers ? '진형이 가득 찼어요 · 먹이로 주세요' : '빛나는 칸을 눌러 배치해요');
+            this.showBanner(B.full() ? '기존 딜러를 눌러 교체하거나, 먹이로 바꾸세요' : '빛나는 칸을 눌러 배치해요');
 
             return;
         }
@@ -1723,6 +1730,34 @@ export class Game extends Scene
                 this.add.text(cw / 2, 124, K.tip, { fontFamily: FONT, fontSize: '12px', color: C.mut, align: 'center', lineSpacing: 3, wordWrap: { width: cw - 16, useAdvancedWrap: true } }).setOrigin(0.5, 0)
             ]);
         });
+    }
+
+    // 딜러 칸이 꽉 찼을 때 교체 배치 확인: (c, r) 칸의 딜러를 먹이로 바꾸고 그 자리에 새 딜러
+    openSwapDealer (c, r)
+    {
+        const S = this.S;
+        const B = this.battle;
+        const old = B.occ(c, r);
+
+        if (!old || !S.pending || this.modal) return;
+
+        const was = S.paused;
+        const m = this.openModal(520, 230);
+        const oldName = `${speciesName(old.t)} ${'★'.repeat(old.star)}`;
+        const newName = `${speciesName(S.pending.t)} ${'★'.repeat(S.pending.star)}`;
+        const done = () => { S.paused = was; this.closeModal(); };
+
+        S.paused = true;
+        this.text(m.c, m.x + 24, m.y + 22, '딜러 교체', 23, C.amb, { big: true });
+        this.text(m.c, m.x + 24, m.y + 62, `${oldName}을(를) 먹이(+${B.foodOf(old)})로 바꾸고 교체할까요?\n그 자리에 ${newName}이(가) 들어가요.`, 14, C.ink, { shadow: 0, wrap: 470 });
+        this.button(m.x + 24, m.y + 152, 220, 52, '교체', () =>
+        {
+            const food = B.replaceAt(c, r);
+
+            done();
+            this.showBanner(`교체! 먹이 +${food}`);
+        }, { parent: m.c, size: 16, color: '#2a1700', bg: 0xffc04a });
+        this.button(m.x + 256, m.y + 152, 140, 52, '취소', done, { parent: m.c, size: 16 });
     }
 
     // 스킬 칸이 가득 찼을 때 바꿀 칸 고르기 (v4 openReplace)
