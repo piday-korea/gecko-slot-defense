@@ -10,6 +10,7 @@ import BATTLE from '../../data/battle.json';
 import { SLOT } from '../slot/slotLogic';
 import { sfx } from '../audio/sfx';
 import { SV, saveSV, need, stageName } from '../save';
+import { grantRunCoins, recordBest } from '../morph/morphLogic';
 
 // 전장 좌표 (v4와 같음): 전장 크기, 땅 높이, 줄 3개, 배치 칸 3열, 크레 위치, 둥지 앞, 곤충 나오는 곳
 export const FW = 224;
@@ -124,12 +125,12 @@ export class Battle
         };
     }
 
-    // 크레 공격 배수: 레벨, 뉴칼레도니아 시너지, 밤의 사냥꾼, 각성
+    // 크레 공격 배수: 레벨, 모프 교체 누적 보너스, 뉴칼레도니아 시너지, 밤의 사냥꾼, 각성
     heroMult ()
     {
         const S = this.S;
         const SY = this.SY;
-        let m = (1 + SV.lv * BATTLE.hero.perLevel) * (SY.nc >= 3 ? SYN.ncHero3 : SY.nc >= 2 ? SYN.ncHero2 : 1);
+        let m = (1 + SV.lv * BATTLE.hero.perLevel) * (1 + (SV.bonus || 0)) * (SY.nc >= 3 ? SYN.ncHero3 : SY.nc >= 2 ? SYN.ncHero2 : 1);
         const n = S.sk.find((s) => s.k === 'night');
 
         if (n && this.isNight()) m *= 1 + SK.night.bonusPerLevel * n.lv;
@@ -842,8 +843,11 @@ export class Battle
         if (SV.lv >= max) SV.exp = 0;
         SV.runs++;
         SV.best = Math.max(SV.best, cleared);
+        recordBest();
+        const mc = grantRunCoins(cleared, win);
+
         saveSV();
 
-        this.h.onEnd({ win, lost: S.nest <= 0, rows, tot, before, after: SV.lv, grew: stageName(SV.lv) !== beforeStage });
+        this.h.onEnd({ win, lost: S.nest <= 0, rows, tot, before, after: SV.lv, grew: stageName(SV.lv) !== beforeStage, coins: mc.coins, gift: mc.gift });
     }
 }

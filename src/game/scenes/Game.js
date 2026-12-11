@@ -4,7 +4,10 @@ import { initSound, isMuted, setMuted, sfx, startTick, stopTick } from '../audio
 import { SLOT, genGrid, resolveSpin, spinCost, symbolLabel, randomSymbol } from '../slot/slotLogic';
 import { Battle, DL, SK, EN, FW, FH, LANE, COLX, HXC, FRONT, cx, speciesName } from '../battle/battle';
 import { bugColor } from '../art/pixelArt';
-import { SV, need, stageName } from '../save';
+import { SV, need, stageName, stageIndex } from '../save';
+import { heroKey, heroIconKey } from '../art/morphArt';
+import { morphName, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
+import { openMorphSlot, openDex } from './morphScreens';
 import DEALERS from '../../data/dealers.json';
 import SKILLS from '../../data/skills.json';
 import WAVES from '../../data/waves.json';
@@ -957,7 +960,8 @@ export class Game extends Scene
     }
 
     // v4 jackpot: 전구 빠르게, 캐비닛 번쩍, 화면 흔들림, 큰 글자, 코인
-    jackpot (label)
+    // at = { x, y } 동전이 튀는 곳(생략하면 파충류 슬롯 릴 창 가운데)
+    jackpot (label, at)
     {
         this.jackpotOn = true;
         sfx.jackpot();
@@ -986,14 +990,12 @@ export class Game extends Scene
             }
         });
 
-        this.coins(36);
+        this.coins(36, at && at.x, at && at.y);
     }
 
-    // 동전 튀기기
-    coins (n)
+    // 동전 튀기기 (x0, y0 생략하면 릴 창 가운데에서)
+    coins (n, x0 = MACH_X + WIN_W / 2, y0 = WIN_Y + WIN_H / 2)
     {
-        const x0 = MACH_X + WIN_W / 2;
-        const y0 = WIN_Y + WIN_H / 2;
 
         for (let i = 0; i < n; i++)
         {
@@ -1215,7 +1217,7 @@ export class Game extends Scene
 
         // 크레
         const frog = S.frog ? 1 : 0;
-        const hkey = `hero-${frog}-${S.sq > 0 ? 1 : 0}`;
+        const hkey = heroKey(SV.morph, stageIndex(SV.lv), frog, S.sq > 0 ? 1 : 0);
         const hs = this.texSize(hkey);
         const hf = Math.floor(t * 3) % 2;
         let hx = HXC - hs.w / 2;
@@ -1338,7 +1340,7 @@ export class Game extends Scene
 
         for (const b of h.bugs) this.spr('bugr-' + b.t, Math.round(b.x), Math.round(b.y - 4 + Math.sin(b.x / 6) * 2), 2500);
 
-        const hkey = `hero-${S.frog ? 1 : 0}-0`;
+        const hkey = heroKey(SV.morph, stageIndex(SV.lv), S.frog ? 1 : 0, 0);
         const hs = this.texSize(hkey);
 
         this.spr(hkey, Math.round(cxh - hs.w / 2), FH - hs.h - 4, 2500);
@@ -1549,11 +1551,11 @@ export class Game extends Scene
         }
         else if (S.sel === 'hero')
         {
-            icon = 'heroicon-' + (S.frog ? 1 : 0);
+            icon = heroIconKey(SV.morph, stageIndex(SV.lv), S.frog ? 1 : 0);
             name = `${S.frog ? '프로그버트' : '크레'} Lv.${SV.lv} · ${stageName(SV.lv)}`;
-            desc = `모프 노멀 · 공격력 ${(BATTLE.hero.damage * B.heroMult()).toFixed(1)}${S.awakeT > 0 ? ' · 각성 중' : ''} · 둥지 앞 고정`;
-            sig = 'h' + name + desc;
-            btns = [ [ '닫기', () => { S.sel = null; } ] ];
+            desc = `모프 ${morphName(SV.morph)} · 공격력 ${(BATTLE.hero.damage * B.heroMult()).toFixed(1)}${SV.bonus ? ` (누적 보너스 +${(SV.bonus * 100).toFixed(1)}%)` : ''}${S.awakeT > 0 ? ' · 각성 중' : ''} · 둥지 앞 고정`;
+            sig = 'h' + icon + name + desc;
+            btns = [ [ '도감', () => openDex(this, { canSwap: false }) ], [ '닫기', () => { S.sel = null; } ] ];
         }
         else if (S.sel)
         {
@@ -1753,11 +1755,14 @@ export class Game extends Scene
     }
 
     // 판 끝 정산 화면 (v4 endRun): 게임오버 / 승리 / 판 종료
-    showEnd (r)
+    // 모프 슬롯·도감에서 돌아올 때도 다시 부른다(again = true면 소리 없이)
+    showEnd (r, again)
     {
         if (this.modal) { this.modal.destroy(); this.modal = null; }
+        this.lastEnd = r;
 
-        const mh = 256 + r.rows.length * 24 + (r.grew ? 26 : 0);
+        const open = slotOpen();
+        const mh = 316 + r.rows.length * 24 + (r.grew ? 26 : 0) + (r.gift ? 22 : 0);
         const m = this.openModal(560, mh);
         const x0 = m.x + 28;
         const x1 = m.x + 380;
@@ -1789,18 +1794,43 @@ export class Game extends Scene
             y += 26;
         }
 
-        const morph = SV.lv >= BATTLE.levels.max
-            ? `성체 Lv.${BATTLE.levels.max} 달성! 모프 슬롯이 열릴 자리예요 (다음 단계에서 구현).`
-            : `성체 Lv.${BATTLE.levels.max}이 되면 모프 슬롯이 열려요. 최고 기록 ${SV.best}웨이브 · ${SV.runs}판째`;
+        // 모프: 지금 모프·누적 보너스, 모프 코인, 해금 안내 (v4에서 "모프 슬롯이 열릴 자리"였던 곳)
+        const bonus = SV.bonus ? ` · 누적 보너스 +${(SV.bonus * 100).toFixed(1)}%` : '';
 
-        this.text(m.c, x0, y, morph, 12, C.mut, { shadow: 0, wrap: 500 });
+        this.text(m.c, x0, y, `지금 크레: ${morphName(SV.morph)} Lv.${SV.lv} · ${stageName(SV.lv)}${bonus}`, 13, C.ink, { shadow: 0 });
+        y += 22;
+        this.text(m.c, x0, y, `모프 코인 ${SV.coins} (이번 판 +${r.coins || 0})`, 13, C.amb, { shadow: 0 });
+        y += 22;
 
-        this.button(x0, m.y + mh - 66, 140, 44, '다시 하기', () =>
+        if (r.gift)
+        {
+            this.text(m.c, x0, y, `성체 달성! 모프 슬롯이 열렸어요 · 선물 모프 코인 +${r.gift}`, 13, '#9be36b', { shadow: 0 });
+            y += 22;
+        }
+
+        const note = open
+            ? '모프 슬롯에서 같은 모프 3개를 맞추면 그 모프를 얻어요.'
+            : `성체(Lv.${UNLOCK_LV})가 되면 모프 슬롯이 열려요. 최고 기록 ${SV.best}웨이브 · ${SV.runs}판째`;
+
+        this.text(m.c, x0, y, note, 12, C.mut, { shadow: 0, wrap: 500 });
+
+        const by = m.y + mh - 66;
+
+        this.button(x0, by, 140, 44, '다시 하기', () =>
         {
             this.closeModal();
             this.startRun();
         }, { parent: m.c, size: 15, color: '#2a1700', bg: 0xffc04a });
 
-        if (r.after > r.before) this.time.delayedCall(300, () => sfx.lvl());
+        const back = () => this.showEnd(r, true);
+        const slotBtn = this.button(x0 + 150, by, 150, 44, open ? '모프 슬롯' : '모프 슬롯 (잠김)', () => openMorphSlot(this, back), {
+            parent: m.c, size: 15, color: '#ffffff', bg: 0x7a2e5a
+        });
+
+        slotBtn.setEnabled(open);
+        this.button(x0 + 310, by, 100, 44, '도감', () => openDex(this, { canSwap: true, back }), { parent: m.c, size: 15 });
+
+        if (!again && r.after > r.before) this.time.delayedCall(300, () => sfx.lvl());
     }
 }
+
