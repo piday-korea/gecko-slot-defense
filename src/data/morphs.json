@@ -1,0 +1,47 @@
+{
+  "_설명": "모프 가챠(모프 슬롯)와 모프 교체 숫자. 기획서 7장 1번(모프 가챠 재화)이 정해질 때까지 임시값이다.",
+
+  "startMorph": "normal",
+  "_unlockStage": "이 성장 단계(battle.json stages의 이름)에 들어서면 모프 슬롯이 열린다",
+  "unlockStage": "성체",
+
+  "_grades": "등급 순서(낮음 → 높음). chance = 한 번 돌릴 때 이 등급 모프가 3개 맞을 확률(%). 같은 등급 안에서는 모프끼리 똑같이 나눈다. color = 테두리·빛 색",
+  "grades": [
+    { "id": "common",    "name": "일반",   "chance": 30,  "color": "#b9b2a6" },
+    { "id": "rare",      "name": "레어",   "chance": 16,  "color": "#4fa3ff" },
+    { "id": "epic",      "name": "에픽",   "chance": 9,   "color": "#b469ff" },
+    { "id": "unique",    "name": "유니크", "chance": 3.5, "color": "#ffd23f" },
+    { "id": "legendary", "name": "전설",   "chance": 1.2, "color": "#ff8a2a" },
+    { "id": "mythic",    "name": "신화",   "chance": 0.3, "color": "#ff3b6b" }
+  ],
+  "_missChance": "3개가 맞지 않을 확률(%). 위 등급 확률과 합치면 100",
+  "missChance": 40,
+
+  "morphs": [
+    { "id": "normal",        "name": "노멀",       "grade": "common" },
+    { "id": "superdal",      "name": "슈퍼달마시안", "grade": "common" },
+    { "id": "cappuccino",    "name": "카푸치노",   "grade": "rare" },
+    { "id": "sable",         "name": "세이블",     "grade": "rare" },
+    { "id": "lilly",         "name": "릴리화이트", "grade": "rare" },
+    { "id": "axanthic",      "name": "아잔틱",     "grade": "epic" },
+    { "id": "choco",         "name": "초초",       "grade": "epic" },
+    { "id": "lillysable",    "name": "릴리세이블", "grade": "epic" },
+    { "id": "frappuccino",   "name": "프라푸치노", "grade": "epic" },
+    { "id": "lillyaxanthic", "name": "릴리아잔틱", "grade": "unique" },
+    { "id": "lillychoco",    "name": "릴리초초",   "grade": "unique" },
+    { "id": "pied",          "name": "파이드",     "grade": "legendary" },
+    { "id": "pixel",         "name": "픽셀",       "grade": "legendary" },
+    { "id": "albino",        "name": "알비노",     "grade": "mythic" }
+  ],
+
+  "_coins": "모프 코인(임시 가챠 재화). 판이 끝날 때 버틴 웨이브 1개당 perWave, 승리하면 win 추가. 성체 첫 달성 선물 unlockGift. 이미 가진 모프가 나오면 dupRefund 돌려줌",
+  "coins": { "perWave": 1, "win": 10, "unlockGift": 30, "dupRefund": 3 },
+  "spinCost": 10,
+
+  "_carryPerLevel": "성체일 때 교체하면 (교체 직전 레벨 × carryPerLevel)을 크레 공격력 누적 보너스에 더한다. 0.003 = 레벨당 0.3%",
+  "carryPerLevel": 0.003,
+
+  "_test": "주소 뒤에 ?test=adult 를 붙이면 크레를 testLevel로, 모프 코인을 testCoins로 맞춘다(확인용)",
+  "testLevel": 71,
+  "testCoins": 100
+}

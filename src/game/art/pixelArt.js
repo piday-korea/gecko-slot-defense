@@ -5,7 +5,7 @@ import SKILLS from '../../data/skills.json';
 
 const OUT = '#120a06';
 
-const SPRITES = {
+export const SPRITES = {
   GECKO:["...........c.c..","..........ccccc.",".........bbbbbb.","t.......bbbbkbbb","t..bbbbbbbbbbbbb",".tbbbsbbbsbbbll.","..tbbbbbbbbbll..","...d.d....d.d...","..d...d..d...d.."],
   KNOB:["................","................",".........bbbbbb.","........bbbbkbbb","...bbbbbbbbbbbbb",".nnbsbbbsbbbbll.","nnnbbbbbbbbbll..","...d.d....d.d...","..d...d..d...d.."],
   LIZ:["..........ssss..",".........sbbbbs.","tt....ssbbbbkbbb",".ttbbbbbbbbbbbbb","..tbbsbbsbbbbll.","...bbbbbbbbbll..","...d.d....d.d...","..d...d..d...d.."],
@@ -34,7 +34,7 @@ const BPAL = {
 };
 
 // 캔버스에 도트 그림 그리기 (외곽선 포함). sc = 한 픽셀 크기, flip = 좌우 뒤집기
-function sprite(rows,pal,sc,flip){sc=sc||1;const h=rows.length,w=Math.max(...rows.map(r=>r.length)),c=document.createElement('canvas');c.width=(w+2)*sc;c.height=(h+2)*sc;const g=c.getContext('2d');
+export function sprite(rows,pal,sc,flip){sc=sc||1;const h=rows.length,w=Math.max(...rows.map(r=>r.length)),c=document.createElement('canvas');c.width=(w+2)*sc;c.height=(h+2)*sc;const g=c.getContext('2d');
   const op=(x,y)=>y>=0&&y<h&&x>=0&&x<w&&rows[y][x]&&rows[y][x]!=='.'&&pal[rows[y][x]];const X=x=>flip?w-1-x:x;
   g.fillStyle=OUT;for(let y=-1;y<=h;y++)for(let x=-1;x<=w;x++)if(!op(x,y)&&(op(x-1,y)||op(x+1,y)||op(x,y-1)||op(x,y+1)))g.fillRect((X(x)+1)*sc,(y+1)*sc,sc,sc);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(op(x,y)){g.fillStyle=pal[rows[y][x]];g.fillRect((X(x)+1)*sc,(y+1)*sc,sc,sc)}return c}
@@ -91,9 +91,9 @@ function bakeField ()
 }
 
 // 걷는 모습 두 번째 프레임: 다리 줄을 한 칸 밀기 (v4 legs2 / shiftLegs), 꼬리 없애기 (프로그버트)
-const legs2=rows=>rows.map(r=>/^[.d]+$/.test(r)&&r.includes('d')?'.'+r.slice(0,-1):r);
+export const legs2=rows=>rows.map(r=>/^[.d]+$/.test(r)&&r.includes('d')?'.'+r.slice(0,-1):r);
 const shiftLegs=rows=>rows.map(r=>/^[.l]+$/.test(r)?'.'+r.slice(0,-1):r);
-const noTail=r=>r.map(s=>s.replace(/t/g,'.'));
+export const noTail=r=>r.map(s=>s.replace(/t/g,'.'));
 const BOSS_BUGS = ['stag', 'man'];
 
 // 곤충이 죽을 때 튀는 조각 색
@@ -113,7 +113,7 @@ function skillIcon(k){const c=document.createElement('canvas');c.width=c.height=
 
 // 슬롯 심볼(sym-키), 파충류 종류(rep-키), 전장 배경(field-bg) 텍스처를 등록한다.
 // 전장용: 딜러(dl-키-0/1), 곤충(bug-키-0/1), 사냥 보너스용 뒤집힌 곤충(bugr-키),
-// 크레(hero-0/1-0/1: 프로그버트 여부-프레임), 크레 아이콘(heroicon-0/1), 꼬리 미끼(tail), 스킬 아이콘(skill-키)
+// 꼬리 미끼(tail). 크레(모프·성장 단계별)는 art/morphArt.js가 등록한다, 스킬 아이콘(skill-키)
 export function registerTextures (scene)
 {
   const add = (key, canvas) => { if (!scene.textures.exists(key)) scene.textures.addCanvas(key, canvas); };
@@ -130,15 +130,6 @@ export function registerTextures (scene)
   for (const k in DL) { const r = SPRITES[DL[k].sp]; add(`dl-${k}-0`, sprite(r, DL[k].p)); add(`dl-${k}-1`, sprite(legs2(r), DL[k].p)); }
   for (const k in BUG) { const sc = BOSS_BUGS.includes(k) ? 2 : 1; add(`bug-${k}-0`, sprite(BUG[k], BPAL[k], sc)); add(`bug-${k}-1`, sprite(shiftLegs(BUG[k]), BPAL[k], sc)); }
   for (const k of ['cri', 'mw', 'silk', 'gold', 'man']) add('bugr-' + k, sprite(BUG[k], BPAL[k], 1, true));
-  for (const frog of [0, 1]) for (const f of [0, 1])
-  {
-    let r = f ? legs2(SPRITES.GECKO) : SPRITES.GECKO;
-
-    if (frog) r = noTail(r);
-    add(`hero-${frog}-${f}`, sprite(r, HERO, 2));
-  }
-  add('heroicon-0', sprite(SPRITES.GECKO, HERO, 3));
-  add('heroicon-1', sprite(noTail(SPRITES.GECKO), HERO, 3));
   add('tail', sprite(["tt....","..ttt.","....tt"], { t: '#a06c36' }, 2));
   for (const k in SKILL_COLOR) add('skill-' + k, skillIcon(k));
 }
