@@ -7,3 +7,4 @@
 | Galmuri11, Galmuri14 글꼴 | 화면 글자 | [Galmuri](https://github.com/quiple/galmuri) (Lee Minseo), npm `galmuri` 패키지 | SIL Open Font License 1.1 |
 | 크레 성장 단계(베이비·아성체·준성체·성체) × 모프 14종 도트 그림, 도감 실루엣 | 전장의 크레, 크레 정보, 모프 슬롯 릴, 모프 도감 | 기존 크레 도트 그림을 바탕으로 자체 제작. 코드(`src/game/art/morphArt.js`)로 그림 | 이 프로젝트 소유 |
 | 보조 딜러 도감 실루엣(아직 못 뽑은 딜러) | 도감 딜러 탭 | 기존 파충류 도트 그림을 검은색으로 칠해 자체 제작. 코드(`src/game/art/pixelArt.js`)로 그림 | 이 프로젝트 소유 |
+| 앱 아이콘(`public/icons/*.png`) | 홈 화면에 추가했을 때 아이콘 | 기존 크레(노멀 모프 성체) 도트 그림을 코드로 크게 그려 PNG로 저장해 자체 제작 | 이 프로젝트 소유 |

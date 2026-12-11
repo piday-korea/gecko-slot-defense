@@ -37,7 +37,8 @@ npm run dev
 
 ```
 gecko-slot-defense/
-├── index.html                  # 게임 입구 페이지
+├── index.html                  # 게임 입구 페이지 (세로 안내·아이폰 홈 화면 안내 포함)
+├── public/                     # 그대로 복사되는 파일: manifest.webmanifest(홈 화면 앱 설정), icons/(앱 아이콘)
 ├── package.json / vite.config.js
 ├── src/
 │   ├── main.js                 # 게임 시작
@@ -49,7 +50,8 @@ gecko-slot-defense/
 │   │   ├── skills.json         # 크레 스킬
 │   │   └── battle.json         # 둥지·크레 공격·각성·사냥 보너스·정산
 │   └── game/
-│       ├── main.js             # 게임 설정 (1280x720 가로, 화면 크기에 맞춤)
+│       ├── main.js             # 게임 설정 (높이 720, 가로는 화면 비율에 맞춰 1280~1680)
+│       ├── screen.js           # 폰 화면 맞추기 (꽉 채우기·전체 화면·세로일 때 멈춤)
 │       ├── fonts.js            # 도트 글꼴(Galmuri) 불러오기
 │       ├── slot/slotLogic.js   # 슬롯 규칙 (릴 결과·당첨·보상)
 │       ├── battle/battle.js    # 전투 규칙 (웨이브·곤충·딜러·스킬·사냥 보너스·정산)
