@@ -17,19 +17,36 @@
 
 ## 실행 방법
 
-빌드 과정 없이 브라우저에서 바로 열립니다.
+Phaser 4 + Vite(JavaScript)로 만듭니다. 처음 한 번 Node.js(22 이상)를 설치한 뒤:
 
-- 루트의 `index.html`을 열면 최신 프로토타입(v4)으로 이동합니다.
-- 또는 `prototype/gecko-slot-defense-v4-landscape.html`을 직접 열어도 됩니다.
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+`npm run dev` 후 터미널에 나오는 주소(보통 http://localhost:5173)를 열면 게임이 뜹니다.
+배포용 파일은 `npm run build`로 `dist/` 폴더에 만들어집니다.
+
+- `main` 브랜치에 Merge되면 GitHub Actions가 자동으로 빌드해 GitHub Pages에 올립니다.
+- 예전 프로토타입은 배포 주소 뒤에 `/prototype/`을 붙이면 열립니다.
 
 ## 폴더 구조
 
 ```
 gecko-slot-defense/
-├── index.html                  # 최신 프로토타입(v4)으로 바로 이동
-├── README.md                   # 이 문서
+├── index.html                  # 게임 입구 페이지
+├── package.json / vite.config.js
+├── src/
+│   ├── main.js                 # 게임 시작
+│   └── game/
+│       ├── main.js             # 게임 설정 (1280x720 가로, 화면 크기에 맞춤)
+│       └── scenes/             # Boot(로딩) → Title(제목) → Game(게임)
+├── .github/workflows/deploy.yml  # GitHub Pages 자동 배포
 ├── prototype/
-│   └── gecko-slot-defense-v4-landscape.html   # 최신 프로토타입 (가로 화면, 단일 HTML)
+│   └── gecko-slot-defense-v4-landscape.html   # 참고용 프로토타입 (단일 HTML)
 ├── docs/
 │   └── GAME_DESIGN.md          # 확정 기획서 (작업 기준 문서)
 └── research/
