@@ -1,6 +1,8 @@
 import { Scene } from 'phaser';
+import { loadFonts } from '../fonts';
+import { registerTextures } from '../art/pixelArt';
 
-// 로딩 씬: 그림·소리를 불러오는 동안 진행 막대를 보여 주고, 끝나면 제목 화면으로 간다.
+// 로딩 씬: 그림·글꼴을 준비하는 동안 진행 막대를 보여 주고, 끝나면 제목 화면으로 간다.
 export class Boot extends Scene
 {
     constructor ()
@@ -25,6 +27,8 @@ export class Boot extends Scene
 
     create ()
     {
-        this.scene.start('Title');
+        // 도트 그림을 텍스처로 만들고, 글꼴이 준비되면 제목 화면으로 간다.
+        registerTextures(this);
+        loadFonts().then(() => this.scene.start('Title'));
     }
 }
