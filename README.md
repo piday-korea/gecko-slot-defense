@@ -42,14 +42,21 @@ gecko-slot-defense/
 ├── src/
 │   ├── main.js                 # 게임 시작
 │   ├── data/
-│   │   └── slot.json           # 슬롯 확률·당첨표·가격 (밸런스 숫자는 여기)
+│   │   ├── slot.json           # 슬롯 확률·당첨표·가격 (밸런스 숫자는 여기)
+│   │   ├── enemies.json        # 곤충 체력·속도·골드
+│   │   ├── waves.json          # 웨이브 구성 규칙 (임시값)
+│   │   ├── dealers.json        # 보조 딜러 능력치·★·시너지
+│   │   ├── skills.json         # 크레 스킬
+│   │   └── battle.json         # 둥지·크레 공격·각성·사냥 보너스·정산
 │   └── game/
 │       ├── main.js             # 게임 설정 (1280x720 가로, 화면 크기에 맞춤)
 │       ├── fonts.js            # 도트 글꼴(Galmuri) 불러오기
 │       ├── slot/slotLogic.js   # 슬롯 규칙 (릴 결과·당첨·보상)
+│       ├── battle/battle.js    # 전투 규칙 (웨이브·곤충·딜러·스킬·사냥 보너스·정산)
+│       ├── save.js             # 크레 레벨 저장 (localStorage)
 │       ├── art/pixelArt.js     # 도트 그림 데이터
 │       ├── audio/sfx.js        # 효과음 (코드로 만든 소리)
-│       └── scenes/             # Boot(로딩) → Title(제목) → Game(슬롯 화면)
+│       └── scenes/             # Boot(로딩) → Title(제목) → Game(슬롯 + 전투)
 ├── assets/CREDITS.md           # 그림·소리·글꼴 출처
 ├── .github/workflows/deploy.yml  # GitHub Pages 자동 배포
 ├── prototype/

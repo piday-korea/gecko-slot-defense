@@ -1,0 +1,849 @@
+// 디펜스 전투 규칙: 웨이브·곤충·둥지·보조 딜러·크레 공격·스킬·사냥 보너스·판 정산.
+// v4 프로토타입(prototype/gecko-slot-defense-v4-landscape.html)의 전투 코드와 같은 규칙이다.
+// 화면 그리기는 하지 않는다. 연출(알림 글자·소리·번쩍임 등)은 씬이 넘겨 준 hooks로 부탁한다.
+// 숫자는 전부 src/data/*.json에서 읽는다. 좌표는 v4와 같은 224×126 전장 좌표.
+import ENEMIES from '../../data/enemies.json';
+import WAVES from '../../data/waves.json';
+import DEALERS from '../../data/dealers.json';
+import SKILLS from '../../data/skills.json';
+import BATTLE from '../../data/battle.json';
+import { SLOT } from '../slot/slotLogic';
+import { sfx } from '../audio/sfx';
+import { SV, saveSV, need, stageName } from '../save';
+
+// 전장 좌표 (v4와 같음): 전장 크기, 땅 높이, 줄 3개, 배치 칸 3열, 크레 위치, 둥지 앞, 곤충 나오는 곳
+export const FW = 224;
+export const FH = 126;
+export const LANE = [ 86, 104, 122 ];
+export const COLX = [ 22, 42, 62 ];
+export const HXC = 86;
+export const FRONT = 102;
+const SPAWNX = 218;
+
+export const DL = DEALERS.dealers;
+export const SK = SKILLS.skills;
+export const EN = ENEMIES;
+const SYN = DEALERS.synergy;
+const HUNT = BATTLE.hunt;
+
+export const speciesName = (id) =>
+{
+    for (const f in SLOT.summon)
+    {
+        const s = SLOT.summon[f].find((x) => x.id === id);
+
+        if (s) return s.name;
+    }
+
+    return id;
+};
+
+// 비중대로 하나 뽑기 (table[k]가 숫자이거나 weight를 가진 객체)
+function wpick (table)
+{
+    const w = (k) => (typeof table[k] === 'number' ? table[k] : table[k].weight);
+    let tot = 0;
+
+    for (const k in table) tot += w(k);
+
+    let r = Math.random() * tot;
+
+    for (const k in table)
+    {
+        r -= w(k);
+        if (r < 0) return k;
+    }
+
+    return Object.keys(table)[0];
+}
+
+export const cx = (e) => e.x + e.w / 2;
+export const cy = (e) => e.y - e.h / 2;
+
+export class Battle
+{
+    // hooks: banner(t), flash(color, alpha), shake(field), jackpot(label), openReplace(k, lv),
+    //        onEnd(result), size(bugKey) → {w, h}, bugColor(bugKey)
+    constructor (hooks)
+    {
+        this.h = hooks;
+        this.S = null;
+        this.SY = null;
+    }
+
+    // ---------- 판 시작 ----------
+    newRun ()
+    {
+        const old = this.S;
+
+        this.S = {
+            gold: SLOT.startGold, sf: BATTLE.startSuperfood, nest: BATTLE.nestHp, barrier: 0, wave: 0, active: false,
+            queue: [], spawnT: 0, breakT: -1, en: [], dl: [], sk: [], pr: [], kills: 0, food: 0,
+            speed: old ? old.speed : BATTLE.speeds[0], paused: false, over: false, frog: false, pending: null, sel: null,
+            heroCd: 0, fx: [], fl: [], spins: 0, t: 0, sq: 0, jump: null, decoy: 0, chewT: 0, awakeT: 0,
+            fs: 0, fsMult: 1, fsGold: 0, hunt: null
+        };
+        this.SY = this.synergy();
+
+        return this.S;
+    }
+
+    isNight ()
+    {
+        return this.S.wave > 0 && this.S.wave % WAVES.nightEvery === 0;
+    }
+
+    // 시너지 계산 (계열 수, 출신지 종류 수, 도마뱀 둥지 보호)
+    synergy ()
+    {
+        const fam = {};
+        const org = {};
+        let guard = 0;
+
+        for (const d of this.S.dl)
+        {
+            const D = DL[d.t];
+
+            fam[D.family] = (fam[D.family] || 0) + 1;
+            (org[D.origin] = org[D.origin] || new Set()).add(d.t);
+            if (D.family === 'lz') guard += SYN.lizardGuardPerStar * d.star;
+        }
+
+        const oc = (o) => (org[o] ? org[o].size : 0) + (o === 'nc' ? 1 : 0);
+        const need2 = SYN.originNeeded;
+
+        return {
+            fam,
+            nc: oc('nc'),
+            au: oc('au') >= need2,
+            af: oc('af') >= need2,
+            am: oc('am') >= need2,
+            as: oc('as') >= need2,
+            guard: Math.min(SYN.maxGuard, guard),
+            famM: (f) => ((fam[f] || 0) >= 4 ? SYN.family4 : (fam[f] || 0) >= 2 ? SYN.family2 : 1)
+        };
+    }
+
+    // 크레 공격 배수: 레벨, 뉴칼레도니아 시너지, 밤의 사냥꾼, 각성
+    heroMult ()
+    {
+        const S = this.S;
+        const SY = this.SY;
+        let m = (1 + SV.lv * BATTLE.hero.perLevel) * (SY.nc >= 3 ? SYN.ncHero3 : SY.nc >= 2 ? SYN.ncHero2 : 1);
+        const n = S.sk.find((s) => s.k === 'night');
+
+        if (n && this.isNight()) m *= 1 + SK.night.bonusPerLevel * n.lv;
+        if (S.awakeT > 0) m *= BATTLE.awake.mult;
+
+        return m;
+    }
+
+    foodOf (d)
+    {
+        return DL[d.t].food * DEALERS.foodMult[d.star - 1];
+    }
+
+    // ---------- 웨이브 ----------
+    buildWave (w)
+    {
+        const q = [];
+        const m = 1 + WAVES.hpPerWave * (w - 1);
+        const boss = w % WAVES.boss.every === 0;
+        const n = WAVES.baseCount + w * WAVES.perWave;
+        const count = boss ? Math.floor(n * WAVES.bossWaveFactor) : n;
+
+        for (let i = 0; i < count; i++)
+        {
+            const r = Math.random();
+            const mix = WAVES.mix.find((x) => w >= x.fromWave && r < x.below);
+
+            q.push(mix ? mix.bug : WAVES.defaultBug);
+        }
+
+        const gb = WAVES.goldBug;
+
+        if (w >= gb.fromWave && Math.random() < gb.chance) q.splice(Math.floor(q.length / 2), 0, gb.bug);
+        if (boss) q.push(w % WAVES.boss.bigEvery === 0 ? WAVES.boss.bigBoss : WAVES.boss.boss);
+
+        return q.map((t) => ({ t, m }));
+    }
+
+    spawn (o)
+    {
+        const S = this.S;
+        const T = EN[o.t];
+        const sz = this.h.size(o.t);
+        const lane = T.boss ? 1 : Math.floor(Math.random() * 3);
+
+        S.en.push({
+            t: o.t, hp: T.hp * o.m, max: T.hp * o.m, x: SPAWNX - sz.w / 2, w: sz.w, h: sz.h, y: LANE[lane] + (T.boss ? 2 : 0),
+            spd: T.speed * (0.9 + Math.random() * 0.2), slowT: 0, stunT: 0, poi: null,
+            g: T.gold + Math.floor(S.wave / WAVES.killGoldEvery), drop: T.drop || 0, boss: !!T.boss, chew: T.chew || 0,
+            wob: Math.random() * 6, stopX: FRONT + Math.random() * 8
+        });
+
+        if (T.boss) this.h.banner('보스 ' + T.name + ' 등장!');
+        else if (T.runsAway) this.h.banner(T.name + '!');
+    }
+
+    wallMax ()
+    {
+        return this.S.dl.filter((d) => DL[d.t].wall).reduce((a, d) => a + DEALERS.wallPerStar * DEALERS.starMult[d.star - 1], 0);
+    }
+
+    startWave ()
+    {
+        const S = this.S;
+
+        if (S.active || S.over) return;
+        S.wave++;
+        S.queue = this.buildWave(S.wave);
+        S.active = true;
+        S.spawnT = 0;
+        S.breakT = -1;
+        S.barrier = this.wallMax();
+        this.h.banner(this.isNight() ? `밤 · 웨이브 ${S.wave}` : `웨이브 ${S.wave}`);
+    }
+
+    waveDone ()
+    {
+        const S = this.S;
+        const b = WAVES.clearGoldBase + S.wave;
+
+        S.active = false;
+        S.gold += b;
+        if (S.wave >= WAVES.totalWaves) return this.endRun(true);
+        S.breakT = WAVES.breakSeconds;
+        this.h.waveClear(S.wave, b);
+    }
+
+    // ---------- 전투 ----------
+    front ()
+    {
+        return this.S.en.reduce((b, e) => (!e.dead && (!b || e.x < b.x) ? e : b), null);
+    }
+
+    target (x, r)
+    {
+        let b = null;
+
+        for (const e of this.S.en) if (!e.dead && e.x - x <= r && (!b || e.x < b.x)) b = e;
+
+        return b;
+    }
+
+    hit (e, dmg, o)
+    {
+        const S = this.S;
+
+        if (e.dead) return;
+        e.hp -= dmg;
+        e.hurt = 0.08;
+        if (dmg >= 8 && S.fl.length < 40) S.fl.push({ x: cx(e), y: e.y - e.h, txt: Math.round(dmg), c: '#ffffff', t: 0.6 });
+        if (e.hp <= 0)
+        {
+            e.dead = 1;
+            this.kill(e, o || {});
+        }
+    }
+
+    kill (e, o)
+    {
+        const S = this.S;
+        const g = (e.g + (this.SY.am ? SYN.amKillGold : 0)) * (o.goldX || 1);
+
+        S.gold += g;
+        S.kills++;
+        S.fl.push({ x: cx(e) + 4, y: e.y - 4, txt: '+' + g, c: '#ffc02e', t: 0.8 });
+        sfx.coin();
+
+        for (let i = 0; i < 6; i++)
+        {
+            S.fx.push({ k: 'px', x: cx(e), y: cy(e), vx: (Math.random() - 0.5) * 60, vy: -Math.random() * 60, c: this.h.bugColor(e.t), t: 0.5, T: 0.5 });
+        }
+
+        if (e.drop)
+        {
+            S.sf += e.drop;
+            S.fl.push({ x: cx(e), y: e.y - e.h - 8, txt: '슈퍼푸드+' + e.drop, c: '#ff8fc0', t: 1.4 });
+            sfx.drop();
+            this.h.banner('슈퍼푸드 +' + e.drop + ' · 스킬 카드를 열어요');
+        }
+    }
+
+    effects (e, p)
+    {
+        const S = this.S;
+
+        if (p.slow) e.slowT = DEALERS.slowSeconds;
+        if (p.poison) e.poi = { dps: p.poison, t: DEALERS.poisonSeconds };
+        if (p.stun) e.stunT = Math.max(e.stunT, p.stun);
+
+        if (p.splash)
+        {
+            S.fx.push({ k: 'ring', x: cx(e), y: cy(e), r: p.splash, c: p.c || '#ffffff', t: 0.3, T: 0.3 });
+            for (const o of S.en) if (o !== e && Math.abs(cx(o) - cx(e)) < p.splash) this.hit(o, p.dmg * DEALERS.splashDamageRatio);
+        }
+
+        this.hit(e, p.dmg);
+    }
+
+    // 한 틱 진행 (dt초)
+    step (dt)
+    {
+        const S = this.S;
+
+        S.t += dt;
+        this.SY = this.synergy();
+        const SY = this.SY;
+
+        if (S.active)
+        {
+            if (S.queue.length)
+            {
+                S.spawnT -= dt;
+                if (S.spawnT <= 0)
+                {
+                    this.spawn(S.queue.shift());
+                    S.spawnT = WAVES.spawnInterval;
+                }
+            }
+            else if (!S.en.length) this.waveDone();
+        }
+        else if (S.breakT > 0)
+        {
+            S.breakT -= dt;
+            if (S.breakT <= 0) this.startWave();
+        }
+
+        if (S.over) return;
+        if (S.decoy > 0) S.decoy -= dt;
+        if (S.awakeT > 0) S.awakeT -= dt;
+
+        // 곤충 움직임·둥지 갉기
+        let chewing = 0;
+
+        for (const e of S.en)
+        {
+            e.wob += dt * 10;
+            if (e.hurt > 0) e.hurt -= dt;
+
+            if (e.poi)
+            {
+                e.poi.t -= dt;
+                e.hp -= e.poi.dps * dt;
+                if (e.hp <= 0 && !e.dead)
+                {
+                    e.dead = 1;
+                    this.kill(e, {});
+                }
+
+                if (e.poi.t <= 0) e.poi = null;
+            }
+
+            if (e.dead) continue;
+
+            if (e.stunT > 0)
+            {
+                e.stunT -= dt;
+                continue;
+            }
+
+            if (e.x > e.stopX)
+            {
+                e.x -= e.spd * (e.slowT > 0 ? DEALERS.slowFactor : 1) * dt;
+                if (e.slowT > 0) e.slowT -= dt;
+            }
+            else if (EN[e.t].runsAway)
+            {
+                e.dead = 1;
+                this.h.banner(EN[e.t].name + '가 도망갔어요');
+            }
+            else if (S.decoy <= 0)
+            {
+                let d = e.chew * dt * (1 - SY.guard);
+
+                if (S.barrier > 0)
+                {
+                    const a = Math.min(S.barrier, d);
+
+                    S.barrier -= a;
+                    d -= a;
+                }
+
+                S.nest -= d;
+                chewing = 1;
+            }
+        }
+
+        if (chewing)
+        {
+            S.chewT -= dt;
+            if (S.chewT <= 0)
+            {
+                S.chewT = 0.6;
+                sfx.chew();
+                if (S.barrier <= 0) this.h.flash(0xff5a4a, 0.12);
+            }
+
+            if (S.nest <= 0)
+            {
+                S.nest = 0;
+
+                return this.endRun(false);
+            }
+        }
+
+        // 보조 딜러 공격
+        const ncB = SY.nc >= 3 ? SYN.ncDealer3 : 1;
+        const afB = SY.af ? SYN.afDamage : 1;
+        const auB = SY.au ? 1 / SYN.auAttackSpeed : 1;
+
+        for (const d of S.dl)
+        {
+            d.cd -= dt;
+            d.sq = Math.max(0, d.sq - dt);
+            const D = DL[d.t];
+
+            if (D.wall || d.cd > 0) continue;
+
+            const x = COLX[d.c];
+            const y = LANE[d.r] - 6;
+            const tg = D.snipe ? S.en.reduce((b, e) => (!e.dead && (!b || e.hp > b.hp) ? e : b), null) : this.target(x, D.range);
+
+            if (!tg) continue;
+
+            d.cd = D.rate * auB;
+            d.sq = 0.12;
+            const star = DEALERS.starMult[d.star - 1];
+            const dmg = D.dmg * star * SY.famM(D.family) * (D.origin === 'nc' ? ncB : 1) * afB;
+            const P = { dmg, slow: D.slow, poison: D.poison ? D.poison * star : 0, stun: D.stun, splash: D.splash, c: D.shotColor };
+
+            if (D.snipe)
+            {
+                S.fx.push({ k: 'line', x1: x + 8, y1: y - 2, x2: cx(tg), y2: cy(tg), c: '#ff6b9a', w: 1, t: 0.18, T: 0.18 });
+                this.effects(tg, P);
+            }
+            else if (D.melee)
+            {
+                S.fx.push({ k: 'bite', x: cx(tg), y: cy(tg), t: 0.2, T: 0.2, big: D.family === 'lg' });
+                this.effects(tg, P);
+                if (D.family === 'lg') sfx.thump();
+            }
+            else S.pr.push(Object.assign({ x: x + 8, y, tg, s: D.big ? 3 : 2 }, P));
+        }
+
+        // 날아가는 탄
+        for (const p of S.pr)
+        {
+            const e = p.tg;
+
+            if (e.dead)
+            {
+                p.done = 1;
+                continue;
+            }
+
+            const dx = cx(e) - p.x;
+            const dy = cy(e) - p.y;
+            const L = Math.hypot(dx, dy);
+            const v = DEALERS.projectileSpeed * dt;
+
+            if (L <= v + 2)
+            {
+                p.done = 1;
+                this.effects(e, p);
+            }
+            else
+            {
+                p.x += dx / L * v;
+                p.y += dy / L * v;
+            }
+        }
+
+        S.pr = S.pr.filter((p) => !p.done);
+
+        // 크레 혀 자동 공격
+        const H = BATTLE.hero;
+
+        S.heroCd -= dt;
+        S.sq = Math.max(0, S.sq - dt);
+
+        if (S.heroCd <= 0 && !S.jump)
+        {
+            const tg = this.target(HXC, H.range);
+
+            if (tg)
+            {
+                S.heroCd = S.frog ? H.frogCooldown : H.cooldown;
+                S.sq = 0.15;
+                S.fx.push({ k: 'tongue', x2: cx(tg), y2: cy(tg), t: 0.12, T: 0.12 });
+                this.hit(tg, H.damage * this.heroMult());
+            }
+        }
+
+        if (S.jump)
+        {
+            S.jump.t -= dt;
+            if (S.jump.t <= 0) S.jump = null;
+        }
+
+        for (const s of S.sk) if (s.cdT > 0) s.cdT -= dt;
+
+        S.en = S.en.filter((e) => !e.dead);
+
+        for (const f of S.fx)
+        {
+            f.t -= dt;
+            if (f.k === 'px')
+            {
+                f.x += f.vx * dt;
+                f.y += f.vy * dt;
+                f.vy += 200 * dt;
+            }
+        }
+
+        S.fx = S.fx.filter((f) => f.t > 0);
+
+        for (const f of S.fl)
+        {
+            f.t -= dt;
+            f.y -= dt * 14;
+        }
+
+        S.fl = S.fl.filter((f) => f.t > 0);
+    }
+
+    // ---------- 크레 스킬 ----------
+    cast (i)
+    {
+        const S = this.S;
+        const s = S.sk[i];
+
+        if (!s || S.over || S.hunt) return;
+
+        const K = SK[s.k];
+
+        if (K.passive || s.used || s.cdT > 0) return;
+
+        const P = this.heroMult();
+        const tg = this.front();
+
+        if (!tg)
+        {
+            this.h.banner('아직 적이 없어요');
+            sfx.no();
+
+            return;
+        }
+
+        if (s.k === 'jump')
+        {
+            const x = cx(tg);
+
+            S.jump = { x, t: K.time, T: K.time };
+            S.fx.push({ k: 'ring', x, y: cy(tg), r: K.radius, c: K.color, t: K.time, T: K.time });
+            this.hit(tg, K.damage * s.lv * P);
+            for (const e of S.en) if (e !== tg && Math.abs(cx(e) - x) < K.radius) this.hit(e, K.splashDamage * s.lv * P);
+            sfx.thump();
+            this.h.shake(true);
+        }
+        else if (s.k === 'tongue')
+        {
+            S.fx.push({ k: 'tongue', x2: cx(tg), y2: cy(tg), t: 0.3, T: 0.3, w: 2 });
+            this.hit(tg, K.damage * s.lv * P, { goldX: K.goldX });
+            sfx.slurp();
+        }
+        else if (s.k === 'lash')
+        {
+            for (const e of S.en)
+            {
+                e.stunT = K.stun + K.stunPerLevel * s.lv;
+                this.hit(e, K.damage * s.lv * P);
+            }
+
+            this.h.flash(0xfff8c0, 0.5);
+            sfx.sparkle();
+        }
+        else if (s.k === 'tail')
+        {
+            S.decoy = K.decoy;
+            for (const e of S.en.slice())
+            {
+                e.stunT = K.stun;
+                this.hit(e, K.damage * P + e.max * K.maxHpRatio);
+            }
+
+            S.frog = true;
+            s.used = 1;
+            this.h.flash(0xff4f8b, 0.6);
+            this.h.shake(false);
+            sfx.jackpot();
+            this.h.banner('꼬리 자르기! 프로그버트로 변신');
+        }
+
+        s.cdT = (K.cd || 0) * (this.SY.as ? SYN.asSkillCooldown : 1);
+    }
+
+    // 스킬 얻기: 있으면 레벨업, 칸이 있으면 추가, 꽉 차면 교체 창
+    giveSkill (k, n)
+    {
+        const S = this.S;
+        const K = SK[k];
+        const ex = S.sk.find((s) => s.k === k);
+
+        if (ex)
+        {
+            if (K.ult)
+            {
+                S.food += SKILLS.foodDupUlt;
+
+                return `이미 있는 궁극기 · 먹이 +${SKILLS.foodDupUlt}`;
+            }
+
+            const b = ex.lv;
+
+            ex.lv = Math.min(SKILLS.maxLevel, b + n);
+            const over = n - (ex.lv - b);
+
+            if (over > 0) S.food += over * SKILLS.foodPerLevel;
+
+            return `${K.name} Lv.${ex.lv}`;
+        }
+
+        if (S.sk.length < SKILLS.maxSlots)
+        {
+            S.sk.push({ k, lv: 1, cdT: 0 });
+
+            return `${K.name} 획득!`;
+        }
+
+        this.h.openReplace(k, 1);
+
+        return `${K.name} · 교체할 칸을 고르세요`;
+    }
+
+    replaceSkill (i, k, lv)
+    {
+        const S = this.S;
+
+        if (i < 0) S.food += SKILLS.foodDiscardNew;
+        else
+        {
+            S.food += S.sk[i].lv * SKILLS.foodPerLevel;
+            S.sk[i] = { k, lv, cdT: 0 };
+        }
+    }
+
+    // 스킬 카드 후보 뽑기 (이미 가진 궁극기는 빼고)
+    cardChoices ()
+    {
+        const S = this.S;
+        const pool = {};
+
+        for (const k in SK) if (!(SK[k].ult && S.sk.some((s) => s.k === k))) pool[k] = SK[k];
+
+        const ch = [];
+
+        while (ch.length < SKILLS.cardChoices && Object.keys(pool).length)
+        {
+            const pk = wpick(pool);
+
+            ch.push(pk);
+            delete pool[pk];
+        }
+
+        return ch;
+    }
+
+    // ---------- 배치 ----------
+    occ (c, r)
+    {
+        return this.S.dl.find((d) => d.c === c && d.r === r);
+    }
+
+    place (c, r)
+    {
+        const S = this.S;
+        const d = { t: S.pending.t, star: S.pending.star, c, r, cd: 0, sq: 0 };
+
+        S.dl.push(d);
+        S.pending = null;
+        sfx.place();
+        S.fx.push({ k: 'ring', x: COLX[c], y: LANE[r] - 5, r: 12, c: '#ffc04a', t: 0.35, T: 0.35 });
+
+        // 같은 종류·같은 ★ 3마리면 합체
+        for (;;)
+        {
+            if (d.star >= DEALERS.maxStar) break;
+
+            const same = S.dl.filter((x) => x !== d && x.t === d.t && x.star === d.star);
+
+            if (same.length < DEALERS.mergeCount - 1) break;
+
+            S.dl = S.dl.filter((x) => x !== same[0] && x !== same[1]);
+            d.star++;
+            sfx.merge();
+            S.fx.push({ k: 'ring', x: COLX[c], y: LANE[r] - 5, r: 24, c: '#ffffff', t: 0.6, T: 0.6 });
+            this.h.banner(`${speciesName(d.t)} ★${d.star} 합체!`);
+        }
+
+        if (DL[d.t].wall && S.active) S.barrier = this.wallMax();
+    }
+
+    feedPending ()
+    {
+        const S = this.S;
+
+        S.food += DL[S.pending.t].food * DEALERS.foodMult[S.pending.star - 1];
+        S.pending = null;
+        sfx.place();
+    }
+
+    feedSelected ()
+    {
+        const S = this.S;
+
+        S.food += this.foodOf(S.sel);
+        S.dl = S.dl.filter((d) => d !== S.sel);
+        S.sel = null;
+        sfx.place();
+    }
+
+    // ---------- 사냥 보너스 ----------
+    startHunt (add)
+    {
+        const S = this.S;
+
+        S.hunt = { t: 0, add, tries: HUNT.tries, bugs: [], next: 0.3, tongue: 0, res: null, resT: 0 };
+        S.fs = 0;
+        this.h.banner('사냥 보너스!');
+    }
+
+    // 사냥이 끝나 무료 스핀이 시작되면 true
+    huntStep (dt)
+    {
+        const S = this.S;
+        const h = S.hunt;
+
+        h.t += dt;
+        if (h.tongue > 0) h.tongue -= dt;
+
+        if (h.res)
+        {
+            h.resT -= dt;
+            if (h.resT <= 0)
+            {
+                S.fsMult = h.res.m;
+                S.fs = h.add;
+                S.fsGold = 0;
+                S.hunt = null;
+                this.h.banner(`무료 스핀 ${S.fs}회 · 보상 ×${S.fsMult}`);
+
+                return true;
+            }
+
+            return false;
+        }
+
+        h.next -= dt;
+        if (h.next <= 0)
+        {
+            h.next = HUNT.spawnMin + Math.random() * HUNT.spawnRand;
+            const t = wpick(HUNT.weights);
+
+            h.bugs.push({ t, x: -14, y: 44 + Math.random() * 10, v: HUNT.speedMin + Math.random() * HUNT.speedRand + (t === 'gold' ? HUNT.goldBugSpeed : 0) });
+        }
+
+        for (const b of h.bugs) b.x += b.v * dt;
+        h.bugs = h.bugs.filter((b) => b.x < FW + 10);
+
+        return false;
+    }
+
+    huntTap ()
+    {
+        const S = this.S;
+        const h = S.hunt;
+
+        if (!h || h.res) return;
+        h.tongue = 0.2;
+        sfx.slurp();
+
+        const b = h.bugs.find((x) => Math.abs(x.x + 6 - FW / 2) <= HUNT.catchRange);
+
+        if (b)
+        {
+            let m = HUNT.mult[b.t];
+            const man = Math.random() < HUNT.mantisChance;
+
+            h.bugs = h.bugs.filter((x) => x !== b);
+            h.caught = b;
+            if (man) m *= HUNT.mantisMult;
+            h.res = { m, man, txt: `${EN[b.t].name} 잡았다! ×${HUNT.mult[b.t]}${man ? ` · 사마귀가 같이 물어서 ×${HUNT.mantisMult} = ×${m}` : ''}` };
+            h.resT = 2.4;
+
+            if (man || b.t === 'gold') this.h.jackpot('×' + m);
+            else
+            {
+                sfx.win();
+                this.h.coins(10);
+            }
+        }
+        else
+        {
+            h.tries--;
+            sfx.no();
+            if (h.tries <= 0)
+            {
+                h.res = { m: HUNT.missMult, txt: `놓쳤어요… 기본 배수 ×${HUNT.missMult}` };
+                h.resT = 2;
+            }
+        }
+    }
+
+    // ---------- 판 끝 ----------
+    endRun (win)
+    {
+        const S = this.S;
+
+        if (S.over) return;
+        S.over = true;
+        S.pending = null;
+        S.hunt = null;
+        S.fs = 0;
+
+        const R = BATTLE.reward;
+        const cleared = win ? WAVES.totalWaves : S.active ? S.wave - 1 : S.wave;
+        const bf = S.dl.reduce((a, d) => a + this.foodOf(d), 0);
+        const kf = S.sk.reduce((a, s) => a + s.lv * SKILLS.foodPerLevel, 0);
+        const rows = [
+            [ '버틴 웨이브', cleared + '웨이브', cleared * R.perWave ],
+            [ '잡은 곤충', S.kills + '마리', S.kills * R.perKill ],
+            [ '슬롯에서 얻은 먹이', '', S.food ],
+            [ '진형의 파충류 → 먹이', S.dl.length + '마리', bf ],
+            [ '스킬 → 먹이', S.sk.length + '개', kf ]
+        ];
+
+        if (win) rows.push([ '둥지 방어 성공', '', R.win ]);
+
+        const tot = Math.round(rows.reduce((a, r) => a + r[2], 0));
+        const before = SV.lv;
+        const beforeStage = stageName(before);
+        const max = BATTLE.levels.max;
+
+        SV.exp += tot;
+        while (SV.lv < max && SV.exp >= need(SV.lv))
+        {
+            SV.exp -= need(SV.lv);
+            SV.lv++;
+        }
+
+        if (SV.lv >= max) SV.exp = 0;
+        SV.runs++;
+        SV.best = Math.max(SV.best, cleared);
+        saveSV();
+
+        this.h.onEnd({ win, lost: S.nest <= 0, rows, tot, before, after: SV.lv, grew: stageName(SV.lv) !== beforeStage });
+    }
+}

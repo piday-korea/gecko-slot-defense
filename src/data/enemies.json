@@ -1,0 +1,9 @@
+{
+  "_설명": "곤충 몬스터 능력치 (v4 프로토타입 EN 값). hp = 체력, speed = 걷는 속도(전장 픽셀/초), gold = 처치 골드, chew = 둥지를 갉는 힘(초당), drop = 떨어뜨리는 슈퍼푸드, boss = 보스(가운데 줄로만 옴)",
+  "cri": { "name": "귀뚜라미", "hp": 14, "speed": 14, "gold": 2, "chew": 1 },
+  "mw": { "name": "밀웜", "hp": 24, "speed": 8.5, "gold": 2, "chew": 1 },
+  "dub": { "name": "듀비아", "hp": 55, "speed": 6.5, "gold": 4, "chew": 2 },
+  "gold": { "name": "황금 귀뚜라미", "hp": 30, "speed": 18, "gold": 6, "chew": 0, "drop": 1, "runsAway": true },
+  "stag": { "name": "사슴벌레", "hp": 380, "speed": 4.2, "gold": 40, "chew": 6, "drop": 2, "boss": true },
+  "man": { "name": "사마귀", "hp": 700, "speed": 5, "gold": 60, "chew": 8, "drop": 2, "boss": true }
+}

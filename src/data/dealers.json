@@ -1,0 +1,55 @@
+{
+  "_설명": "보조 딜러(파충류) 전투 능력치 (v4 프로토타입 DL 값). 이름·뽑힐 비중은 slot.json의 summon에 있다.",
+  "_fields": "family 계열, origin 출신지, dmg 한 번 피해, rate 공격 간격(초), range 사거리(전장 픽셀), food 먹이로 줄 때 먹이, shotColor 탄 색. 특수: slow 느리게, poison 초당 독 피해(3초), splash 주변 피해 범위, stun 기절(초), melee 근접, snipe 체력이 가장 많은 적 저격, wall 방어벽(공격 안 함), big 큰 탄",
+  "dealers": {
+    "leo": { "family": "gk", "origin": "as", "dmg": 7, "rate": 0.8, "range": 105, "food": 6, "shotColor": "#ffe08a", "tip": "흔한 기본 딜러" },
+    "gar": { "family": "gk", "origin": "nc", "dmg": 5, "rate": 0.9, "range": 95, "slow": true, "food": 8, "shotColor": "#f0a070", "tip": "맞은 적을 느리게" },
+    "tok": { "family": "gk", "origin": "as", "dmg": 22, "rate": 1.5, "range": 100, "big": true, "food": 12, "shotColor": "#ff7a5c", "tip": "한 방이 강한 공격형" },
+    "day": { "family": "gk", "origin": "af", "dmg": 3.2, "rate": 0.28, "range": 120, "food": 12, "shotColor": "#7dff9a", "tip": "빠른 연사형" },
+    "cha": { "family": "gk", "origin": "nc", "dmg": 10, "rate": 0.9, "range": 110, "food": 14, "shotColor": "#c9d08a", "tip": "이끼 무늬 게코 · 균형형" },
+    "knob": { "family": "gk", "origin": "au", "dmg": 13, "rate": 1, "range": 100, "food": 16, "shotColor": "#f0b8a0", "tip": "혹꼬리 게코 · 중거리 강타" },
+    "lea": { "family": "gk", "origin": "nc", "dmg": 40, "rate": 1.1, "range": 155, "splash": 18, "big": true, "food": 40, "shotColor": "#d8e6a8", "tip": "희귀 · 거대 게코 · 범위 피해" },
+    "bea": { "family": "lz", "origin": "au", "melee": true, "dmg": 14, "rate": 0.9, "range": 85, "food": 10, "tip": "근접 · 둥지 피해 감소" },
+    "btg": { "family": "lz", "origin": "au", "melee": true, "dmg": 10, "rate": 0.7, "range": 85, "food": 10, "tip": "근접 · 둥지 피해 감소" },
+    "hor": { "family": "lz", "origin": "am", "melee": true, "dmg": 20, "rate": 1.2, "range": 85, "food": 14, "tip": "근접 강타 · 둥지 피해 감소" },
+    "bal": { "family": "sn", "origin": "af", "dmg": 8, "rate": 1, "range": 100, "poison": 6, "splash": 12, "food": 12, "shotColor": "#c9e07a", "tip": "독 · 주변 피해" },
+    "corn": { "family": "sn", "origin": "am", "dmg": 6, "rate": 0.7, "range": 110, "poison": 4, "food": 10, "shotColor": "#b6ff6a", "tip": "빠른 독 공격" },
+    "vei": { "family": "ch", "origin": "as", "snipe": true, "dmg": 45, "rate": 2.2, "range": 999, "food": 18, "tip": "저격 · 체력이 가장 많은 적을 혀로" },
+    "sul": { "family": "tu", "origin": "af", "wall": true, "dmg": 0, "rate": 1, "range": 0, "food": 16, "tip": "방어벽 · 웨이브마다 둥지 보호막" },
+    "mon": { "family": "lg", "origin": "af", "melee": true, "dmg": 60, "rate": 1, "range": 90, "poison": 10, "splash": 14, "food": 50, "tip": "전설 · 독 물기 · 범위 피해" },
+    "croc": { "family": "lg", "origin": "am", "melee": true, "dmg": 120, "rate": 1.6, "range": 80, "stun": 0.6, "splash": 16, "food": 60, "tip": "전설 · 데스롤 기절 · 범위 피해" }
+  },
+
+  "families": { "gk": "게코", "lz": "도마뱀", "sn": "뱀", "ch": "카멜레온", "tu": "거북", "lg": "전설" },
+  "origins": { "nc": "뉴칼레도니아", "au": "호주", "af": "아프리카", "am": "아메리카", "as": "아시아" },
+
+  "maxDealers": 9,
+  "maxStar": 3,
+  "mergeCount": 3,
+  "_starMult": "★1·★2·★3 공격력(독·보호막 포함) 배수",
+  "starMult": [1, 2.3, 5],
+  "_foodMult": "★1·★2·★3 먹이 배수",
+  "foodMult": [1, 3, 9],
+  "wallPerStar": 20,
+  "projectileSpeed": 200,
+  "splashDamageRatio": 0.5,
+  "slowSeconds": 1.2,
+  "slowFactor": 0.5,
+  "poisonSeconds": 3,
+
+  "_synergy": "시너지. 계열: 같은 계열 2마리 이상 / 4마리 이상이면 피해 배수. 출신지는 서로 다른 종류 수로 센다(뉴칼레도니아는 크레 포함 +1)",
+  "synergy": {
+    "family2": 1.15,
+    "family4": 1.4,
+    "originNeeded": 2,
+    "ncHero2": 1.2,
+    "ncHero3": 1.5,
+    "ncDealer3": 1.2,
+    "auAttackSpeed": 1.15,
+    "afDamage": 1.15,
+    "amKillGold": 1,
+    "asSkillCooldown": 0.8,
+    "lizardGuardPerStar": 0.08,
+    "maxGuard": 0.5
+  }
+}

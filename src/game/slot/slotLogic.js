@@ -128,8 +128,11 @@ function pickSpecies (family, rng)
 }
 
 // 한 번 돌린 결과를 정리한다: 소환·골드·먹이·알 보너스·각성과 화면에 띄울 문구
-export function resolveSpin (grid, rng = Math.random)
+// opts.free = 무료 스핀(각성 없음, 알 보너스는 무료 스핀 추가), opts.mult = 무료 스핀 보상 배수
+export function resolveSpin (grid, rng = Math.random, opts = {})
 {
+    const free = !!opts.free;
+    const mult = free ? (opts.mult || 1) : 1;
     const r = evalGrid(grid);
     const P = SLOT.payout;
     let gold = 0;
@@ -162,7 +165,8 @@ export function resolveSpin (grid, rng = Math.random)
         }
     }
 
-    gold = Math.round(gold * P.goldFactor);
+    gold = Math.round(gold * P.goldFactor) * mult;
+    food *= mult;
 
     const messages = [];
     let summon = null;
@@ -176,22 +180,22 @@ export function resolveSpin (grid, rng = Math.random)
         messages.push(`${best.count}연속! ${sp.name} ${'★'.repeat(star)}`);
     }
 
-    if (gold) messages.push(`골드 +${gold}`);
+    if (gold) messages.push(`골드 +${gold}${mult > 1 ? ' (×' + mult + ')' : ''}`);
     if (!best && !gold && r.eggs < SLOT.eggBonusMin && !r.awake) messages.push('꽝! 다음엔 이어질 거예요');
-    if (r.big) messages.push('크레 대각성!');
-    else if (r.awake) messages.push('크레 각성!');
+    if (!free && r.big) messages.push('크레 대각성!');
+    else if (!free && r.awake) messages.push('크레 각성!');
 
     let freeSpins = 0;
 
     if (r.eggs >= SLOT.eggBonusMin)
     {
         freeSpins = SLOT.freeSpinsByEggs[Math.min(5, r.eggs)];
-        messages.push(`알 ${r.eggs}개! 무료 스핀 ${freeSpins}회`);
+        if (!free) messages.push(`알 ${r.eggs}개! 무료 스핀 ${freeSpins}회`);
     }
 
     const jackpot = !!best && (best.count === SLOT.jackpotCount || best.symbol === SLOT.jackpotFamily);
 
-    return { ...r, best, summon, gold, food, freeSpins, jackpot, messages };
+    return { ...r, free, mult, best, summon, gold, food, freeSpins, jackpot, messages };
 }
 
 // 지금 한 번 돌리는 가격
