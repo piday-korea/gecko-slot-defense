@@ -13,8 +13,8 @@
   "_hunt": "알 3개 이상 → 사냥 보너스. 지나가는 곤충을 혀로 잡으면 그 배수가 무료 스핀 보상 배수",
   "hunt": {
     "tries": 3,
-    "weights": { "cri": 45, "mw": 30, "dub": 18, "gold": 7 },
-    "mult": { "cri": 2, "mw": 3, "dub": 4, "gold": 6 },
+    "weights": { "cri": 45, "mw": 30, "silk": 18, "gold": 7 },
+    "mult": { "cri": 2, "mw": 3, "silk": 4, "gold": 6 },
     "mantisChance": 0.35,
     "mantisMult": 2,
     "missMult": 2,

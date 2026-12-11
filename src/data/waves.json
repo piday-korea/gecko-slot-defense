@@ -12,7 +12,7 @@
 
   "_mix": "잡몹 하나마다 0~1 사이 숫자를 뽑아 위에서부터 차례로 맞춘다: fromWave 이상이고 숫자 < below 이면 그 곤충. 아무것도 아니면 defaultBug",
   "mix": [
-    { "bug": "dub", "fromWave": 4, "below": 0.2 },
+    { "bug": "silk", "fromWave": 4, "below": 0.2 },
     { "bug": "mw", "fromWave": 2, "below": 0.45 }
   ],
   "defaultBug": "cri",

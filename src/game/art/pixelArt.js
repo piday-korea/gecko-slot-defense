@@ -22,14 +22,14 @@ const SPRITES = {
 const BUG = {
   cri:["a...........",".a..........","..hhbbbbbbw.",".hhbbbbbbbbw","..hbbbbbbbw.","...l.l..ll..","..l..l.l...l"],
   mw:[".hbsbsbsbs.","hbbbbbbbbbb",".bbbbbbbbb.",".l.l.l.l..."],
-  dub:["....bbbbbb..","..bbsbsbsbb.",".hbbbbbbbbbb","hhbsbsbsbsbb",".hbbbbbbbbb.","..l.l..l.l.."],
+  silk:["...bbsbbsbb.",".hbbsbbsbbsb","hhbbsbbsbbsb","hhbbsbbsbbsb",".bbbsbbsbbb.","..l.l..l.l.."],
   stag:["jj..................",".jj.................","..jhhhh.............","..hhhhhhbbbbbbbbb...",".jhhhkhhbbbsbbbbbbb.","jj.hhhhhbbbbbbbbbbbb","j...hhhbbbbbsbbbbbb.",".....hbbbbbbbbbbbb..","......l..l...l..l...",".....l..l...l..l...."],
   man:["...a............","..a.............","..hhh...........",".hkhhr..........","..hh.r..........","....rr.bbb......","...r..bbbbbbbbbb","..r..bbbbbbbbbbbb",".....l..l...l...","....l..l...l...."]
 };
 BUG.gold=BUG.cri;
 const BPAL = {
   cri:{a:'#3a2614',h:'#3d2a17',b:'#9a7040',w:'#c49a60',l:'#2a1a0e'},gold:{a:'#7a5a00',h:'#c99a1a',b:'#ffd23f',w:'#fff2a0',l:'#7a5a00'},
-  mw:{h:'#8a5a1a',b:'#e8b84e',s:'#b98a2a',l:'#8a5a1a'},dub:{b:'#6b442c',s:'#3d2516',h:'#2a1a10',l:'#2a1a10'},
+  mw:{h:'#8a5a1a',b:'#e8b84e',s:'#b98a2a',l:'#8a5a1a'},silk:{b:'#f6f0e0',s:'#d6c9a8',h:'#cdb48a',l:'#b8a888'},
   stag:{j:'#8a5a30',h:'#4a2c1a',k:'#ff3b3b',b:'#2e1a10',s:'#4d2e1c',l:'#1a0e08'},man:{a:'#3f7a2a',h:'#7fd05a',k:'#ff3b3b',r:'#a6ee7a',b:'#5aa83a',l:'#3f7a2a'}
 };
 
@@ -63,7 +63,7 @@ const HERO=gp('#c08a4e','#e6b679','#f6dfb4','#ffd98a','#a06c36','#8a5a2e');
 
 // 계열 심볼 그림 = 그 계열의 대표 종류 (v4 FAM.rep)
 const FAMILY_ICON = { gk: 'leo', lz: 'bea', sn: 'corn', ch: 'vei', tu: 'sul', lg: 'croc' };
-const FOOD_ICON = { f1: 'cri', f2: 'mw', f3: 'dub' };
+const FOOD_ICON = { f1: 'cri', f2: 'mw', f3: 'silk' };
 
 // 전장 배경(사육장) 크기·위치 — v4와 같다.
 const FW = 224, FH = 126, GY = 66, LANE = [86, 104, 122], COLX = [22, 42, 62];
@@ -129,7 +129,7 @@ export function registerTextures (scene)
 
   for (const k in DL) { const r = SPRITES[DL[k].sp]; add(`dl-${k}-0`, sprite(r, DL[k].p)); add(`dl-${k}-1`, sprite(legs2(r), DL[k].p)); }
   for (const k in BUG) { const sc = BOSS_BUGS.includes(k) ? 2 : 1; add(`bug-${k}-0`, sprite(BUG[k], BPAL[k], sc)); add(`bug-${k}-1`, sprite(shiftLegs(BUG[k]), BPAL[k], sc)); }
-  for (const k of ['cri', 'mw', 'dub', 'gold', 'man']) add('bugr-' + k, sprite(BUG[k], BPAL[k], 1, true));
+  for (const k of ['cri', 'mw', 'silk', 'gold', 'man']) add('bugr-' + k, sprite(BUG[k], BPAL[k], 1, true));
   for (const frog of [0, 1]) for (const f of [0, 1])
   {
     let r = f ? legs2(SPRITES.GECKO) : SPRITES.GECKO;

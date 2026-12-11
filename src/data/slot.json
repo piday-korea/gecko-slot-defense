@@ -14,7 +14,7 @@
     "lg": { "name": "전설", "weight": 3 },
     "f1": { "name": "귀뚜라미", "weight": 8, "gold": [1, 2, 4] },
     "f2": { "name": "밀웜", "weight": 8, "gold": [1, 2, 4] },
-    "f3": { "name": "듀비아", "weight": 8, "gold": [2, 3, 6] },
+    "f3": { "name": "누에", "weight": 8, "gold": [2, 3, 6] },
     "wd": { "name": "크레 와일드", "short": "와일드", "weight": 20 },
     "eg": { "name": "알", "weight": 12 }
   },
