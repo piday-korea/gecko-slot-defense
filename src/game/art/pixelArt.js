@@ -1,0 +1,104 @@
+// 도트 그림: v4 프로토타입의 픽셀 그림 데이터를 그대로 옮겼다(자체 제작, assets/CREDITS.md 참고).
+// 글자 한 칸 = 픽셀 한 칸, 글자는 아래 팔레트의 색을 뜻한다. '.'은 빈칸.
+// registerTextures(scene)가 캔버스에 그려서 Phaser 텍스처로 등록한다.
+const OUT = '#120a06';
+
+const SPRITES = {
+  GECKO:["...........c.c..","..........ccccc.",".........bbbbbb.","t.......bbbbkbbb","t..bbbbbbbbbbbbb",".tbbbsbbbsbbbll.","..tbbbbbbbbbll..","...d.d....d.d...","..d...d..d...d.."],
+  KNOB:["................","................",".........bbbbbb.","........bbbbkbbb","...bbbbbbbbbbbbb",".nnbsbbbsbbbbll.","nnnbbbbbbbbbll..","...d.d....d.d...","..d...d..d...d.."],
+  LIZ:["..........ssss..",".........sbbbbs.","tt....ssbbbbkbbb",".ttbbbbbbbbbbbbb","..tbbsbbsbbbbll.","...bbbbbbbbbll..","...d.d....d.d...","..d...d..d...d.."],
+  SKINK:["...........bbbbb..","tttbbbbbbbbbbbkbbu",".ttbsbsbsbsbsbbbb.","...d.d......d.d..."],
+  HORN:["......s.s.....",".....sbbbbs...","..sbbbbbbbbks.","tbbbsbbsbbbbbb",".bbbbbbbbbbbb.","..d.d...d.d..."],
+  SNAKE:["...............bbb","...bbb......bbbbkb","..bbsbb....bbsb..u",".bb...bb..bb......","bb.....bbbb......."],
+  CHAM:[".........cc...","........cbbc..","....bbbbbbbkb.","...bsbbbbbbbbb","..bbbbbbbbbb..",".tt..d...d....","t..t.d...d....","t.tt..........",".tt..........."],
+  TURT:[".....ssssss.....","....sbsbbsbs....","...sbbsbbsbbs...","..sbsbbsbbsbbsll","..ssssssssssslkl","...dd......dd..."],
+  MON:["................bbbb..","............bbbbbbkbb.","ttt...bbbbbbbbbbbbbbbb","..tttbbsbbsbbsbbbb....",".....bbbbbbbbbbbb.....","......d.d....d.d......",".....d...d..d...d....."],
+  CROC:["..........s.s.s.s.....kk..","ttt.....bbbbbbbbbbbbbbbbbb","..tttbbbbsbsbsbsbbbbwbwbwb",".....bbbbbbbbbbbbbbbbbbbbb","......d..d.......d..d....."],
+  EGG:["..www..",".wwsww.","wwwwwsw","wswwwww","wwwwsww","wwswwww",".wwwww.","..www.."]
+};
+
+const BUG = {
+  cri:["a...........",".a..........","..hhbbbbbbw.",".hhbbbbbbbbw","..hbbbbbbbw.","...l.l..ll..","..l..l.l...l"],
+  mw:[".hbsbsbsbs.","hbbbbbbbbbb",".bbbbbbbbb.",".l.l.l.l..."],
+  dub:["....bbbbbb..","..bbsbsbsbb.",".hbbbbbbbbbb","hhbsbsbsbsbb",".hbbbbbbbbb.","..l.l..l.l.."],
+  stag:["jj..................",".jj.................","..jhhhh.............","..hhhhhhbbbbbbbbb...",".jhhhkhhbbbsbbbbbbb.","jj.hhhhhbbbbbbbbbbbb","j...hhhbbbbbsbbbbbb.",".....hbbbbbbbbbbbb..","......l..l...l..l...",".....l..l...l..l...."],
+  man:["...a............","..a.............","..hhh...........",".hkhhr..........","..hh.r..........","....rr.bbb......","...r..bbbbbbbbbb","..r..bbbbbbbbbbbb",".....l..l...l...","....l..l...l...."]
+};
+BUG.gold=BUG.cri;
+const BPAL = {
+  cri:{a:'#3a2614',h:'#3d2a17',b:'#9a7040',w:'#c49a60',l:'#2a1a0e'},gold:{a:'#7a5a00',h:'#c99a1a',b:'#ffd23f',w:'#fff2a0',l:'#7a5a00'},
+  mw:{h:'#8a5a1a',b:'#e8b84e',s:'#b98a2a',l:'#8a5a1a'},dub:{b:'#6b442c',s:'#3d2516',h:'#2a1a10',l:'#2a1a10'},
+  stag:{j:'#8a5a30',h:'#4a2c1a',k:'#ff3b3b',b:'#2e1a10',s:'#4d2e1c',l:'#1a0e08'},man:{a:'#3f7a2a',h:'#7fd05a',k:'#ff3b3b',r:'#a6ee7a',b:'#5aa83a',l:'#3f7a2a'}
+};
+
+// 캔버스에 도트 그림 그리기 (외곽선 포함). sc = 한 픽셀 크기, flip = 좌우 뒤집기
+function sprite(rows,pal,sc,flip){sc=sc||1;const h=rows.length,w=Math.max(...rows.map(r=>r.length)),c=document.createElement('canvas');c.width=(w+2)*sc;c.height=(h+2)*sc;const g=c.getContext('2d');
+  const op=(x,y)=>y>=0&&y<h&&x>=0&&x<w&&rows[y][x]&&rows[y][x]!=='.'&&pal[rows[y][x]];const X=x=>flip?w-1-x:x;
+  g.fillStyle=OUT;for(let y=-1;y<=h;y++)for(let x=-1;x<=w;x++)if(!op(x,y)&&(op(x-1,y)||op(x+1,y)||op(x,y-1)||op(x,y+1)))g.fillRect((X(x)+1)*sc,(y+1)*sc,sc,sc);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(op(x,y)){g.fillStyle=pal[rows[y][x]];g.fillRect((X(x)+1)*sc,(y+1)*sc,sc,sc)}return c}
+const gp=(b,s,l,c,t,d,x)=>Object.assign({b,s,l,c,t,d,k:'#111'},x||{});
+
+// 파충류 종류별 몸 모양(sp)과 색(p). 이름·확률은 src/data/slot.json에 있다.
+const DL = {
+  leo: { sp: 'GECKO', p:gp('#f2c14e','#4a3214','#fff1c2',null,'#d99a2b','#a8762a') },
+  gar: { sp: 'GECKO', p:gp('#c9824f','#6b3a1f','#f0c49a','#e9b48a','#a8643a','#7a4220') },
+  tok: { sp: 'GECKO', p:gp('#6f97d8','#ff7a5c','#d6e2f5',null,'#4a6fae','#3d5a8f') },
+  day: { sp: 'GECKO', p:gp('#3fd16f','#ff3b3b','#d6ffd9',null,'#2aa356','#1f8a45') },
+  cha: { sp: 'GECKO', p:gp('#7d8f4e','#c9c08a','#d8dcb0','#a6b46a','#5f6e38','#4b5a2c') },
+  knob: { sp: 'KNOB', p:gp('#b07a5a','#f0d8c0','#e8c8a8',null,'#8a5a40','#6e4430',{n:'#e8a0a0'}) },
+  lea: { sp: 'GECKO', p:gp('#8a9a6c','#4b5a36','#c8d1b0','#c2d09e','#6d7c52','#55613f') },
+  bea: { sp: 'LIZ', p:gp('#d9a45a','#a8742e','#f0d3a0',null,'#c08a40','#8a5e26') },
+  btg: { sp: 'SKINK', p:gp('#b5a58a','#5a4a38',null,null,'#9a8a70','#5a4a38',{u:'#3a6fe0'}) },
+  hor: { sp: 'HORN', p:gp('#c9a070','#f3e0b8',null,null,'#a88050','#7a5a38') },
+  bal: { sp: 'SNAKE', p:gp('#5a3e22','#d9b070',null,null,null,null,{u:'#ff4f6b'}) },
+  corn: { sp: 'SNAKE', p:gp('#e5713a','#b8241a',null,null,null,null,{u:'#ff4f6b'}) },
+  vei: { sp: 'CHAM', p:gp('#5fc04a','#e8d050',null,'#3f9a35','#4aa83a','#3a8a2e') },
+  sul: { sp: 'TURT', p:gp('#c9a060','#7a5a2e','#d8b878',null,null,'#8a6a40') },
+  mon: { sp: 'MON', p:gp('#7a6a4a','#c8b890',null,null,'#6a5a3a','#4a3e28') },
+  croc: { sp: 'CROC', p:gp('#4f6a3a','#3a5028',null,null,'#45602f','#34481f',{k:'#ffd23f',w:'#fff'}) },
+};
+const HERO=gp('#c08a4e','#e6b679','#f6dfb4','#ffd98a','#a06c36','#8a5a2e');
+
+// 계열 심볼 그림 = 그 계열의 대표 종류 (v4 FAM.rep)
+const FAMILY_ICON = { gk: 'leo', lz: 'bea', sn: 'corn', ch: 'vei', tu: 'sul', lg: 'croc' };
+const FOOD_ICON = { f1: 'cri', f2: 'mw', f3: 'dub' };
+
+// 전장 배경(사육장) 크기·위치 — v4와 같다. 지금은 배경 그림만 쓴다.
+const FW = 224, FH = 126, GY = 66, LANE = [86, 104, 122], COLX = [22, 42, 62];
+
+function bakeField ()
+{
+  const bg = document.createElement('canvas');
+  bg.width = FW;
+  bg.height = FH;
+  const b=bg.getContext('2d');let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  ['#14241f','#172a22','#1a3024','#1d3626','#213c28','#25422a'].forEach((c,i)=>{b.fillStyle=c;b.fillRect(0,i*11,FW,11)});
+  b.fillStyle='#ffffff10';for(const x of[32,37,150,154])b.fillRect(x,0,2,GY);
+  for(const[x,w]of[[118,18],[176,13]]){b.fillStyle='#4a3424';b.fillRect(x,0,w,GY+4);b.fillStyle='#35251a';for(let y=4;y<GY+4;y+=9)b.fillRect(x+2+(y%3)*2,y,w-7,2);b.fillStyle='#5e4430';b.fillRect(x,0,2,GY+4)}
+  const leaf=(x,y,c)=>{b.fillStyle=c;b.fillRect(x-3,y,7,2);b.fillRect(x-4,y+2,9,3);b.fillRect(x-3,y+5,7,2);b.fillRect(x-1,y+7,3,2);b.fillStyle='#ffffff22';b.fillRect(x,y+1,1,7)};
+  for(const vx of[16,88,156,200]){let y=0;for(let i=0;y<GY-16-((vx*7)%3)*6;i++){b.fillStyle='#2f5a24';b.fillRect(vx+Math.round(Math.sin(i)*2),y,2,8);leaf(vx+(i%2?6:-5),y+3,i%3?'#4f8a34':'#6aa844');y+=8}}
+  b.fillStyle='#5a3e2a';b.fillRect(0,GY,FW,FH-GY);b.fillStyle='#7a5638';b.fillRect(0,GY,FW,3);b.fillStyle='#3d2a1c';b.fillRect(0,GY+3,FW,2);
+  for(let i=0;i<420;i++){b.fillStyle=['#6b4a30','#4a3322','#7d5a3c','#3a2818'][i%4];b.fillRect(Math.floor(rnd()*FW),GY+4+Math.floor(rnd()*(FH-GY-4)),1,1)}
+  b.fillStyle='#4f7a34';for(const[x,y]of[[110,FH-4],[150,LANE[0]-8],[186,LANE[2]-2],[128,GY+8]]){b.fillRect(x,y,8,2);b.fillRect(x+2,y-1,4,1)}
+  b.fillStyle='#4a3020';b.fillRect(200,GY-12,24,FH-GY+12);b.fillStyle='#6b4a30';b.fillRect(200,GY-12,24,3);b.fillStyle='#35221a';for(let y=GY-6;y<FH;y+=7)b.fillRect(201,y,3,2);b.fillStyle='#0d0805';b.fillRect(207,GY+8,17,FH-GY-8);b.fillRect(209,GY+5,15,3);
+  for(let i=0;i<60;i++){b.fillStyle=i%2?'#8b6a3e':'#5e4426';b.fillRect(Math.floor(rnd()*16),GY+8+Math.floor(rnd()*(FH-GY-10)),3+Math.floor(rnd()*5),1)}
+  b.fillStyle='#f3ead2';for(const[x,y]of[[3,LANE[1]-2],[8,LANE[1]],[5,LANE[1]-7]]){b.fillRect(x,y,4,5);b.fillRect(x+1,y-1,2,1)}
+  b.fillStyle='#00000030';for(const y of LANE)for(const x of COLX)b.fillRect(x-9,y-1,18,3)
+
+  return bg;
+}
+
+// 슬롯 심볼(sym-키), 파충류 종류(rep-키), 전장 배경(field-bg) 텍스처를 등록한다.
+export function registerTextures (scene)
+{
+  const add = (key, canvas) => { if (!scene.textures.exists(key)) scene.textures.addCanvas(key, canvas); };
+
+  for (const f in FAMILY_ICON) { const D = DL[FAMILY_ICON[f]]; add('sym-' + f, sprite(SPRITES[D.sp], D.p, 2)); }
+  for (const f in FOOD_ICON) { const b = FOOD_ICON[f]; add('sym-' + f, sprite(BUG[b], BPAL[b], 2)); }
+  add('sym-wd', sprite(SPRITES.GECKO, HERO, 2));
+  add('sym-eg', sprite(SPRITES.EGG, { w: '#f6ecd6', s: '#c9a46a' }, 3));
+
+  for (const k in DL) add('rep-' + k, sprite(SPRITES[DL[k].sp], DL[k].p, 3));
+
+  add('field-bg', bakeField());
+}

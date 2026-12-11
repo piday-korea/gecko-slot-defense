@@ -41,9 +41,16 @@ gecko-slot-defense/
 ├── package.json / vite.config.js
 ├── src/
 │   ├── main.js                 # 게임 시작
+│   ├── data/
+│   │   └── slot.json           # 슬롯 확률·당첨표·가격 (밸런스 숫자는 여기)
 │   └── game/
 │       ├── main.js             # 게임 설정 (1280x720 가로, 화면 크기에 맞춤)
-│       └── scenes/             # Boot(로딩) → Title(제목) → Game(게임)
+│       ├── fonts.js            # 도트 글꼴(Galmuri) 불러오기
+│       ├── slot/slotLogic.js   # 슬롯 규칙 (릴 결과·당첨·보상)
+│       ├── art/pixelArt.js     # 도트 그림 데이터
+│       ├── audio/sfx.js        # 효과음 (코드로 만든 소리)
+│       └── scenes/             # Boot(로딩) → Title(제목) → Game(슬롯 화면)
+├── assets/CREDITS.md           # 그림·소리·글꼴 출처
 ├── .github/workflows/deploy.yml  # GitHub Pages 자동 배포
 ├── prototype/
 │   └── gecko-slot-defense-v4-landscape.html   # 참고용 프로토타입 (단일 HTML)

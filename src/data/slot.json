@@ -1,0 +1,101 @@
+{
+  "_설명": "파충류 슬롯(v4 프로토타입 기준)의 확률·당첨표·가격. 숫자를 바꾸면 게임에 바로 반영된다. 순서도 뽑기 결과에 영향을 주니 함부로 바꾸지 않는다.",
+
+  "reels": 5,
+  "rows": 3,
+
+  "_symbols": "weight = 뽑힐 비중(가중치). gold = 먹이 심볼이 3·4·5개 이어질 때 골드. short = 릴에 쓰는 짧은 이름",
+  "symbols": {
+    "gk": { "name": "게코", "weight": 14 },
+    "lz": { "name": "도마뱀", "weight": 12 },
+    "sn": { "name": "뱀", "weight": 10 },
+    "ch": { "name": "카멜레온", "short": "카멜", "weight": 8 },
+    "tu": { "name": "거북", "weight": 8 },
+    "lg": { "name": "전설", "weight": 3 },
+    "f1": { "name": "귀뚜라미", "weight": 8, "gold": [1, 2, 4] },
+    "f2": { "name": "밀웜", "weight": 8, "gold": [1, 2, 4] },
+    "f3": { "name": "듀비아", "weight": 8, "gold": [2, 3, 6] },
+    "wd": { "name": "크레 와일드", "short": "와일드", "weight": 20 },
+    "eg": { "name": "알", "weight": 12 }
+  },
+
+  "wildSymbol": "wd",
+  "eggSymbol": "eg",
+  "_wildBlockedReels": "와일드가 나오지 않는 릴 (0 = 1번 릴)",
+  "wildBlockedReels": [0, 4],
+
+  "_stack": "릴마다 stackChance 확률로 같은 심볼이 이어짐. 그중 stack3Chance 확률로 3칸, 아니면 2칸",
+  "stackChance": 0.55,
+  "stack3Chance": 0.5,
+
+  "_fullWild": "fullWildReels 릴이 fullWildChance 확률로 크레 와일드로 가득 참",
+  "fullWildChance": 0.05,
+  "fullWildReels": [1, 2, 3],
+
+  "maxEggsPerReel": 1,
+  "eggBonusMin": 3,
+  "_freeSpinsByEggs": "알 개수 → 무료 스핀 횟수 (5개 이상은 5개로 침)",
+  "freeSpinsByEggs": { "3": 5, "4": 8, "5": 12 },
+
+  "_awake": "이 릴들이 모두 크레 와일드로 가득 차면 각성 / 대각성",
+  "awakeReels": [1, 3],
+  "bigAwakeReels": [1, 2, 3],
+
+  "_families": "소환되는 계열과 순위 (같은 연속 수면 순위가 높은 쪽을 소환)",
+  "familyRank": { "gk": 1, "lz": 2, "sn": 3, "ch": 4, "tu": 4, "lg": 6 },
+  "jackpotFamily": "lg",
+  "jackpotCount": 5,
+
+  "_lines": "20개 당첨 라인. 숫자는 1~5번 릴에서 몇 번째 줄인지(0 위, 1 가운데, 2 아래)",
+  "lines": [
+    [1,1,1,1,1],[0,0,0,0,0],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2],
+    [0,0,1,0,0],[2,2,1,2,2],[1,0,0,0,1],[1,2,2,2,1],[0,1,1,1,0],
+    [2,1,1,1,2],[1,0,1,0,1],[1,2,1,2,1],[0,1,0,1,0],[2,1,2,1,2],
+    [1,1,0,1,1],[1,1,2,1,1],[0,0,2,0,0],[2,2,0,2,2],[0,2,0,2,0]
+  ],
+
+  "_payout": "소환에 쓰이지 않은 당첨의 보상. 계열 당첨은 연속 수 × perMatch, 먹이 심볼은 gold 표. 골드는 합계 × goldFactor 후 반올림",
+  "payout": {
+    "goldFactor": 0.5,
+    "familyGoldPerMatch": 1,
+    "familyFoodPerMatch": 3
+  },
+
+  "_summon": "계열이 당첨되면 그 계열 안에서 weight 비중으로 한 종류를 뽑는다. ★ = 연속 수 - 2",
+  "summon": {
+    "gk": [
+      { "id": "leo", "name": "레오파드 게코", "weight": 30 },
+      { "id": "gar", "name": "가고일 게코", "weight": 20 },
+      { "id": "tok", "name": "토케이 게코", "weight": 14 },
+      { "id": "day", "name": "데이 게코", "weight": 14 },
+      { "id": "cha", "name": "차화", "weight": 10 },
+      { "id": "knob", "name": "납테일 게코", "weight": 8 },
+      { "id": "lea", "name": "리키에너스", "weight": 4 }
+    ],
+    "lz": [
+      { "id": "bea", "name": "비어디드 드래곤", "weight": 45 },
+      { "id": "btg", "name": "블루텅 스킨크", "weight": 35 },
+      { "id": "hor", "name": "뿔도마뱀", "weight": 20 }
+    ],
+    "sn": [
+      { "id": "bal", "name": "볼파이톤", "weight": 55 },
+      { "id": "corn", "name": "콘스네이크", "weight": 45 }
+    ],
+    "ch": [
+      { "id": "vei", "name": "베일드 카멜레온", "weight": 100 }
+    ],
+    "tu": [
+      { "id": "sul", "name": "설카타 육지거북", "weight": 100 }
+    ],
+    "lg": [
+      { "id": "mon", "name": "사바나 모니터", "weight": 60 },
+      { "id": "croc", "name": "악어", "weight": 40 }
+    ]
+  },
+
+  "_cost": "한 번 돌리는 가격 = base + floor(돌린 횟수 / addEvery) × add",
+  "spinCost": { "base": 5, "addEvery": 3, "add": 1 },
+  "startGold": 30,
+  "_testFreeSpin": "true면 골드가 모자라도 돌릴 수 있음(전투가 없는 동안 테스트용). 전투를 옮기면 false로",
+  "testFreeSpin": true
+}
