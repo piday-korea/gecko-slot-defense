@@ -9,6 +9,7 @@ import { heroKey, heroIconKey } from '../art/morphArt';
 import { morphName, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
 import { openMorphSlot, openDex } from './morphScreens';
 import { openManual } from './manualScreen';
+import { tryFullscreen, showA2hsGuide, isIOS, isStandalone } from '../screen';
 import DEALERS from '../../data/dealers.json';
 import SKILLS from '../../data/skills.json';
 import WAVES from '../../data/waves.json';
@@ -18,16 +19,14 @@ import BATTLE from '../../data/battle.json';
 // 화면 배치: 위 상단 바, 왼쪽 슬롯 캐비닛(v4 폭의 3/4), 오른쪽 전장 + 아래 스킬 막대.
 // 전투 규칙은 battle/battle.js, 이 파일은 화면 그리기와 터치 처리를 맡는다.
 
-// ---------- 화면 배치 (1280x720 기준 픽셀) ----------
-const W = 1280;
+// ---------- 화면 배치 (높이 720 기준 픽셀) ----------
+// 높이는 늘 720이고, 가로(W)는 폰 화면 비율에 따라 1280~1680 사이로 늘어난다(main.js, screen.js).
+// 왼쪽 슬롯 캐비닛은 가로와 상관없이 고정이고, 늘어난 가로는 오른쪽 전장이 받는다.
 const H = 720;
-const TOP = { x: 6, y: 6, w: 1268, h: 46 };
 // 슬롯 캐비닛은 v4(500px)의 3/4 폭. 릴·심볼·레버도 같은 비율(SLOT_K)로 줄인다.
 const SLOT_K = 0.75;
 const LEFT = { x: 6, y: 58, w: Math.round(500 * SLOT_K), h: 656 };
-const RIGHT = { x: LEFT.x + LEFT.w + 6, y: 58, w: 1274 - (LEFT.x + LEFT.w + 6), h: 656 };
 const BAR_H = 66;
-const XP_R = 858; // 크레 레벨 글자·경험치 막대의 오른쪽 끝 (상단 버튼 줄 왼쪽)
 
 const S = Math.round(96 * SLOT_K); // 심볼 한 칸 높이
 const SYM_H = S; // (전투 상태도 S라고 부르는 곳에서 쓰는 같은 값)
@@ -52,15 +51,30 @@ const SPIN_H = 60; // 폰에서도 누르기 쉬운 높이
 const SYM_FONT = 14; // 심볼 이름 글자 (폰에서도 읽히게 줄이지 않음)
 
 // 전장: v4의 224×126 전장을 확대해서 보여 준다. 전장 그림은 화면 밖(FX0) 자리에 그리고 전용 카메라로 비춘다.
-const FIELD_H = RIGHT.h - BAR_H - 6;
-const SW = Math.min(RIGHT.w - 24, Math.round((FIELD_H - 24) * 16 / 9));
-const SH = Math.round(SW * FH / FW);
-const SX = RIGHT.x + Math.round((RIGHT.w - SW) / 2);
-const SY = RIGHT.y + Math.round((FIELD_H - SH) / 2);
-const Z = SW / FW;
+// 전장의 크기(224×126)는 규칙이라 그대로 두고, 화면이 넓어지면 확대 배율(Z)만 커진다.
 const FX0 = 4000;
 const GY = 66;
-const BAR_Y = RIGHT.y + FIELD_H + 6;
+
+// 화면 가로 W에 맞춘 배치. 가로가 바뀌면(전체 화면 켜기·화면 돌리기) 다시 계산해서 relayout()으로 옮긴다.
+function computeLayout (W)
+{
+    const TOP = { x: 6, y: 6, w: W - 12, h: 46 };
+    const rx = LEFT.x + LEFT.w + 6;
+    const RIGHT = { x: rx, y: 58, w: W - 6 - rx, h: 656 };
+    const FIELD_H = RIGHT.h - BAR_H - 6;
+    const SYN_H = 22; // 전장 아래 시너지 한 줄 자리
+    const SW = Math.min(RIGHT.w - 24, Math.round((FIELD_H - 24 - SYN_H) * 16 / 9));
+    const SH = Math.round(SW * FH / FW);
+
+    return {
+        W, TOP, RIGHT, FIELD_H, SW, SH,
+        SX: RIGHT.x + Math.round((RIGHT.w - SW) / 2),
+        SY: RIGHT.y + Math.round((FIELD_H - SYN_H - SH) / 2),
+        Z: SW / FW,
+        BAR_Y: RIGHT.y + FIELD_H + 6,
+        XP_R: TOP.w - 410 // 크레 레벨 글자·경험치 막대의 오른쪽 끝 (상단 버튼 줄 왼쪽)
+    };
+}
 
 // ---------- 색 (v4 CSS와 같은 값) ----------
 const C = {
@@ -148,6 +162,7 @@ export class Game extends Scene
         this.jackpotOn = false;
         this.modal = null;
         this.endArm = false;
+        this.L = computeLayout(this.scale.width);
 
         this.battle = new Battle({
             banner: (t) => this.showBanner(t),
@@ -172,8 +187,10 @@ export class Game extends Scene
 
         const reelCam = this.cameras.add(REEL_X, REEL_Y, REELS_W, S * SLOT.rows).setScroll(REEL_X, REEL_Y);
 
-        this.fieldCam = this.cameras.add(SX, SY, SW, SH).setZoom(Z).centerOn(FX0 + FW / 2, FH / 2);
-        const fxCam = this.cameras.add(0, 0, W, H);
+        this.fieldCam = this.cameras.add(this.L.SX, this.L.SY, this.L.SW, this.L.SH).setZoom(this.L.Z).centerOn(FX0 + FW / 2, FH / 2);
+        const fxCam = this.cameras.add(0, 0, this.L.W, H);
+
+        this.fxCam = fxCam;
         const top = [ this.over, this.fx, this.modalLayer ];
 
         this.cameras.main.setBackgroundColor(C.page).ignore([ this.reelLayer, this.fieldLayer, ...top ]);
@@ -190,6 +207,13 @@ export class Game extends Scene
         this.buildBar();
         this.buildReels();
         this.buildFx();
+
+        // 화면 가로가 바뀌면(전체 화면 켜고 끄기, 화면 돌리기) 판은 그대로 두고 배치만 옮긴다
+        const onResize = (size) => this.relayout(size.width);
+
+        this.scale.on('resize', onResize);
+        this.events.once('shutdown', () => this.scale.off('resize', onResize));
+        if (this.scale.width !== this.L.W) this.relayout(this.scale.width);
 
         this.input.on('pointerdown', (pointer, over) =>
         {
@@ -333,12 +357,13 @@ export class Game extends Scene
     {
         const g = this.add.graphics();
 
+        this.topG = g;
         this.ui.add(g);
-        this.panel(g, TOP.x, TOP.y, TOP.w, TOP.h);
+        this.panel(g, this.L.TOP.x, this.L.TOP.y, this.L.TOP.w, this.L.TOP.h);
 
-        const cy = TOP.y + TOP.h / 2;
+        const cy = this.L.TOP.y + this.L.TOP.h / 2;
 
-        this.text(this.ui, TOP.x + 18, cy, '크레 슬롯 디펜스', 20, C.amb, { big: true }).setOrigin(0, 0.5);
+        this.text(this.ui, this.L.TOP.x + 18, cy, '크레 슬롯 디펜스', 20, C.amb, { big: true }).setOrigin(0, 0.5);
 
         // 자원: 이름(흰색) + 값(황동색)
         const res = (x, label) =>
@@ -348,33 +373,48 @@ export class Game extends Scene
             return this.text(this.ui, x + l.width + 6, cy, '', 15, C.amb, { shadow: 0 }).setOrigin(0, 0.5);
         };
 
-        this.goldText = res(TOP.x + 190, '골드');
-        this.nestText = res(TOP.x + 280, '둥지');
-        this.dlText = res(TOP.x + 385, '진형');
-        this.sfText = res(TOP.x + 465, '슈퍼푸드');
-        this.waveText = res(TOP.x + 585, '웨이브');
+        this.goldText = res(this.L.TOP.x + 190, '골드');
+        this.nestText = res(this.L.TOP.x + 280, '둥지');
+        this.dlText = res(this.L.TOP.x + 385, '진형');
+        this.sfText = res(this.L.TOP.x + 465, '슈퍼푸드');
+        this.waveText = res(this.L.TOP.x + 585, '웨이브');
 
         // 크레 레벨·경험치 막대
-        this.profText = this.text(this.ui, TOP.x + XP_R, TOP.y + 17, '', 13, C.ink, { shadow: 0 }).setOrigin(1, 0.5);
+        this.profText = this.text(this.ui, this.L.TOP.x + this.L.XP_R, this.L.TOP.y + 17, '', 13, C.ink, { shadow: 0 }).setOrigin(1, 0.5);
         this.xpG = this.add.graphics();
         this.ui.add(this.xpG);
 
         // 버튼 줄 (오른쪽부터): 판 끝내기 · 전체 화면 · 소리 · 설명서 · 도감. 높이 36(폰 터치)
-        const by = TOP.y + 5;
+        const by = this.L.TOP.y + 5;
         const bh = 36;
-        let bx = TOP.x + TOP.w - 9;
-        const next = (w) => { bx -= w; const x = bx; bx -= 4; return x; };
 
-        this.endBtn = this.button(next(88), by, 88, bh, '판 끝내기', () => this.endPress(), { size: 13 });
-        this.fullBtn = this.button(next(88), by, 88, bh, '전체 화면', () => this.toggleFull(), { size: 13, up: true });
-        this.muteBtn = this.button(next(72), by, 72, bh, '소리 켬', () =>
+        this.endBtn = this.button(0, by, 88, bh, '판 끝내기', () => this.endPress(), { size: 13 });
+        this.fullBtn = this.button(0, by, 88, bh, '전체 화면', () => this.toggleFull(), { size: 13, up: true });
+        this.muteBtn = this.button(0, by, 72, bh, '소리 켬', () =>
         {
             initSound(this);
             setMuted(!isMuted());
             this.muteBtn.setLabel(isMuted() ? '소리 끔' : '소리 켬');
         }, { size: 13 });
-        this.manualBtn = this.button(next(72), by, 72, bh, '설명서', () => { initSound(this); if (!this.modal) openManual(this); }, { size: 13, bg: 0x2f4a3a });
-        this.dexBtn = this.button(next(60), by, 60, bh, '도감', () => { initSound(this); if (!this.modal) openDex(this); }, { size: 13, bg: 0x2f4a3a });
+        this.manualBtn = this.button(0, by, 72, bh, '설명서', () => { initSound(this); if (!this.modal) openManual(this); }, { size: 13, bg: 0x2f4a3a });
+        this.dexBtn = this.button(0, by, 60, bh, '도감', () => { initSound(this); if (!this.modal) openDex(this); }, { size: 13, bg: 0x2f4a3a });
+        this.placeTopButtons();
+    }
+
+    // 상단 버튼 줄을 오른쪽 끝에 붙인다 (가로가 바뀌면 다시 부름)
+    placeTopButtons ()
+    {
+        let bx = this.L.TOP.x + this.L.TOP.w - 9;
+
+        for (const [ b, w ] of [ [ this.endBtn, 88 ], [ this.fullBtn, 88 ], [ this.muteBtn, 72 ], [ this.manualBtn, 72 ], [ this.dexBtn, 60 ] ])
+        {
+            bx -= w;
+            b.c.x = bx;
+            bx -= 4;
+        }
+
+        this.profText.x = this.L.TOP.x + this.L.XP_R;
+        this.xpShown = null; // 경험치 막대도 새 자리에 다시 그리기
     }
 
     // v4 판 끝내기: 한 번 누르면 "정말?", 3초 안에 한 번 더 누르면 정산
@@ -399,14 +439,12 @@ export class Game extends Scene
     toggleFull ()
     {
         if (this.scale.isFullscreen) { this.scale.stopFullscreen(); return; }
+        if (isStandalone()) { this.showBanner('이미 전체 화면으로 실행 중이에요'); return; }
+        if (tryFullscreen(this)) return;
 
-        if (!this.scale.fullscreen.available) { this.showBanner('여기서는 전체 화면을 쓸 수 없어요'); return; }
-
-        this.scale.startFullscreen();
-
-        const o = window.screen && window.screen.orientation;
-
-        if (o && o.lock) o.lock('landscape').catch(() => {});
+        // 아이폰처럼 전체 화면이 안 되는 곳: 홈 화면에 추가하는 방법 안내
+        if (isIOS()) showA2hsGuide(true);
+        else this.showBanner('여기서는 전체 화면을 쓸 수 없어요');
     }
 
     // ---------- 왼쪽: 슬롯 캐비닛 ----------
@@ -527,14 +565,9 @@ export class Game extends Scene
     // ---------- 오른쪽: 전장 ----------
     buildField ()
     {
-        const g = this.add.graphics();
-
-        this.ui.add(g);
-        this.panel(g, RIGHT.x, RIGHT.y, RIGHT.w, FIELD_H);
-        this.panel(g, RIGHT.x, BAR_Y, RIGHT.w, BAR_H);
-        g.fillStyle(0x000000).fillRect(SX, SY, SW, SH);
-
-        this.stage = { x: SX, y: SY, w: SW, h: SH };
+        this.fieldG = this.add.graphics();
+        this.ui.add(this.fieldG);
+        this.drawFieldPanels();
 
         // 전장 그림 (전장 카메라가 확대해서 보여 줌)
         const L = this.fieldLayer;
@@ -549,35 +582,49 @@ export class Game extends Scene
         this.floats = [];
 
         // 전장 위 글자: 웨이브, 보스 체력, 사냥 안내
-        this.wvText = this.text(this.over, SX + 10, SY + 8, '', 15, C.ink);
-        this.bossName = this.text(this.over, SX + 10, SY + 30, '', 15, C.ink);
+        this.wvText = this.text(this.over, this.L.SX + 10, this.L.SY + 8, '', 15, C.ink);
+        this.bossName = this.text(this.over, this.L.SX + 10, this.L.SY + 30, '', 15, C.ink);
         this.bossG = this.add.graphics();
         this.over.add(this.bossG);
-        this.huntText = this.text(this.over, SX + SW / 2, SY + SH * 0.14, '', 18, C.cream, { align: 'center' }).setOrigin(0.5, 0);
+        this.huntText = this.text(this.over, this.L.SX + this.L.SW / 2, this.L.SY + this.L.SH * 0.14, '', 18, C.cream, { align: 'center' }).setOrigin(0.5, 0);
 
         // 시너지 한 줄 (전장 아래)
-        this.synText = this.text(this.ui, SX, SY + SH + 10, '', 12, C.mut, { shadow: 0, wrap: SW });
+        this.synText = this.text(this.ui, this.L.SX, this.L.SY + this.L.SH + 10, '', 12, C.mut, { shadow: 0, wrap: this.L.SW });
 
         // 정보 패널 (v4 .info): 소환 대기 / 고른 딜러 / 크레
         this.info = null;
         this.infoSig = null;
 
         // 가운데 알림 글자 (v4 banner)
-        this.banner = this.text(this.over, SX + SW / 2, SY + SH * 0.4, '', 30, '#ffffff', { big: true, shadow: 3, align: 'center' })
+        this.banner = this.text(this.over, this.L.SX + this.L.SW / 2, this.L.SY + this.L.SH * 0.4, '', 30, '#ffffff', { big: true, shadow: 3, align: 'center' })
             .setOrigin(0.5).setAlpha(0);
+    }
+
+    // 전장 판과 아래 막대 판 그리기 (가로가 바뀌면 다시 그림)
+    drawFieldPanels ()
+    {
+        const g = this.fieldG;
+        const L = this.L;
+
+        g.clear();
+        this.panel(g, L.RIGHT.x, L.RIGHT.y, L.RIGHT.w, L.FIELD_H);
+        this.panel(g, L.RIGHT.x, L.BAR_Y, L.RIGHT.w, BAR_H);
+        g.fillStyle(0x000000).fillRect(L.SX, L.SY, L.SW, L.SH);
+
+        this.stage = { x: L.SX, y: L.SY, w: L.SW, h: L.SH };
     }
 
     // ---------- 전장 아래 막대: 스킬 4칸 + 버튼 ----------
     buildBar ()
     {
-        const y = BAR_Y + 7;
+        const y = this.L.BAR_Y + 7;
         const size = BAR_H - 14;
 
         this.skSlots = [];
 
         for (let i = 0; i < SKILLS.maxSlots; i++)
         {
-            const x = RIGHT.x + 14 + i * (size + 6);
+            const x = this.L.RIGHT.x + 14 + i * (size + 6);
             const c = this.add.container(x, y);
             const bg = this.add.graphics();
             const icon = this.add.image(size / 2, size / 2 - 1, '__DEFAULT').setScale(2);
@@ -592,9 +639,7 @@ export class Game extends Scene
             this.skSlots.push({ bg, icon, lv, nm, mask, size, ready: null });
         }
 
-        const r = RIGHT.x + RIGHT.w - 14;
-
-        this.pauseBtn = this.button(r - 70, y, 70, size, '멈춤', () =>
+        this.pauseBtn = this.button(0, y, 70, size, '멈춤', () =>
         {
             const S = this.S;
 
@@ -602,7 +647,7 @@ export class Game extends Scene
             this.pauseBtn.setLabel(S.paused ? '계속' : '멈춤');
             if (!S.paused) this.autoNext();
         }, { size: 13 });
-        this.spdBtn = this.button(r - 132, y, 56, size, '×1', () =>
+        this.spdBtn = this.button(0, y, 56, size, '×1', () =>
         {
             const sp = BATTLE.speeds;
             const S = this.S;
@@ -610,10 +655,57 @@ export class Game extends Scene
             S.speed = sp[(sp.indexOf(S.speed) + 1) % sp.length];
             this.spdBtn.setLabel('×' + S.speed);
         }, { size: 13 });
-        this.waveBtn = this.button(r - 288, y, 150, size, '첫 웨이브', () => this.battle.startWave(), {
+        this.waveBtn = this.button(0, y, 150, size, '첫 웨이브', () => this.battle.startWave(), {
             size: 13, color: '#2a1700', bg: 0xffc04a
         });
-        this.cardBtn = this.button(r - 414, y, 120, size, '스킬 카드', () => this.openCards(false), { size: 13, bg: 0x7a2e5a });
+        this.cardBtn = this.button(0, y, 120, size, '스킬 카드', () => this.openCards(false), { size: 13, bg: 0x7a2e5a });
+        this.placeBarButtons();
+    }
+
+    // 아래 막대 오른쪽 버튼들을 전장 판 오른쪽 끝에 붙인다 (가로가 바뀌면 다시 부름)
+    placeBarButtons ()
+    {
+        const r = this.L.RIGHT.x + this.L.RIGHT.w - 14;
+
+        this.pauseBtn.c.x = r - 70;
+        this.spdBtn.c.x = r - 132;
+        this.waveBtn.c.x = r - 288;
+        this.cardBtn.c.x = r - 414;
+    }
+
+    // 화면 가로가 바뀌었을 때: 판·릴·전투 상태는 그대로 두고, 가로에 따라 달라지는 것만 옮긴다
+    relayout (W)
+    {
+        W = Math.round(W);
+        if (!this.L || W === this.L.W) return;
+
+        const dx = W - this.L.W;
+        const L = this.L = computeLayout(W);
+
+        // 상단 바
+        this.topG.clear();
+        this.panel(this.topG, L.TOP.x, L.TOP.y, L.TOP.w, L.TOP.h);
+        this.placeTopButtons();
+
+        // 전장 판·카메라·전장 위 글자
+        this.drawFieldPanels();
+        this.fieldCam.setViewport(L.SX, L.SY, L.SW, L.SH).setZoom(L.Z).centerOn(FX0 + FW / 2, FH / 2);
+        this.wvText.setPosition(L.SX + 10, L.SY + 8);
+        this.bossName.setPosition(L.SX + 10, L.SY + 30);
+        this.huntText.setPosition(L.SX + L.SW / 2, L.SY + L.SH * 0.14);
+        this.synText.setPosition(L.SX, L.SY + L.SH + 10).setWordWrapWidth(L.SW, true);
+        this.banner.setPosition(L.SX + L.SW / 2, L.SY + L.SH * 0.4);
+        this.infoSig = null; // 정보 카드는 다음 갱신 때 새 자리에 다시 만든다
+        this.placeBarButtons();
+
+        // 카메라·효과
+        this.cameras.main.setSize(W, H);
+        this.fxCam.setSize(W, H);
+        this.flashRect.setSize(W, H);
+        this.jkText.x = W / 2;
+
+        // 떠 있는 팝업은 가운데로 (가로 변화의 절반만큼)
+        if (this.modal) this.modal.x += Math.round(dx / 2);
     }
 
     // ---------- 릴 ----------
@@ -967,9 +1059,9 @@ export class Game extends Scene
     // ---------- 연출 ----------
     buildFx ()
     {
-        this.flashRect = this.add.rectangle(0, 0, W, H, 0xffffff).setOrigin(0).setAlpha(0);
+        this.flashRect = this.add.rectangle(0, 0, this.L.W, H, 0xffffff).setOrigin(0).setAlpha(0);
         this.cabFlash = this.add.rectangle(LEFT.x, LEFT.y, LEFT.w, LEFT.h, 0xffffff).setOrigin(0).setAlpha(0).setBlendMode('ADD');
-        this.jkText = this.add.text(W / 2, H * 0.4, '', {
+        this.jkText = this.add.text(this.L.W / 2, H * 0.4, '', {
             fontFamily: FONT_BIG, fontSize: '100px', color: '#ffe066',
             stroke: '#000', strokeThickness: 6,
             shadow: { offsetX: 5, offsetY: 5, color: '#c2185b', fill: true, stroke: true }
@@ -1413,7 +1505,7 @@ export class Game extends Scene
             const str = String(f.txt);
 
             if (tx.text !== str) tx.setText(str);
-            tx.setColor(f.c).setPosition(SX + f.x * Z, SY + f.y * Z).setVisible(!this.S.hunt);
+            tx.setColor(f.c).setPosition(this.L.SX + f.x * this.L.Z, this.L.SY + f.y * this.L.Z).setVisible(!this.S.hunt);
         }
     }
 
@@ -1440,9 +1532,9 @@ export class Game extends Scene
         {
             this.xpShown = xp;
             this.xpG.clear();
-            this.xpG.fillStyle(C.bev).fillRect(TOP.x + XP_R - 104, TOP.y + 28, 104, 10);
-            this.xpG.fillStyle(0x000000).fillRect(TOP.x + XP_R - 102, TOP.y + 30, 100, 6);
-            this.xpG.fillStyle(0x9be36b).fillRect(TOP.x + XP_R - 102, TOP.y + 30, Math.round(100 * xp), 6);
+            this.xpG.fillStyle(C.bev).fillRect(this.L.TOP.x + this.L.XP_R - 104, this.L.TOP.y + 28, 104, 10);
+            this.xpG.fillStyle(0x000000).fillRect(this.L.TOP.x + this.L.XP_R - 102, this.L.TOP.y + 30, 100, 6);
+            this.xpG.fillStyle(0x9be36b).fillRect(this.L.TOP.x + this.L.XP_R - 102, this.L.TOP.y + 30, Math.round(100 * xp), 6);
         }
 
         // 전장 위 글자
@@ -1457,11 +1549,11 @@ export class Game extends Scene
 
         if (bs)
         {
-            const bw = Math.round(SW * 0.4);
+            const bw = Math.round(this.L.SW * 0.4);
 
-            this.bossG.fillStyle(C.bev).fillRect(SX + 8, SY + 52, bw + 4, 12);
-            this.bossG.fillStyle(0x000000).fillRect(SX + 10, SY + 54, bw, 8);
-            this.bossG.fillStyle(0xff5a4a).fillRect(SX + 10, SY + 54, Math.round(bw * Math.max(0, bs.hp / bs.max)), 8);
+            this.bossG.fillStyle(C.bev).fillRect(this.L.SX + 8, this.L.SY + 52, bw + 4, 12);
+            this.bossG.fillStyle(0x000000).fillRect(this.L.SX + 10, this.L.SY + 54, bw, 8);
+            this.bossG.fillStyle(0xff5a4a).fillRect(this.L.SX + 10, this.L.SY + 54, Math.round(bw * Math.max(0, bs.hp / bs.max)), 8);
         }
 
         const h = S.hunt;
@@ -1614,7 +1706,7 @@ export class Game extends Scene
         if (!sig) return;
 
         const w = 380;
-        const c = this.add.container(SX + SW - w - 6, SY + 6);
+        const c = this.add.container(this.L.SX + this.L.SW - w - 6, this.L.SY + 6);
         const g = this.add.graphics();
         const im = this.add.image(46, 46, icon);
 
@@ -1650,8 +1742,8 @@ export class Game extends Scene
     fieldTap (pointer)
     {
         const S = this.S;
-        const lx = (pointer.x - SX) / Z;
-        const ly = (pointer.y - SY) / Z;
+        const lx = (pointer.x - this.L.SX) / this.L.Z;
+        const ly = (pointer.y - this.L.SY) / this.L.Z;
 
         if (lx < 0 || ly < 0 || lx > FW || ly > FH || S.over || this.modal) return;
         if (S.hunt) { this.battle.huntTap(); return; }
@@ -1691,9 +1783,10 @@ export class Game extends Scene
     openModal (w, h)
     {
         const c = this.add.container(0, 0);
-        const back = this.add.rectangle(0, 0, W, H, 0x000000, 0.8).setOrigin(0).setInteractive();
+        // 뒤 막은 화면보다 넉넉히 깐다: 도중에 화면 가로가 바뀌어 팝업이 옮겨져도 빈틈이 안 생기게
+        const back = this.add.rectangle(-2000, 0, this.L.W + 4000, H, 0x000000, 0.8).setOrigin(0).setInteractive();
         const g = this.add.graphics();
-        const x = Math.round((W - w) / 2);
+        const x = Math.round((this.L.W - w) / 2);
         const y = Math.round((H - h) / 2);
 
         this.panel(g, x, y, w, h);

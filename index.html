@@ -2,8 +2,20 @@
 <html lang="ko">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <!-- viewport-fit=cover: 노치 있는 폰에서도 화면 끝까지 쓰고, 버튼은 #safe 여백으로 노치·홈바를 피한다 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <title>크레 슬롯 디펜스</title>
+
+    <!-- 홈 화면에 추가해서 앱처럼 실행 (안드로이드: manifest, 아이폰: apple-* 설정) -->
+    <link rel="manifest" href="./manifest.webmanifest">
+    <meta name="theme-color" content="#120d0a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="크레 디펜스">
+    <link rel="apple-touch-icon" href="./icons/icon-180.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+
     <style>
         html, body {
             margin: 0;
@@ -11,19 +23,117 @@
             width: 100%;
             height: 100%;
             overflow: hidden;
-            background: #000;
+            background: #120d0a; /* 게임 바탕색과 같게: 노치 옆 여백이 검은 띠로 보이지 않게 */
             touch-action: none;
             -webkit-user-select: none;
             user-select: none;
+            -webkit-touch-callout: none;
+            overscroll-behavior: none;
         }
+        /* 안전 영역(노치·홈바)을 뺀 곳. 게임은 이 안에서만 그린다 */
+        #safe {
+            position: fixed;
+            inset: 0;
+            height: 100%;
+            height: 100dvh;
+            box-sizing: border-box;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        /* 크기는 screen.js가 화면 비율(16:9 ~ 21:9)에 맞춰 정한다 */
         #game-container {
             width: 100%;
             height: 100%;
+            flex: none;
+        }
+
+        /* 세로로 들었을 때 안내 (터치 폰에서만) */
+        #rotate {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            background: #120d0a;
+            color: #ffe2a8;
+            font-family: sans-serif;
+            font-size: 22px;
+            text-align: center;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 28px;
+        }
+        #rotate .phone {
+            width: 56px;
+            height: 96px;
+            border: 5px solid #ffc04a;
+            border-radius: 10px;
+            animation: turn 2s ease-in-out infinite;
+        }
+        @keyframes turn {
+            0%, 20% { transform: rotate(0deg); }
+            60%, 100% { transform: rotate(-90deg); }
+        }
+        @media (orientation: portrait) and (pointer: coarse) {
+            #rotate { display: flex; }
+        }
+
+        /* 아이폰 "홈 화면에 추가" 안내 (처음 한 번) */
+        #a2hs {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.75);
+            align-items: center;
+            justify-content: center;
+            font-family: sans-serif;
+        }
+        #a2hs.show { display: flex; }
+        #a2hs .box {
+            max-width: 440px;
+            margin: 16px;
+            padding: 22px 24px;
+            background: #2b2119;
+            border: 4px solid #5c4632;
+            color: #f7eddb;
+            font-size: 17px;
+            line-height: 1.6;
+            text-align: center;
+        }
+        #a2hs b { color: #ffc04a; }
+        #a2hs button {
+            margin-top: 14px;
+            padding: 12px 34px;
+            font-size: 17px;
+            font-weight: bold;
+            color: #2a1700;
+            background: #ffc04a;
+            border: 3px solid #0b0705;
         }
     </style>
 </head>
 <body>
-    <div id="game-container"></div>
+    <div id="safe"><div id="game-container"></div></div>
+
+    <div id="rotate">
+        <div class="phone"></div>
+        <div>폰을 가로로 돌려 주세요</div>
+    </div>
+
+    <div id="a2hs">
+        <div class="box">
+            사파리의 <b>공유 버튼</b>(네모에서 화살표가 나온 모양,<br>
+            안 보이면 <b>···</b> 메뉴 안)을 누르고<br>
+            <b>'홈 화면에 추가'</b>를 고르세요.<br>
+            홈 화면의 아이콘으로 열면 주소창 없이<br>
+            전체 화면으로 즐길 수 있어요.
+            <br><button id="a2hs-ok" type="button">알겠어요</button>
+        </div>
+    </div>
+
     <script type="module" src="/src/main.js"></script>
 </body>
 </html>

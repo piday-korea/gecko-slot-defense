@@ -12,7 +12,6 @@ import {
     spinMorph, swapMorph, carryGain, isAdult, oddsTable
 } from '../morph/morphLogic';
 
-const W = 1280;
 const INK = '#f7eddb';
 const MUT = '#b9a68a';
 const AMB = '#ffc04a';
@@ -249,7 +248,7 @@ export function openMorphSlot (scene, back)
         const G = gradeOf(res.result);
 
         // 맞음: 기존 슬롯과 같은 잭팟 연출 (등급 이름으로)
-        scene.jackpot(`${G.name}!`, { x: W / 2, y: ry + CELL / 2 });
+        scene.jackpot(`${G.name}!`, { x: m.x + MW / 2, y: ry + CELL / 2 });
         scene.flash(num(G.color), 0.4);
 
         if (!res.isNew)
