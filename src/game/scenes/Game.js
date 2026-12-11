@@ -7,7 +7,7 @@ import { bugColor } from '../art/pixelArt';
 import { SV, saveSV, need, stageName, stageIndex } from '../save';
 import { heroKey, heroIconKey } from '../art/morphArt';
 import { morphName, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
-import { openMorphSlot, openDex } from './morphScreens';
+import { openDex } from './morphScreens';
 import { openManual } from './manualScreen';
 import { tryFullscreen, showA2hsGuide, isIOS, isStandalone } from '../screen';
 import DEALERS from '../../data/dealers.json';
@@ -1963,27 +1963,21 @@ export class Game extends Scene
             y += 22;
         }
 
+        // 모프 교체(도감)와 모프 슬롯은 둥지에 있다
         const note = open
-            ? '모프 슬롯에서 같은 모프 3개를 맞추면 그 모프를 얻어요.'
-            : `성체(Lv.${UNLOCK_LV})가 되면 모프 슬롯이 열려요. 최고 기록 ${SV.best}웨이브 · ${SV.runs}판째`;
+            ? '둥지의 모프 슬롯에서 같은 모프 3개를 맞추면 그 모프를 얻어요. 모프 교체는 둥지의 도감에서.'
+            : `성체(Lv.${UNLOCK_LV})가 되면 둥지에서 모프 슬롯이 열려요. 최고 기록 ${SV.best}웨이브 · ${SV.runs}판째`;
 
         this.text(m.c, x0, y, note, 12, C.mut, { shadow: 0, wrap: 500 });
 
         const by = m.y + mh - 66;
 
-        this.button(x0, by, 140, 44, '다시 하기', () =>
+        this.button(x0, by, 200, 48, '둥지로', () => this.scene.start('Nest'), { parent: m.c, size: 17, color: '#2a1700', bg: 0xffc04a });
+        this.button(x0 + 212, by, 160, 48, '다시 하기', () =>
         {
             this.closeModal();
             this.startRun();
-        }, { parent: m.c, size: 15, color: '#2a1700', bg: 0xffc04a });
-
-        const back = () => this.showEnd(r, true);
-        const slotBtn = this.button(x0 + 150, by, 150, 44, open ? '모프 슬롯' : '모프 슬롯 (잠김)', () => openMorphSlot(this, back), {
-            parent: m.c, size: 15, color: '#ffffff', bg: 0x7a2e5a
-        });
-
-        slotBtn.setEnabled(open);
-        this.button(x0 + 310, by, 100, 44, '도감', () => openDex(this, { canSwap: true, back }), { parent: m.c, size: 15 });
+        }, { parent: m.c, size: 15 });
 
         if (!again && r.after > r.before) this.time.delayedCall(300, () => sfx.lvl());
     }

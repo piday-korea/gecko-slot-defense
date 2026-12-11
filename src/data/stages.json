@@ -1,0 +1,8 @@
+{
+  "_설명": "스테이지 목록(기획서 10.5). 지금은 숲만 열려 있다. open = 고를 수 있는지, recLv = 권장 레벨(0이면 표시 안 함), lock = 잠겼을 때 보여 줄 조건 문구, color = 카드 색",
+  "stages": [
+    { "id": "forest", "name": "숲",   "desc": "풀숲·나무 둥지",     "recLv": 0,  "open": true,  "lock": "",                      "color": "#3f7a3a" },
+    { "id": "desert", "name": "사막", "desc": "모래·선인장, 한낮",  "recLv": 25, "open": false, "lock": "숲 첫 클리어 후 열려요",   "color": "#b8873a" },
+    { "id": "cave",   "name": "동굴", "desc": "어두운 바위굴, 반딧불", "recLv": 45, "open": false, "lock": "사막 첫 클리어 후 열려요", "color": "#4a4470" }
+  ]
+}

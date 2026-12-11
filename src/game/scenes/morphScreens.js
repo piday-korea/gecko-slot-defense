@@ -63,7 +63,7 @@ function morphCard (scene, parent, x, y, w, h, id, got, scale)
 }
 
 // ---------- 모프 슬롯 ----------
-// back = 돌아갈 화면(정산 화면)
+// back = 돌아갈 화면(둥지)
 export function openMorphSlot (scene, back)
 {
     const MW = 720;
@@ -367,7 +367,7 @@ export function openDex (scene, opts = {})
 
     const note = tab === 'dealer'
         ? '슬롯에서 한 번이라도 뽑은 딜러가 기록돼요.'
-        : fromRun ? '모프 교체는 판이 끝난 뒤 정산 화면에서 할 수 있어요.' : '얻은 모프는 언제든 다시 고를 수 있어요(Lv.1부터).';
+        : fromRun ? '모프 교체는 둥지의 도감에서 할 수 있어요.' : '얻은 모프는 언제든 다시 고를 수 있어요(Lv.1부터).';
 
     scene.text(c, m.x + 28, m.y + MH - 44, note, 13, MUT, { shadow: 0 });
     scene.button(m.x + MW - 200, m.y + 18, 172, 48, fromRun ? '닫기' : '돌아가기', close, { parent: c, size: 15 });
