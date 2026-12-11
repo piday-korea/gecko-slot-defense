@@ -3,6 +3,7 @@
 let ctx = null;
 let muted = false;
 let tickTimer = null;
+let lastCoin = 0;
 
 export function initSound (scene)
 {
@@ -66,7 +67,24 @@ export const sfx = {
         noise(0.4, 0.06, 0.7);
     },
     awake: () => { for (let i = 0; i < 12; i++) tone(200 + i * 90, 0.1, 'sawtooth', 0.05, 1, i * 0.05); },
-    no: () => tone(160, 0.12, 'square', 0.05, 0.8)
+    no: () => tone(160, 0.12, 'square', 0.05, 0.8),
+    // 아래는 전투 소리 (v4와 같음)
+    coin: () =>
+    {
+        const n = performance.now();
+
+        if (n - lastCoin < 60) return;
+        lastCoin = n;
+        tone(1900, 0.06, 'square', 0.018, 1.4);
+    },
+    drop: () => [880, 1175, 1568, 2093].forEach((f, i) => tone(f, 0.14, 'triangle', 0.08, 1, i * 0.07)),
+    chew: () => tone(110, 0.12, 'sawtooth', 0.06, 0.6),
+    thump: () => { tone(90, 0.2, 'triangle', 0.25, 0.4); noise(0.12, 0.1); },
+    slurp: () => tone(300, 0.18, 'sine', 0.12, 3),
+    sparkle: () => { for (let i = 0; i < 7; i++) tone(1400 + i * 220, 0.09, 'sine', 0.05, 1, i * 0.04); },
+    place: () => tone(330, 0.09, 'triangle', 0.14, 1.7),
+    merge: () => [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, 0.12, 'triangle', 0.08, 1, i * 0.05)),
+    lvl: () => [523, 784, 1047, 1568].forEach((f, i) => tone(f, 0.25, 'triangle', 0.08, 1, i * 0.12))
 };
 
 // 릴이 도는 동안 따다닥 소리

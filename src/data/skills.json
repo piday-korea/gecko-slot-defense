@@ -1,0 +1,18 @@
+{
+  "_설명": "크레 스킬 (v4 프로토타입 SK 값). cd = 다시 쓰기까지 초, weight = 스킬 카드에 나올 비중, 피해 계수는 스킬 레벨 × 크레 공격 배수와 곱한다",
+  "skills": {
+    "jump": { "name": "점프 덮치기", "short": "점프", "cd": 7, "weight": 26, "color": "#ff9f43", "damage": 40, "splashDamage": 20, "radius": 16, "time": 0.45, "tip": "가장 앞선 적에게 뛰어들어 큰 피해, 주변에도 피해" },
+    "tongue": { "name": "혀 날름", "short": "혀", "cd": 6, "weight": 26, "color": "#ff6b9a", "damage": 28, "goldX": 3, "tip": "가장 앞선 적을 낚아채 피해, 처치하면 골드 3배" },
+    "lash": { "name": "속눈썹 반짝임", "short": "반짝", "cd": 12, "weight": 22, "color": "#e8c93a", "damage": 8, "stun": 1, "stunPerLevel": 0.3, "tip": "모든 적 기절" },
+    "night": { "name": "밤의 사냥꾼", "short": "밤", "weight": 16, "color": "#8f7cff", "passive": true, "bonusPerLevel": 0.3, "tip": "밤 웨이브에서 크레 공격력 증가 (패시브)" },
+    "tail": { "name": "꼬리 자르기", "short": "꼬리", "weight": 10, "color": "#e5483f", "ult": true, "damage": 150, "maxHpRatio": 0.2, "decoy": 4, "stun": 4, "tip": "궁극기. 한 판에 한 번. 꼬리 미끼로 모든 적을 묶고 큰 피해, 이후 프로그버트로 변신" }
+  },
+  "maxSlots": 4,
+  "maxLevel": 5,
+  "cardChoices": 3,
+  "cardCost": 1,
+  "_food": "먹이 환산: 레벨 넘침 1당, 버린 스킬 레벨 1당, 새 스킬 버리기, 이미 있는 궁극기",
+  "foodPerLevel": 10,
+  "foodDiscardNew": 10,
+  "foodDupUlt": 30
+}

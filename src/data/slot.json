@@ -96,6 +96,6 @@
   "_cost": "한 번 돌리는 가격 = base + floor(돌린 횟수 / addEvery) × add",
   "spinCost": { "base": 5, "addEvery": 3, "add": 1 },
   "startGold": 30,
-  "_testFreeSpin": "true면 골드가 모자라도 돌릴 수 있음(전투가 없는 동안 테스트용). 전투를 옮기면 false로",
-  "testFreeSpin": true
+  "_testFreeSpin": "true면 골드가 모자라도 돌릴 수 있음(테스트용). 평소에는 false",
+  "testFreeSpin": false
 }

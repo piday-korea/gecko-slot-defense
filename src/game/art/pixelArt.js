@@ -1,6 +1,8 @@
 // 도트 그림: v4 프로토타입의 픽셀 그림 데이터를 그대로 옮겼다(자체 제작, assets/CREDITS.md 참고).
 // 글자 한 칸 = 픽셀 한 칸, 글자는 아래 팔레트의 색을 뜻한다. '.'은 빈칸.
 // registerTextures(scene)가 캔버스에 그려서 Phaser 텍스처로 등록한다.
+import SKILLS from '../../data/skills.json';
+
 const OUT = '#120a06';
 
 const SPRITES = {
@@ -63,7 +65,7 @@ const HERO=gp('#c08a4e','#e6b679','#f6dfb4','#ffd98a','#a06c36','#8a5a2e');
 const FAMILY_ICON = { gk: 'leo', lz: 'bea', sn: 'corn', ch: 'vei', tu: 'sul', lg: 'croc' };
 const FOOD_ICON = { f1: 'cri', f2: 'mw', f3: 'dub' };
 
-// 전장 배경(사육장) 크기·위치 — v4와 같다. 지금은 배경 그림만 쓴다.
+// 전장 배경(사육장) 크기·위치 — v4와 같다.
 const FW = 224, FH = 126, GY = 66, LANE = [86, 104, 122], COLX = [22, 42, 62];
 
 function bakeField ()
@@ -88,7 +90,30 @@ function bakeField ()
   return bg;
 }
 
+// 걷는 모습 두 번째 프레임: 다리 줄을 한 칸 밀기 (v4 legs2 / shiftLegs), 꼬리 없애기 (프로그버트)
+const legs2=rows=>rows.map(r=>/^[.d]+$/.test(r)&&r.includes('d')?'.'+r.slice(0,-1):r);
+const shiftLegs=rows=>rows.map(r=>/^[.l]+$/.test(r)?'.'+r.slice(0,-1):r);
+const noTail=r=>r.map(s=>s.replace(/t/g,'.'));
+const BOSS_BUGS = ['stag', 'man'];
+
+// 곤충이 죽을 때 튀는 조각 색
+export const bugColor = (k) => BPAL[k].b;
+
+// 크레 스킬 아이콘 (v4 skillIcon, 16×16)
+const SKILL_COLOR = Object.fromEntries(Object.entries(SKILLS.skills).map(([k, v]) => [k, v.color]));
+function crisp(c){const g=c.getContext('2d'),d=g.getImageData(0,0,c.width,c.height);for(let i=3;i<d.data.length;i+=4)d.data[i]=d.data[i]>110?255:0;g.putImageData(d,0,0);return c}
+function skillIcon(k){const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');g.scale(16/96,16/96);g.fillStyle='#0b0705';g.fillRect(4,4,88,88);g.fillStyle=SKILL_COLOR[k];g.fillRect(12,12,72,72);
+  g.strokeStyle='#fff';g.fillStyle='#fff';g.lineWidth=11;g.lineCap='square';g.beginPath();
+  if(k==='jump'){g.moveTo(24,70);g.quadraticCurveTo(46,10,72,54);g.stroke();g.fillRect(60,48,18,14)}
+  else if(k==='tongue'){g.moveTo(20,48);g.bezierCurveTo(40,22,52,74,68,46);g.stroke();g.fillRect(64,32,16,16)}
+  else if(k==='lash'){g.moveTo(48,16);g.lineTo(56,40);g.lineTo(80,48);g.lineTo(56,56);g.lineTo(48,80);g.lineTo(40,56);g.lineTo(16,48);g.lineTo(40,40);g.fill()}
+  else if(k==='night'){g.arc(48,48,26,0,7);g.fill();g.fillStyle=SKILL_COLOR[k];g.beginPath();g.arc(62,38,22,0,7);g.fill()}
+  else{g.moveTo(26,26);g.bezierCurveTo(70,24,74,60,50,66);g.lineTo(40,80);g.stroke();g.fillStyle='#000';g.fillRect(18,50,60,8)}
+  return crisp(c)}
+
 // 슬롯 심볼(sym-키), 파충류 종류(rep-키), 전장 배경(field-bg) 텍스처를 등록한다.
+// 전장용: 딜러(dl-키-0/1), 곤충(bug-키-0/1), 사냥 보너스용 뒤집힌 곤충(bugr-키),
+// 크레(hero-0/1-0/1: 프로그버트 여부-프레임), 크레 아이콘(heroicon-0/1), 꼬리 미끼(tail), 스킬 아이콘(skill-키)
 export function registerTextures (scene)
 {
   const add = (key, canvas) => { if (!scene.textures.exists(key)) scene.textures.addCanvas(key, canvas); };
@@ -101,4 +126,19 @@ export function registerTextures (scene)
   for (const k in DL) add('rep-' + k, sprite(SPRITES[DL[k].sp], DL[k].p, 3));
 
   add('field-bg', bakeField());
+
+  for (const k in DL) { const r = SPRITES[DL[k].sp]; add(`dl-${k}-0`, sprite(r, DL[k].p)); add(`dl-${k}-1`, sprite(legs2(r), DL[k].p)); }
+  for (const k in BUG) { const sc = BOSS_BUGS.includes(k) ? 2 : 1; add(`bug-${k}-0`, sprite(BUG[k], BPAL[k], sc)); add(`bug-${k}-1`, sprite(shiftLegs(BUG[k]), BPAL[k], sc)); }
+  for (const k of ['cri', 'mw', 'dub', 'gold', 'man']) add('bugr-' + k, sprite(BUG[k], BPAL[k], 1, true));
+  for (const frog of [0, 1]) for (const f of [0, 1])
+  {
+    let r = f ? legs2(SPRITES.GECKO) : SPRITES.GECKO;
+
+    if (frog) r = noTail(r);
+    add(`hero-${frog}-${f}`, sprite(r, HERO, 2));
+  }
+  add('heroicon-0', sprite(SPRITES.GECKO, HERO, 3));
+  add('heroicon-1', sprite(noTail(SPRITES.GECKO), HERO, 3));
+  add('tail', sprite(["tt....","..ttt.","....tt"], { t: '#a06c36' }, 2));
+  for (const k in SKILL_COLOR) add('skill-' + k, skillIcon(k));
 }

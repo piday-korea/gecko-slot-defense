@@ -1,0 +1,42 @@
+{
+  "_설명": "한 판 전투의 기본 숫자 (v4 프로토타입 값)",
+  "nestHp": 100,
+  "nestLowWarn": 25,
+  "startSuperfood": 1,
+
+  "_hero": "크레 혀 자동 공격: damage × (1 + Lv × perLevel) × 시너지·밤·각성",
+  "hero": { "damage": 5, "range": 34, "cooldown": 0.65, "frogCooldown": 0.45, "perLevel": 0.06 },
+
+  "_awake": "슬롯 크레 와일드 결과: 각성/대각성 시간(초)과 공격 배수. 대각성은 무료 스킬 카드도 한 장",
+  "awake": { "seconds": 15, "bigSeconds": 20, "mult": 2 },
+
+  "_hunt": "알 3개 이상 → 사냥 보너스. 지나가는 곤충을 혀로 잡으면 그 배수가 무료 스핀 보상 배수",
+  "hunt": {
+    "tries": 3,
+    "weights": { "cri": 45, "mw": 30, "dub": 18, "gold": 7 },
+    "mult": { "cri": 2, "mw": 3, "dub": 4, "gold": 6 },
+    "mantisChance": 0.35,
+    "mantisMult": 2,
+    "missMult": 2,
+    "spawnMin": 0.7,
+    "spawnRand": 0.5,
+    "speedMin": 60,
+    "speedRand": 40,
+    "goldBugSpeed": 30,
+    "catchRange": 10
+  },
+
+  "_reward": "판이 끝날 때 크레 경험치(먹이) 정산",
+  "reward": { "perWave": 20, "perKill": 1, "win": 300 },
+  "_levels": "레벨 n에서 다음 레벨까지 필요 경험치 = base + n × perLevel",
+  "levels": { "max": 100, "base": 30, "perLevel": 10 },
+  "_stages": "성장 단계: 레벨이 upTo 이하이면 그 단계 (기획서 2장)",
+  "stages": [
+    { "name": "베이비", "upTo": 20 },
+    { "name": "아성체", "upTo": 40 },
+    { "name": "준성체", "upTo": 70 },
+    { "name": "성체", "upTo": 100 }
+  ],
+
+  "speeds": [1, 2, 3]
+}

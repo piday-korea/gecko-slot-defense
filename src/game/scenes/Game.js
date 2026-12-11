@@ -2,10 +2,17 @@ import { Scene } from 'phaser';
 import { FONT, FONT_BIG } from '../fonts';
 import { initSound, isMuted, setMuted, sfx, startTick, stopTick } from '../audio/sfx';
 import { SLOT, genGrid, resolveSpin, spinCost, symbolLabel, randomSymbol } from '../slot/slotLogic';
+import { Battle, DL, SK, EN, FW, FH, LANE, COLX, HXC, FRONT, cx, speciesName } from '../battle/battle';
+import { bugColor } from '../art/pixelArt';
+import { SV, need, stageName } from '../save';
+import DEALERS from '../../data/dealers.json';
+import SKILLS from '../../data/skills.json';
+import WAVES from '../../data/waves.json';
+import BATTLE from '../../data/battle.json';
 
-// 게임 씬: v4 프로토타입의 슬롯 부분(5릴 20라인 파충류 슬롯)을 옮겼다.
-// 화면 배치도 v4와 같다: 위 상단 바, 왼쪽 40% 슬롯 캐비닛, 오른쪽 60% 전장(지금은 배경만).
-// 전투·육성은 아직 없고, 슬롯 결과를 화면에 보여 주는 데까지만 한다.
+// 게임 씬: v4 프로토타입의 슬롯(5릴 20라인 파충류 슬롯)과 디펜스 전투를 옮겼다.
+// 화면 배치도 v4와 같다: 위 상단 바, 왼쪽 40% 슬롯 캐비닛, 오른쪽 60% 전장 + 아래 스킬 막대.
+// 전투 규칙은 battle/battle.js, 이 파일은 화면 그리기와 터치 처리를 맡는다.
 
 // ---------- 화면 배치 (1280x720 기준 픽셀) ----------
 const W = 1280;
@@ -13,9 +20,10 @@ const H = 720;
 const TOP = { x: 6, y: 6, w: 1268, h: 46 };
 const LEFT = { x: 6, y: 58, w: 500, h: 656 };
 const RIGHT = { x: 512, y: 58, w: 762, h: 656 };
-const BAR_H = 58;
+const BAR_H = 66;
 
 const S = 96; // 심볼 한 칸 높이
+const SYM_H = S; // (전투 상태도 S라고 부르는 곳에서 쓰는 같은 값)
 const REEL_W = 80;
 const REEL_GAP = 3;
 const REELS_W = SLOT.reels * REEL_W + (SLOT.reels - 1) * REEL_GAP; // 412
@@ -32,6 +40,17 @@ const REEL_Y = WIN_Y + 10;
 const OUT_Y = WIN_Y + WIN_H + 10;
 const SPIN_Y = OUT_Y + 52;
 
+// 전장: v4의 224×126 전장을 확대해서 보여 준다. 전장 그림은 화면 밖(FX0) 자리에 그리고 전용 카메라로 비춘다.
+const FIELD_H = RIGHT.h - BAR_H - 6;
+const SW = Math.min(RIGHT.w - 24, Math.round((FIELD_H - 24) * 16 / 9));
+const SH = Math.round(SW * FH / FW);
+const SX = RIGHT.x + Math.round((RIGHT.w - SW) / 2);
+const SY = RIGHT.y + Math.round((FIELD_H - SH) / 2);
+const Z = SW / FW;
+const FX0 = 4000;
+const GY = 66;
+const BAR_Y = RIGHT.y + FIELD_H + 6;
+
 // ---------- 색 (v4 CSS와 같은 값) ----------
 const C = {
     page: 0x120d0a, pan: 0x2b2119, pan2: 0x1d150f, bev: 0x5c4632, edge: 0x0b0705,
@@ -40,6 +59,26 @@ const C = {
 };
 const LINE_COLORS = [ 0xff4f8b, 0xffc04a, 0x7dff9a, 0x6fc8ff, 0xc98bff, 0xff8a4a ];
 const SYMBOL_BG = { wd: C.wild, eg: C.egg };
+const CAB_GRAD = [ 0x4a1f1a, 0x2b1310 ];
+const CAB_GRAD_FS = [ 0x3b2a7a, 0x1b1240 ];
+const SPIN_GRAD = [ 0xffd36b, 0xe09b1d ];
+const SPIN_GRAD_FS = [ 0xff9fd0, 0xc2185b ];
+
+// '#rrggbb' 또는 '#rrggbbaa' 글자 색을 Phaser 숫자 색 + 투명도로
+const colorCache = {};
+
+function hexColor (c)
+{
+    if (!colorCache[c])
+    {
+        const n = parseInt(c.slice(1, 7), 16);
+        const a = c.length > 7 ? parseInt(c.slice(7, 9), 16) / 255 : 1;
+
+        colorCache[c] = [ n, a ];
+    }
+
+    return colorCache[c];
+}
 
 // CSS cubic-bezier와 같은 움직임 곡선
 function cubicBezier (x1, y1, x2, y2)
@@ -93,32 +132,86 @@ export class Game extends Scene
 
     create ()
     {
-        this.gold = SLOT.startGold;
-        this.spins = 0;
         this.busy = false;
         this.spinning = false;
         this.jackpotOn = false;
+        this.modal = null;
+        this.endArm = false;
 
-        // 세 겹으로 나눠 그린다: 화면(ui) / 릴(창 크기로 잘라 보이게) / 효과(맨 위)
+        this.battle = new Battle({
+            banner: (t) => this.showBanner(t),
+            waveClear: (w, b) => this.showBanner(`클리어! 골드 +${b}`),
+            flash: (c, a) => this.flash(c, a),
+            shake: (fieldOnly) => (fieldOnly ? this.fieldCam.shake(400, 0.006) : this.shake()),
+            jackpot: (t) => this.jackpot(t),
+            coins: (n) => this.coins(n),
+            openReplace: (k, lv) => this.openReplace(k, lv),
+            onEnd: (r) => this.showEnd(r),
+            size: (t) => { const img = this.textures.get(`bug-${t}-0`).getSourceImage(); return { w: img.width, h: img.height }; },
+            bugColor: (t) => bugColor(t)
+        });
+
+        // 여러 겹으로 나눠 그린다: 화면(ui) / 릴(창 크기로 잘라 보이게) / 전장(확대) / 전장 위 글자(over) / 효과 / 팝업 창(맨 위)
         this.ui = this.add.layer();
         this.reelLayer = this.add.layer();
+        this.fieldLayer = this.add.layer();
+        this.over = this.add.layer();
         this.fx = this.add.layer();
+        this.modalLayer = this.add.layer();
 
         const reelCam = this.cameras.add(REEL_X, REEL_Y, REELS_W, S * SLOT.rows).setScroll(REEL_X, REEL_Y);
-        const fxCam = this.cameras.add(0, 0, W, H);
 
-        this.cameras.main.setBackgroundColor(C.page).ignore([ this.reelLayer, this.fx ]);
-        reelCam.ignore([ this.ui, this.fx ]);
-        fxCam.ignore([ this.ui, this.reelLayer ]);
-        this.allCams = [ this.cameras.main, reelCam, fxCam ];
+        this.fieldCam = this.cameras.add(SX, SY, SW, SH).setZoom(Z).centerOn(FX0 + FW / 2, FH / 2);
+        const fxCam = this.cameras.add(0, 0, W, H);
+        const top = [ this.over, this.fx, this.modalLayer ];
+
+        this.cameras.main.setBackgroundColor(C.page).ignore([ this.reelLayer, this.fieldLayer, ...top ]);
+        reelCam.ignore([ this.ui, this.fieldLayer, ...top ]);
+        this.fieldCam.ignore([ this.ui, this.reelLayer, ...top ]);
+        fxCam.ignore([ this.ui, this.reelLayer, this.fieldLayer ]);
+        this.allCams = [ this.cameras.main, reelCam, this.fieldCam, fxCam ];
+
+        this.S = this.battle.newRun();
 
         this.buildTopBar();
         this.buildCabinet();
         this.buildField();
+        this.buildBar();
         this.buildReels();
         this.buildFx();
 
-        this.input.on('pointerdown', () => initSound(this));
+        this.input.on('pointerdown', (pointer, over) =>
+        {
+            initSound(this);
+            if (!over.length) this.fieldTap(pointer);
+        });
+
+        if (this.input.keyboard)
+        {
+            this.input.keyboard.on('keydown-SPACE', (ev) =>
+            {
+                if (this.S.hunt && !this.modal)
+                {
+                    ev.preventDefault();
+                    this.battle.huntTap();
+                }
+            });
+        }
+
+        this.startRun();
+    }
+
+    // 새 판 시작 (v4 newRun)
+    startRun ()
+    {
+        this.S = this.battle.newRun();
+        this.out.setText('레버를 당겨요. 왼쪽부터 같은 계열 3개가 이어지면 소환!');
+        this.clearHits();
+        this.infoSig = null;
+        this.skSig = null;
+        this.pauseBtn.setLabel('멈춤');
+        this.spdBtn.setLabel('×' + this.S.speed);
+        this.refreshHud();
     }
 
     // ---------- 그리기 도우미 ----------
@@ -159,6 +252,7 @@ export class Game extends Scene
     }
 
     // 누르는 버튼(터치·마우스 모두). 반환값의 setEnabled / setLabel로 상태를 바꾼다.
+    // style: size 글자 크기, color 글자 색, bg 바탕색, grad 바탕 그라데이션, parent 넣을 곳, up 뗄 때 실행(전체 화면용)
     button (x, y, w, h, label, onPress, style = {})
     {
         const c = this.add.container(x, y);
@@ -171,6 +265,7 @@ export class Game extends Scene
 
         const draw = () =>
         {
+            if (!c.scene) return; // 이미 지워진 버튼
             g.clear();
             g.fillStyle(C.edge).fillRect(0, 0, w, h);
 
@@ -194,16 +289,31 @@ export class Game extends Scene
             if (!enabled) return;
             down = true;
             draw();
-            onPress();
+            if (!style.up) onPress();
         });
-        hit.on('pointerup', () => { down = false; draw(); });
+        hit.on('pointerup', () =>
+        {
+            const was = down;
+
+            down = false;
+            draw();
+            if (style.up && was && enabled) onPress();
+        });
         hit.on('pointerout', () => { down = false; draw(); });
         draw();
-        this.ui.add(c);
+        (style.parent || this.ui).add(c);
 
         return {
+            c,
             setEnabled: (v) => { if (enabled !== v) { enabled = v; draw(); } },
-            setLabel: (s) => { if (t.text !== s) t.setText(s); }
+            setLabel: (s) => { if (t.text !== s) t.setText(s); },
+            setGrad: (grad, color) =>
+            {
+                if (style.grad === grad) return;
+                style.grad = grad;
+                t.setColor(color);
+                draw();
+            }
         };
     }
 
@@ -218,10 +328,31 @@ export class Game extends Scene
         const cy = TOP.y + TOP.h / 2;
 
         this.text(this.ui, TOP.x + 18, cy, '크레 슬롯 디펜스', 20, C.amb, { big: true }).setOrigin(0, 0.5);
-        this.text(this.ui, TOP.x + 230, cy, '골드', 16, C.ink, { shadow: 0 }).setOrigin(0, 0.5);
-        this.goldText = this.text(this.ui, TOP.x + 272, cy, '', 16, C.amb, { shadow: 0 }).setOrigin(0, 0.5);
 
-        this.muteBtn = this.button(TOP.x + TOP.w - 104, TOP.y + 7, 92, 32, '소리 켬', () =>
+        // 자원: 이름(흰색) + 값(황동색)
+        const res = (x, label) =>
+        {
+            const l = this.text(this.ui, x, cy, label, 15, C.ink, { shadow: 0 }).setOrigin(0, 0.5);
+
+            return this.text(this.ui, x + l.width + 6, cy, '', 15, C.amb, { shadow: 0 }).setOrigin(0, 0.5);
+        };
+
+        this.goldText = res(TOP.x + 200, '골드');
+        this.nestText = res(TOP.x + 300, '둥지');
+        this.dlText = res(TOP.x + 420, '진형');
+        this.sfText = res(TOP.x + 510, '슈퍼푸드');
+        this.waveText = res(TOP.x + 630, '웨이브');
+
+        // 크레 레벨·경험치 막대
+        this.profText = this.text(this.ui, TOP.x + 962, TOP.y + 17, '', 13, C.ink, { shadow: 0 }).setOrigin(1, 0.5);
+        this.xpG = this.add.graphics();
+        this.ui.add(this.xpG);
+
+        const bx = TOP.x + TOP.w - 12;
+
+        this.endBtn = this.button(bx - 96, TOP.y + 7, 96, 32, '판 끝내기', () => this.endPress(), { size: 13 });
+        this.fullBtn = this.button(bx - 198, TOP.y + 7, 96, 32, '전체 화면', () => this.toggleFull(), { size: 13, up: true });
+        this.muteBtn = this.button(bx - 280, TOP.y + 7, 76, 32, '소리 켬', () =>
         {
             initSound(this);
             setMuted(!isMuted());
@@ -229,13 +360,45 @@ export class Game extends Scene
         }, { size: 13 });
     }
 
+    // v4 판 끝내기: 한 번 누르면 "정말?", 3초 안에 한 번 더 누르면 정산
+    endPress ()
+    {
+        if (this.S.over) return;
+
+        if (!this.endArm)
+        {
+            this.endArm = true;
+            this.endBtn.setLabel('정말?');
+            this.time.delayedCall(3000, () => { this.endArm = false; this.endBtn.setLabel('판 끝내기'); });
+
+            return;
+        }
+
+        this.endArm = false;
+        this.endBtn.setLabel('판 끝내기');
+        this.battle.endRun(false);
+    }
+
+    toggleFull ()
+    {
+        if (this.scale.isFullscreen) { this.scale.stopFullscreen(); return; }
+
+        if (!this.scale.fullscreen.available) { this.showBanner('여기서는 전체 화면을 쓸 수 없어요'); return; }
+
+        this.scale.startFullscreen();
+
+        const o = window.screen && window.screen.orientation;
+
+        if (o && o.lock) o.lock('landscape').catch(() => {});
+    }
+
     // ---------- 왼쪽: 슬롯 캐비닛 ----------
     buildCabinet ()
     {
-        const g = this.add.graphics();
-
-        this.ui.add(g);
-        this.panel(g, LEFT.x, LEFT.y, LEFT.w, LEFT.h, [ 0x4a1f1a, 0x2b1310 ]);
+        this.cabG = this.add.graphics();
+        this.ui.add(this.cabG);
+        this.cabFs = false;
+        this.panel(this.cabG, LEFT.x, LEFT.y, LEFT.w, LEFT.h, CAB_GRAD);
 
         // 전구 줄
         this.bulbs = this.add.graphics();
@@ -274,9 +437,18 @@ export class Game extends Scene
 
         // 돌리기 버튼
         this.spinBtn = this.button(MACH_X, SPIN_Y, WIN_W + 8 + LEVER_W, 52, '', () => this.pull(), {
-            size: 17, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ]
+            size: 17, color: '#3a1d00', grad: SPIN_GRAD
         });
-        this.refreshHud();
+    }
+
+    // 무료 스핀·사냥 보너스 중에는 캐비닛이 보라색 (v4 .cab.fs)
+    setCabFs (on)
+    {
+        if (this.cabFs === on) return;
+        this.cabFs = on;
+        this.cabG.clear();
+        this.panel(this.cabG, LEFT.x, LEFT.y, LEFT.w, LEFT.h, on ? CAB_GRAD_FS : CAB_GRAD);
+        this.spinBtn.setGrad(on ? SPIN_GRAD_FS : SPIN_GRAD, on ? '#ffffff' : '#3a1d00');
     }
 
     drawBulbs (phase)
@@ -326,43 +498,96 @@ export class Game extends Scene
         g.fillStyle(0x9a1d1d).fillRect(x + 3, ky + 20, 24, 4).fillRect(x + 23, ky, 4, 24);
     }
 
-    // ---------- 오른쪽: 전장 자리 ----------
+    // ---------- 오른쪽: 전장 ----------
     buildField ()
     {
         const g = this.add.graphics();
-        const fieldH = RIGHT.h - BAR_H - 6;
 
         this.ui.add(g);
-        this.panel(g, RIGHT.x, RIGHT.y, RIGHT.w, fieldH);
-        this.panel(g, RIGHT.x, RIGHT.y + fieldH + 6, RIGHT.w, BAR_H);
+        this.panel(g, RIGHT.x, RIGHT.y, RIGHT.w, FIELD_H);
+        this.panel(g, RIGHT.x, BAR_Y, RIGHT.w, BAR_H);
+        g.fillStyle(0x000000).fillRect(SX, SY, SW, SH);
 
-        // 16:9 사육장 배경 (v4 그림 그대로, 아직 유닛·적은 없음)
-        const sw = Math.min(RIGHT.w - 24, (fieldH - 24) * 16 / 9);
-        const sh = sw * 9 / 16;
-        const sx = RIGHT.x + (RIGHT.w - sw) / 2;
-        const sy = RIGHT.y + (fieldH - sh) / 2;
+        this.stage = { x: SX, y: SY, w: SW, h: SH };
 
-        this.stage = { x: sx, y: sy, w: sw, h: sh };
-        this.ui.add(this.add.image(sx, sy, 'field-bg').setOrigin(0).setDisplaySize(sw, sh));
+        // 전장 그림 (전장 카메라가 확대해서 보여 줌)
+        const L = this.fieldLayer;
 
-        this.text(this.ui, RIGHT.x + 20, RIGHT.y + fieldH + 6 + BAR_H / 2, '전장 · 스킬은 다음 작업에서 옮겨요', 13, C.mut, { shadow: 0 }).setOrigin(0, 0.5);
+        L.add(this.add.image(FX0, 0, 'field-bg').setOrigin(0).setDepth(0));
+        this.gUnder = this.add.graphics().setDepth(1);
+        this.gOver = this.add.graphics().setDepth(1000);
+        this.gNight = this.add.graphics().setDepth(2000);
+        this.gTop = this.add.graphics().setDepth(2600);
+        L.add([ this.gUnder, this.gOver, this.gNight, this.gTop ]);
+        this.pool = [];
+        this.floats = [];
 
-        // 소환 결과 정보 패널 (v4 .info)
-        this.info = this.add.container(sx + sw - 366, sy + 6).setVisible(false);
-        const ig = this.add.graphics();
+        // 전장 위 글자: 웨이브, 보스 체력, 사냥 안내
+        this.wvText = this.text(this.over, SX + 10, SY + 8, '', 15, C.ink);
+        this.bossName = this.text(this.over, SX + 10, SY + 30, '', 15, C.ink);
+        this.bossG = this.add.graphics();
+        this.over.add(this.bossG);
+        this.huntText = this.text(this.over, SX + SW / 2, SY + SH * 0.14, '', 18, C.cream, { align: 'center' }).setOrigin(0.5, 0);
 
-        this.panel(ig, 0, 0, 360, 96);
-        this.infoIcon = this.add.image(46, 48, '__DEFAULT').setOrigin(0.5);
-        this.infoName = this.add.text(92, 18, '', { fontFamily: FONT, fontSize: '15px', color: C.amb });
-        this.infoDesc = this.add.text(92, 42, '', {
-            fontFamily: FONT, fontSize: '12px', color: C.ink, lineSpacing: 4, wordWrap: { width: 255, useAdvancedWrap: true }
-        });
-        this.info.add([ ig, this.infoIcon, this.infoName, this.infoDesc ]);
-        this.ui.add(this.info);
+        // 시너지 한 줄 (전장 아래)
+        this.synText = this.text(this.ui, SX, SY + SH + 10, '', 12, C.mut, { shadow: 0, wrap: SW });
+
+        // 정보 패널 (v4 .info): 소환 대기 / 고른 딜러 / 크레
+        this.info = null;
+        this.infoSig = null;
 
         // 가운데 알림 글자 (v4 banner)
-        this.banner = this.text(this.ui, sx + sw / 2, sy + sh * 0.4, '', 30, '#ffffff', { big: true, shadow: 3, align: 'center' })
+        this.banner = this.text(this.over, SX + SW / 2, SY + SH * 0.4, '', 30, '#ffffff', { big: true, shadow: 3, align: 'center' })
             .setOrigin(0.5).setAlpha(0);
+    }
+
+    // ---------- 전장 아래 막대: 스킬 4칸 + 버튼 ----------
+    buildBar ()
+    {
+        const y = BAR_Y + 7;
+        const size = BAR_H - 14;
+
+        this.skSlots = [];
+
+        for (let i = 0; i < SKILLS.maxSlots; i++)
+        {
+            const x = RIGHT.x + 14 + i * (size + 6);
+            const c = this.add.container(x, y);
+            const bg = this.add.graphics();
+            const icon = this.add.image(size / 2, size / 2 - 1, '__DEFAULT').setScale(2);
+            const lv = this.add.text(size - 3, 1, '', { fontFamily: FONT, fontSize: '10px', color: C.amb, shadow: { offsetX: 1, offsetY: 1, color: '#000', fill: true } }).setOrigin(1, 0);
+            const nm = this.add.text(size / 2, size - 1, '', { fontFamily: FONT, fontSize: '10px', color: C.ink, shadow: { offsetX: 1, offsetY: 1, color: '#000', fill: true } }).setOrigin(0.5, 1);
+            const mask = this.add.graphics();
+            const hit = this.add.zone(0, 0, size, size).setOrigin(0).setInteractive();
+
+            hit.on('pointerdown', () => this.battle.cast(i));
+            c.add([ bg, icon, lv, nm, mask, hit ]);
+            this.ui.add(c);
+            this.skSlots.push({ bg, icon, lv, nm, mask, size, ready: null });
+        }
+
+        const r = RIGHT.x + RIGHT.w - 14;
+
+        this.pauseBtn = this.button(r - 70, y, 70, size, '멈춤', () =>
+        {
+            const S = this.S;
+
+            S.paused = !S.paused;
+            this.pauseBtn.setLabel(S.paused ? '계속' : '멈춤');
+            if (!S.paused) this.autoNext();
+        }, { size: 13 });
+        this.spdBtn = this.button(r - 132, y, 56, size, '×1', () =>
+        {
+            const sp = BATTLE.speeds;
+            const S = this.S;
+
+            S.speed = sp[(sp.indexOf(S.speed) + 1) % sp.length];
+            this.spdBtn.setLabel('×' + S.speed);
+        }, { size: 13 });
+        this.waveBtn = this.button(r - 288, y, 150, size, '첫 웨이브', () => this.battle.startWave(), {
+            size: 13, color: '#2a1700', bg: 0xffc04a
+        });
+        this.cardBtn = this.button(r - 414, y, 120, size, '스킬 카드', () => this.openCards(false), { size: 13, bg: 0x7a2e5a });
     }
 
     // ---------- 릴 ----------
@@ -561,22 +786,38 @@ export class Game extends Scene
     {
         initSound(this);
 
-        if (this.busy) return;
+        const S = this.S;
 
-        const cost = spinCost(this.spins);
+        if (S.over || this.busy || S.hunt || this.modal) return;
 
-        if (this.gold >= cost) this.gold -= cost;
-        else if (!SLOT.testFreeSpin)
+        if (S.pending)
         {
-            this.showBanner('골드가 부족해요');
+            this.showBanner('먼저 소환한 파충류를 배치하세요');
             sfx.no();
 
             return;
         }
 
-        this.spins++;
+        const free = S.fs > 0;
+
+        if (!free)
+        {
+            const cost = spinCost(S.spins);
+
+            if (S.gold >= cost) S.gold -= cost;
+            else if (!SLOT.testFreeSpin)
+            {
+                this.showBanner('골드가 부족해요');
+                sfx.no();
+
+                return;
+            }
+
+            S.spins++;
+        }
+        else S.fs--;
+
         this.busy = true;
-        this.info.setVisible(false);
         this.drawLever(true);
         this.time.delayedCall(260, () => this.drawLever(false));
         sfx.lever();
@@ -588,55 +829,106 @@ export class Game extends Scene
         this.time.delayedCall(150, () => this.spinReels(grid, () =>
         {
             this.busy = false;
-            this.showResult(grid);
+            if (this.S !== S || S.over) return;
+            this.showResult(grid, free);
             this.refreshHud();
         }));
     }
 
-    // v4 resolve: 결과를 정하고 화면에 보여 준다
-    showResult (grid)
+    // v4 resolve: 결과를 정하고 전투에 반영한다
+    showResult (grid, free)
     {
-        const r = resolveSpin(grid);
+        const S = this.S;
+        const r = resolveSpin(grid, Math.random, { free, mult: S.fsMult });
+        const AW = BATTLE.awake;
 
-        this.gold += r.gold;
+        S.gold += r.gold;
+        S.food += r.food;
+        if (free) S.fsGold += r.gold;
         this.showLines(grid, r.hits);
 
+        // 소환 → 배치 대기
         if (r.best)
         {
+            S.pending = { t: r.summon.id, star: r.summon.star };
+            S.sel = null;
+
             if (r.jackpot) this.jackpot(r.best.symbol === SLOT.jackpotFamily ? '전설!' : '잭팟!');
             else if (r.best.count === 4) { sfx.win(); this.coins(12); }
             else sfx.win();
-
-            this.showSummon(r.summon);
         }
 
-        if (r.big) { sfx.awake(); this.jackpot('대각성!'); }
-        else if (r.awake) { sfx.awake(); this.flash(0xffd98a, 0.5); this.showBanner('크레 각성!'); }
+        // 크레 와일드 → 각성 / 대각성 (무료 스핀 중에는 없음)
+        if (!free && r.big)
+        {
+            S.awakeT = AW.bigSeconds;
+            sfx.awake();
+            this.jackpot('대각성!');
+            this.time.delayedCall(900, () => { if (this.S === S) this.openCards(true); });
+        }
+        else if (!free && r.awake)
+        {
+            S.awakeT = AW.seconds;
+            sfx.awake();
+            this.flash(0xffd98a, 0.5);
+            this.showBanner(`크레 각성! ${AW.seconds}초간 공격력 ${AW.mult}배`);
+        }
 
-        if (r.freeSpins) this.jackpot('보너스!');
+        // 알 3개 이상 → 사냥 보너스 → 무료 스핀 (무료 스핀 중이면 횟수 추가)
+        if (r.freeSpins)
+        {
+            if (free)
+            {
+                S.fs += r.freeSpins;
+                this.showBanner(`알 ${r.eggs}개! 무료 스핀 +${r.freeSpins}`);
+                sfx.drop();
+            }
+            else
+            {
+                this.jackpot('보너스!');
+                this.time.delayedCall(1400, () => { if (this.S === S && !S.over) this.battle.startHunt(r.freeSpins); });
+            }
+        }
 
         this.out.setText(r.messages.join(' · '));
+
+        if (free && S.fs === 0 && !S.hunt)
+        {
+            this.time.delayedCall(900, () =>
+            {
+                if (this.S !== S) return;
+                this.showBanner(`무료 스핀 끝! 골드 +${S.fsGold}`);
+                S.fsMult = 1;
+            });
+        }
+
+        this.autoNext();
     }
 
-    showSummon (s)
+    // 무료 스핀이 남아 있으면 1.1초 뒤 저절로 돌림 (배치 대기·팝업·멈춤이면 기다림)
+    autoNext ()
     {
-        const fam = SLOT.symbols[s.family].name;
+        const S = this.S;
 
-        this.infoIcon.setTexture('rep-' + s.id);
-        this.infoIcon.setScale(Math.min(66 / this.infoIcon.width, 60 / this.infoIcon.height));
-        this.infoName.setText(`${s.name} ${'★'.repeat(s.star)}`);
-        this.infoDesc.setText(`${fam} 계열 · ${s.count}연속으로 소환\n배치는 전투를 옮길 때 추가돼요`);
-        this.info.setVisible(true);
+        if (S.fs <= 0 || S.over) return;
+
+        this.time.delayedCall(1100, () =>
+        {
+            if (this.S !== S || S.fs <= 0 || S.over) return;
+            if (this.busy || S.pending || S.hunt || this.modal || S.paused) { this.autoNext(); return; }
+            this.pull();
+        });
     }
 
     refreshHud ()
     {
-        const cost = spinCost(this.spins);
-        const free = this.gold < cost && SLOT.testFreeSpin;
+        const S = this.S;
+        const cost = spinCost(S.spins);
+        const canPay = S.gold >= cost || SLOT.testFreeSpin;
 
-        this.goldText.setText(String(this.gold));
-        this.spinBtn.setLabel(`돌리기 · ${cost} 골드${free ? ' (테스트: 무료)' : ''}`);
-        this.spinBtn.setEnabled(!this.busy && (this.gold >= cost || SLOT.testFreeSpin));
+        this.spinBtn.setLabel(S.hunt ? '사냥 보너스 중' : S.pending ? '먼저 배치하세요' : S.fs > 0 ? `무료 스핀 ${S.fs}회 · ×${S.fsMult}` : `돌리기 · ${cost} 골드`);
+        this.spinBtn.setEnabled(!(this.busy || S.over || S.pending || S.hunt || (S.fs <= 0 && !canPay)));
+        this.setCabFs(S.fs > 0 || !!S.hunt);
     }
 
     // ---------- 연출 ----------
@@ -756,9 +1048,21 @@ export class Game extends Scene
         });
     }
 
-    // 매 프레임: 전구 깜빡임, 리치 테두리, 당첨 칸 깜빡임
-    update (time)
+    // 매 프레임: 전투 진행 → 전장 그리기 → 숫자 갱신, 그리고 전구 깜빡임·리치 테두리·당첨 칸 깜빡임
+    update (time, delta)
     {
+        const S = this.S;
+        const dt = Math.min(0.05, delta / 1000);
+
+        if (!S.paused && !S.over)
+        {
+            if (S.hunt) { if (this.battle.huntStep(dt)) this.autoNext(); }
+            else for (let i = 0; i < S.speed && !S.over; i++) this.battle.step(dt);
+        }
+
+        this.drawField(time / 1000);
+        this.hud();
+
         if (this.jackpotOn) this.drawBulbs(Math.floor(time / 80) % 2 ? 1 : 2);
         else if (this.spinning) this.drawBulbs(Math.floor(time / 150) % 2 ? 1 : 2);
         else this.drawBulbs(0);
@@ -769,7 +1073,7 @@ export class Game extends Scene
 
             g.clear();
             g.lineStyle(3, Math.floor(time / 100) % 2 ? 0xffffff : C.pink);
-            g.strokeRect(this.reelX(this.reach) + 1.5, REEL_Y + 1.5, REEL_W - 3, S * SLOT.rows - 3);
+            g.strokeRect(this.reelX(this.reach) + 1.5, REEL_Y + 1.5, REEL_W - 3, SYM_H * SLOT.rows - 3);
         }
 
         const on = Math.floor(time / 150) % 2 === 1;
@@ -780,5 +1084,723 @@ export class Game extends Scene
             if (on) cell.bg.setFillStyle(0xffffff).setStrokeStyle(3, C.pink);
             else cell.bg.setFillStyle(SYMBOL_BG[cell.k] ?? C.reel).setStrokeStyle();
         }
+    }
+
+    // ---------- 전장 그리기 (v4 draw) ----------
+    // 전장 좌표 (x, y)에 사각형
+    rect (g, c, x, y, w, h)
+    {
+        const [ n, a ] = hexColor(c);
+
+        g.fillStyle(n, a).fillRect(FX0 + x, y, w, h);
+    }
+
+    // 그림 하나 (돌려 쓰는 이미지 묶음에서 꺼냄)
+    spr (key, x, y, depth, alpha = 1)
+    {
+        let im = this.pool[this.pi++];
+
+        if (!im)
+        {
+            im = this.add.image(0, 0, key).setOrigin(0);
+            this.fieldLayer.add(im);
+            this.pool.push(im);
+        }
+
+        if (im.texture.key !== key) im.setTexture(key);
+
+        return im.setPosition(FX0 + x, y).setDepth(depth).setAlpha(alpha).setVisible(true);
+    }
+
+    texSize (key)
+    {
+        const img = this.textures.get(key).getSourceImage();
+
+        return { w: img.width, h: img.height };
+    }
+
+    drawField (t)
+    {
+        const S = this.S;
+        const gu = this.gUnder;
+        const go = this.gOver;
+        const R = (g, c, x, y, w, h) => this.rect(g, c, x, y, w, h);
+
+        this.pi = 0;
+        gu.clear();
+        go.clear();
+        this.gNight.clear();
+        this.gTop.clear();
+
+        // 배치할 수 있는 빈 칸 깜빡임
+        if (S.pending)
+        {
+            const c0 = Math.floor(t * 4) % 2 ? '#ffc04a' : '#ffffff';
+
+            for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++)
+            {
+                if (this.battle.occ(c, r)) continue;
+
+                const x = COLX[c] - 10;
+                const y = LANE[r] - 16;
+
+                for (const [ a, b, w, h ] of [ [ 0, 0, 4, 1 ], [ 0, 0, 1, 4 ], [ 16, 0, 4, 1 ], [ 19, 0, 1, 4 ], [ 0, 18, 4, 1 ], [ 0, 15, 1, 4 ], [ 16, 18, 4, 1 ], [ 19, 15, 1, 4 ] ])
+                {
+                    R(gu, c0, x + a, y + b, w, h);
+                }
+            }
+        }
+
+        // 거북 보호막
+        if (S.barrier > 0)
+        {
+            gu.fillStyle(0x78c8ff, 0.25 + 0.1 * Math.sin(t * 4)).fillRect(FX0 + FRONT - 4, GY + 6, 2, FH - GY - 8);
+        }
+
+        // 보조 딜러
+        for (const d of S.dl)
+        {
+            const D = DL[d.t];
+            const key = `dl-${d.t}-${d.sq > 0 ? 1 : 0}`;
+            const sz = this.texSize(key);
+            const x = Math.round(COLX[d.c] - sz.w / 2 + (d.sq > 0 && D.melee ? 3 : 0));
+            const y = Math.round(LANE[d.r] - sz.h + 1 - (d.sq > 0 ? 1 : 0));
+
+            this.spr(key, x, y, 10 + LANE[d.r]);
+
+            for (let i = 0; i < d.star; i++)
+            {
+                const sx = COLX[d.c] - d.star * 2 + i * 4;
+                const sy = y - 4;
+
+                R(go, '#000000', sx - 1, sy - 1, 5, 5);
+                R(go, '#ffd23f', sx, sy, 3, 3);
+            }
+
+            if (S.sel === d && D.range) R(go, '#ffc04a88', COLX[d.c], LANE[d.r] + 2, Math.min(FW, D.range), 1);
+        }
+
+        // 곤충
+        for (const e of S.en)
+        {
+            const key = `bug-${e.t}-${e.stunT > 0 ? 0 : Math.floor(e.wob) % 2}`;
+            const sz = this.texSize(key);
+            const x = Math.round(e.x);
+            const y = Math.round(e.y - sz.h + 1 - (e.x <= e.stopX && e.stunT <= 0 ? Math.floor(e.wob * 1.5) % 2 : 0));
+
+            this.spr(key, x, y, 10 + e.y, e.hurt > 0 ? 0.5 : 1);
+
+            if (e.poi && Math.floor(t * 6) % 2) { R(go, '#b6ff6a', x + 2, y - 1, 1, 1); R(go, '#b6ff6a', x + sz.w - 3, y + 1, 1, 1); }
+            if (EN[e.t].runsAway && Math.floor(t * 6) % 2) { R(go, '#fff6b0', x - 2, y - 2, 1, 1); R(go, '#fff6b0', x + sz.w + 1, y + 2, 1, 1); }
+
+            if (!e.boss)
+            {
+                const bw = Math.max(10, sz.w - 2);
+                const p = Math.max(0, e.hp / e.max);
+
+                R(go, '#000000', x + 1, y - 4, bw + 2, 3);
+                R(go, EN[e.t].runsAway ? '#ffd23f' : e.poi ? '#b6ff6a' : '#9be36b', x + 2, y - 3, Math.ceil(bw * p), 1);
+            }
+
+            if (e.stunT > 0)
+            {
+                for (let i = 0; i < 3; i++)
+                {
+                    const a = t * 6 + i * 2.1;
+
+                    R(go, '#ffe66d', Math.round(cx(e) + Math.cos(a) * 6), Math.round(y - 3 + Math.sin(a) * 2), 2, 2);
+                }
+            }
+        }
+
+        // 크레
+        const frog = S.frog ? 1 : 0;
+        const hkey = `hero-${frog}-${S.sq > 0 ? 1 : 0}`;
+        const hs = this.texSize(hkey);
+        const hf = Math.floor(t * 3) % 2;
+        let hx = HXC - hs.w / 2;
+        let hy = LANE[1] - hs.h + 1 + (hf && S.sq <= 0 ? 1 : 0);
+
+        if (S.jump)
+        {
+            const p = 1 - S.jump.t / S.jump.T;
+            const arc = Math.sin(p * Math.PI);
+            const tx = S.jump.x - hs.w / 2;
+
+            hx = hx + (tx - hx) * arc;
+            hy = hy - arc * 20;
+        }
+
+        if (S.awakeT > 0)
+        {
+            const c0 = Math.floor(t * 8) % 2 ? '#ffd98a' : '#ff8a4a';
+            const rx = Math.round(hx);
+            const ry = Math.round(hy);
+
+            R(gu, c0, rx - 1, ry + hs.h - 3, hs.w + 2, 2);
+            R(gu, c0, rx + 4, ry - 2, 2, 2);
+            R(gu, c0, rx + hs.w - 8, ry - 3, 2, 2);
+        }
+
+        this.spr(hkey, Math.round(hx), Math.round(hy), 10 + LANE[1] + 0.5);
+
+        // 꼬리 미끼
+        if (S.decoy > 0) this.spr('tail', FRONT + 4, LANE[1] - 8 + (Math.floor(t * 10) % 2), 10 + LANE[1] + 1);
+
+        // 탄
+        for (const p of S.pr)
+        {
+            R(go, '#000000', Math.round(p.x) - 1, Math.round(p.y) - 1, p.s + 2, p.s + 2);
+            R(go, p.c, Math.round(p.x), Math.round(p.y), p.s, p.s);
+        }
+
+        // 효과: 혀, 저격선, 고리, 물기, 조각
+        for (const f of S.fx)
+        {
+            const a = f.t / f.T;
+
+            if (f.k === 'tongue' || f.k === 'line')
+            {
+                const x1 = f.k === 'line' ? f.x1 : HXC + 14;
+                const y1 = f.k === 'line' ? f.y1 : LANE[1] - 10;
+                const n = Math.max(1, Math.ceil(Math.hypot(f.x2 - x1, f.y2 - y1) / 2));
+                const c0 = f.c || '#ff6b9a';
+
+                for (let i = 0; i <= n; i++)
+                {
+                    const q = i / n;
+
+                    R(go, c0, Math.round(x1 + (f.x2 - x1) * q), Math.round(y1 + (f.y2 - y1) * q), 2, f.w || 1);
+                }
+
+                R(go, c0, Math.round(f.x2) - 1, Math.round(f.y2) - 1, 3, 3);
+            }
+            else if (f.k === 'ring')
+            {
+                const r = Math.round(f.r * (1.1 - a * 0.6));
+
+                for (let i = 0; i < 16; i++)
+                {
+                    const an = i / 16 * 6.283;
+
+                    R(go, f.c, Math.round(f.x + Math.cos(an) * r), Math.round(f.y + Math.sin(an) * r * 0.5), 2, 2);
+                }
+            }
+            else if (f.k === 'bite')
+            {
+                const sz = f.big ? 6 : 4;
+                const x = Math.round(f.x);
+                const y = Math.round(f.y);
+
+                for (let i = -sz; i <= sz; i += 2)
+                {
+                    R(go, '#ffffff', x + i, y - sz + Math.abs(i) / 2, 1, 2);
+                    R(go, '#ffffff', x + i, y + sz - Math.abs(i) / 2 - 2, 1, 2);
+                }
+            }
+            else if (f.k === 'px') R(go, f.c, Math.round(f.x), Math.round(f.y), 2, 2);
+        }
+
+        // 밤 웨이브: 어둡게 + 달
+        const gn = this.gNight;
+
+        if (this.battle.isNight())
+        {
+            gn.fillStyle(0x100c3c, 0.45).fillRect(FX0, 0, FW, FH);
+            R(gn, '#fff6c8', FW - 26, 8, 8, 8);
+            R(gn, '#fff6c8', FW - 27, 9, 10, 6);
+            R(gn, '#1b1838', FW - 22, 7, 6, 7);
+        }
+
+        if (S.hunt) this.drawHunt();
+
+        for (let i = this.pi; i < this.pool.length; i++) this.pool[i].setVisible(false);
+
+        this.drawFloats();
+    }
+
+    // 사냥 보너스 화면 (v4 drawHunt)
+    drawHunt ()
+    {
+        const S = this.S;
+        const h = S.hunt;
+        const gn = this.gNight;
+        const cxh = FW / 2;
+
+        gn.fillStyle(0x0a081e, 0.88).fillRect(FX0, 0, FW, FH);
+
+        for (let i = 0; i < 20; i++)
+        {
+            const a = i / 20 * 6.283;
+
+            this.rect(gn, '#ffc04a', Math.round(cxh + Math.cos(a) * 12), Math.round(50 + Math.sin(a) * 12), 2, 2);
+        }
+
+        for (const b of h.bugs) this.spr('bugr-' + b.t, Math.round(b.x), Math.round(b.y - 4 + Math.sin(b.x / 6) * 2), 2500);
+
+        const hkey = `hero-${S.frog ? 1 : 0}-0`;
+        const hs = this.texSize(hkey);
+
+        this.spr(hkey, Math.round(cxh - hs.w / 2), FH - hs.h - 4, 2500);
+
+        if (h.tongue > 0)
+        {
+            const y1 = FH - hs.h + 2;
+
+            for (let i = 0; i <= 20; i++)
+            {
+                const q = i / 20;
+
+                this.rect(this.gTop, '#ff6b9a', cxh, Math.round(y1 + (50 - y1) * q * (h.tongue / 0.2)), 2, 2);
+            }
+        }
+
+        if (h.res && h.res.man) this.spr('bugr-man', Math.round(60 + (1 - h.resT / 2.4) * 70), 40, 2500);
+        if (h.res && h.caught) this.spr('bugr-' + h.caught.t, 106, 44, 2500);
+    }
+
+    // 떠오르는 숫자 (+골드, 피해, 슈퍼푸드)
+    drawFloats ()
+    {
+        const list = this.S.fl;
+
+        for (let i = 0; i < Math.max(list.length, this.floats.length); i++)
+        {
+            let tx = this.floats[i];
+            const f = list[i];
+
+            if (!f) { if (tx) tx.setVisible(false); continue; }
+
+            if (!tx)
+            {
+                tx = this.text(this.over, 0, 0, '', 20, '#ffffff').setOrigin(0.5, 1);
+                this.floats.push(tx);
+            }
+
+            const str = String(f.txt);
+
+            if (tx.text !== str) tx.setText(str);
+            tx.setColor(f.c).setPosition(SX + f.x * Z, SY + f.y * Z).setVisible(!this.S.hunt);
+        }
+    }
+
+    // ---------- 숫자·버튼 갱신 (v4 hud) ----------
+    hud ()
+    {
+        const S = this.S;
+        const B = this.battle;
+        const SY2 = B.SY;
+        const set = (t, v) => { v = String(v); if (t.text !== v) t.setText(v); };
+
+        set(this.goldText, S.gold);
+        set(this.nestText, Math.ceil(S.nest) + (S.barrier > 0 ? ` +${Math.ceil(S.barrier)}` : ''));
+        this.nestText.setColor(S.nest <= BATTLE.nestLowWarn ? '#ff5a4a' : C.amb);
+        set(this.dlText, `${S.dl.length}/${DEALERS.maxDealers}`);
+        set(this.sfText, S.sf);
+        set(this.waveText, `${S.wave}/${WAVES.totalWaves}`);
+
+        // 크레 레벨·경험치
+        set(this.profText, `${S.frog ? '프로그버트' : '크레'} Lv.${SV.lv} · ${stageName(SV.lv)}`);
+        const xp = SV.lv >= BATTLE.levels.max ? 1 : SV.exp / need(SV.lv);
+
+        if (this.xpShown !== xp)
+        {
+            this.xpShown = xp;
+            this.xpG.clear();
+            this.xpG.fillStyle(C.bev).fillRect(TOP.x + 862, TOP.y + 28, 104, 10);
+            this.xpG.fillStyle(0x000000).fillRect(TOP.x + 864, TOP.y + 30, 100, 6);
+            this.xpG.fillStyle(0x9be36b).fillRect(TOP.x + 864, TOP.y + 30, Math.round(100 * xp), 6);
+        }
+
+        // 전장 위 글자
+        const left = S.queue.length + S.en.length;
+
+        set(this.wvText, S.wave ? `${B.isNight() ? '밤' : '낮'} · 웨이브 ${S.wave}${S.active ? ' · 남은 곤충 ' + left : ''}${S.awakeT > 0 ? ' · 크레 각성 ' + Math.ceil(S.awakeT) + '초' : ''}` : '');
+
+        const bs = S.en.find((e) => e.boss);
+
+        this.bossG.clear();
+        set(this.bossName, bs ? EN[bs.t].name : '');
+
+        if (bs)
+        {
+            const bw = Math.round(SW * 0.4);
+
+            this.bossG.fillStyle(C.bev).fillRect(SX + 8, SY + 52, bw + 4, 12);
+            this.bossG.fillStyle(0x000000).fillRect(SX + 10, SY + 54, bw, 8);
+            this.bossG.fillStyle(0xff5a4a).fillRect(SX + 10, SY + 54, Math.round(bw * Math.max(0, bs.hp / bs.max)), 8);
+        }
+
+        const h = S.hunt;
+
+        set(this.huntText, !h ? '' : h.res ? h.res.txt : `곤충이 동그라미에 들어올 때 탭! 남은 기회 ${h.tries}`);
+
+        // 아래 막대 버튼
+        this.waveBtn.setEnabled(!S.active && !S.over);
+        this.waveBtn.setLabel(S.over ? '종료' : S.active ? '전투 중' : S.wave === 0 ? '첫 웨이브' : `다음 · ${Math.ceil(Math.max(0, S.breakT))}초`);
+        this.cardBtn.setLabel(`스킬 카드 ${S.sf}`);
+        this.cardBtn.setEnabled(S.sf >= SKILLS.cardCost && !S.over);
+
+        // 시너지
+        const SYN = DEALERS.synergy;
+        const pct = (m) => Math.round((m - 1) * 100);
+        const on = [];
+
+        if (SY2.nc >= 2) on.push(`뉴칼레도니아 ${SY2.nc}: 크레 +${pct(SY2.nc >= 3 ? SYN.ncHero3 : SYN.ncHero2)}%`);
+        if (SY2.au) on.push(`호주: 공격 속도 +${pct(SYN.auAttackSpeed)}%`);
+        if (SY2.af) on.push(`아프리카: 피해 +${pct(SYN.afDamage)}%`);
+        if (SY2.am) on.push(`아메리카: 처치 골드 +${SYN.amKillGold}`);
+        if (SY2.as) on.push(`아시아: 스킬 대기 -${Math.round((1 - SYN.asSkillCooldown) * 100)}%`);
+
+        for (const f in DEALERS.families)
+        {
+            const k = SY2.fam[f] || 0;
+
+            if (k >= 2) on.push(`${DEALERS.families[f]} ${k}: +${pct(k >= 4 ? SYN.family4 : SYN.family2)}%`);
+        }
+
+        if (SY2.guard > 0) on.push(`둥지 피해 -${Math.round(SY2.guard * 100)}%`);
+
+        set(this.synText, on.length ? '시너지 · ' + on.join(' · ') : '시너지 없음 · 같은 계열 2마리, 같은 출신지 2종(뉴칼레도니아는 크레 포함)을 모으면 발동');
+        this.synText.setColor(on.length ? '#9be36b' : C.mut);
+
+        this.refreshHud();
+        this.renderSkills();
+        this.renderInfo();
+    }
+
+    // 스킬 4칸: 쿨타임 가림막, 쓸 수 있으면 테두리
+    renderSkills ()
+    {
+        const S = this.S;
+        const sig = S.sk.map((s) => s.k + s.lv + (s.used ? 'u' : '')).join();
+        const rebuild = sig !== this.skSig;
+
+        this.skSig = sig;
+
+        this.skSlots.forEach((slot, i) =>
+        {
+            const s = S.sk[i];
+            const n = slot.size;
+
+            if (!s)
+            {
+                if (rebuild)
+                {
+                    slot.bg.clear();
+                    slot.bg.fillStyle(C.edge).fillRect(0, 0, n, n);
+                    slot.bg.fillStyle(0x221a14).fillRect(3, 3, n - 6, n - 6);
+                    slot.icon.setVisible(false);
+                    slot.lv.setText('');
+                    slot.nm.setText('빈 칸').setColor('#6b5a48').setY(n / 2 + 6);
+                    slot.mask.clear();
+                    slot.ready = null;
+                }
+
+                return;
+            }
+
+            const K = SK[s.k];
+            const p = s.used ? 1 : K.cd ? Math.max(0, s.cdT / K.cd) : 0;
+            const ready = !K.passive && p === 0 && !S.over;
+
+            if (rebuild)
+            {
+                slot.icon.setTexture('skill-' + s.k).setVisible(true);
+                slot.lv.setText(K.ult ? '궁' : 'Lv' + s.lv);
+                slot.nm.setText(s.used ? '사용함' : K.short).setColor(C.ink).setY(n - 1);
+                slot.ready = null;
+            }
+
+            if (slot.ready !== ready)
+            {
+                slot.ready = ready;
+                slot.bg.clear();
+                slot.bg.fillStyle(C.edge).fillRect(0, 0, n, n);
+                slot.bg.fillStyle(ready ? 0x5a3d6e : 0x3a3046).fillRect(3, 3, n - 6, n - 6);
+                if (ready) slot.bg.lineStyle(2, 0xffc04a).strokeRect(4, 4, n - 8, n - 8);
+            }
+
+            slot.mask.clear();
+            if (p > 0) slot.mask.fillStyle(0x000000, 0.7).fillRect(3, 3 + (n - 6) * (1 - p), n - 6, (n - 6) * p);
+        });
+    }
+
+    // 정보 패널 (v4 renderInfo): 바뀐 게 있을 때만 다시 만든다
+    renderInfo ()
+    {
+        const S = this.S;
+        const B = this.battle;
+        let sig = '';
+        let icon = null;
+        let name = '';
+        let desc = '';
+        let btns = [];
+
+        if (S.pending)
+        {
+            const D = DL[S.pending.t];
+
+            sig = 'p' + S.pending.t + S.pending.star;
+            icon = 'rep-' + S.pending.t;
+            name = `${speciesName(S.pending.t)} ${'★'.repeat(S.pending.star)}`;
+            desc = `${DEALERS.families[D.family]} · ${DEALERS.origins[D.origin]} · ${D.tip}\n전장 왼쪽 빛나는 칸을 눌러 배치${D.melee ? ' (근접은 오른쪽 칸 추천)' : ''}`;
+            btns = [ [ `먹이로 · +${D.food * DEALERS.foodMult[S.pending.star - 1]}`, () => { B.feedPending(); this.autoNext(); } ] ];
+        }
+        else if (S.sel === 'hero')
+        {
+            icon = 'heroicon-' + (S.frog ? 1 : 0);
+            name = `${S.frog ? '프로그버트' : '크레'} Lv.${SV.lv} · ${stageName(SV.lv)}`;
+            desc = `모프 노멀 · 공격력 ${(BATTLE.hero.damage * B.heroMult()).toFixed(1)}${S.awakeT > 0 ? ' · 각성 중' : ''} · 둥지 앞 고정`;
+            sig = 'h' + name + desc;
+            btns = [ [ '닫기', () => { S.sel = null; } ] ];
+        }
+        else if (S.sel)
+        {
+            const d = S.sel;
+            const D = DL[d.t];
+            const st = DEALERS.starMult[d.star - 1];
+
+            if (!S.dl.includes(d)) S.sel = null; // 합체로 사라진 딜러
+            else
+            {
+                sig = 'd' + S.dl.indexOf(d) + d.t + d.star;
+                icon = 'rep-' + d.t;
+                name = `${speciesName(d.t)} ${'★'.repeat(d.star)}`;
+                desc = `${DEALERS.families[D.family]} · ${DEALERS.origins[D.origin]} · ${D.tip}${D.dmg ? ' · 공격력 ' + (D.dmg * st).toFixed(0) : ' · 보호막 ' + (DEALERS.wallPerStar * st).toFixed(0)}`;
+                btns = [ [ `먹이로 · +${B.foodOf(d)}`, () => B.feedSelected() ], [ '닫기', () => { S.sel = null; } ] ];
+            }
+        }
+
+        if (sig === this.infoSig) return;
+        this.infoSig = sig;
+
+        if (this.info) { this.info.destroy(); this.info = null; }
+        if (!sig) return;
+
+        const w = 380;
+        const c = this.add.container(SX + SW - w - 6, SY + 6);
+        const g = this.add.graphics();
+        const im = this.add.image(46, 46, icon);
+
+        im.setScale(Math.min(66 / im.width, 60 / im.height));
+
+        const nt = this.add.text(92, 16, name, { fontFamily: FONT, fontSize: '15px', color: C.amb });
+        const dt = this.add.text(92, 40, desc, {
+            fontFamily: FONT, fontSize: '12px', color: C.ink, lineSpacing: 4, wordWrap: { width: w - 110, useAdvancedWrap: true }
+        });
+        const by = Math.max(84, 40 + dt.height + 8);
+        const h = by + 36 + 12;
+
+        c.add([ g, im, nt, dt ]);
+        this.panel(g, 0, 0, w, h);
+        this.over.add(c);
+
+        let bx = w - 14;
+
+        for (let i = btns.length - 1; i >= 0; i--)
+        {
+            const [ label, fn ] = btns[i];
+            const bw = label.length * 12 + 24;
+
+            bx -= bw;
+            this.button(bx, by, bw, 36, label, () => { fn(); this.infoSig = null; }, { size: 12, parent: c });
+            bx -= 6;
+        }
+
+        this.info = c;
+    }
+
+    // ---------- 전장 터치 (v4 boardTap) ----------
+    fieldTap (pointer)
+    {
+        const S = this.S;
+        const lx = (pointer.x - SX) / Z;
+        const ly = (pointer.y - SY) / Z;
+
+        if (lx < 0 || ly < 0 || lx > FW || ly > FH || S.over || this.modal) return;
+        if (S.hunt) { this.battle.huntTap(); return; }
+
+        const B = this.battle;
+        const c = COLX.findIndex((x) => Math.abs(lx - x) <= 10);
+        const r = LANE.findIndex((y) => ly >= y - 14 && ly <= y + 3);
+
+        if (c >= 0 && r >= 0)
+        {
+            if (S.pending)
+            {
+                if (!B.occ(c, r)) { B.place(c, r); this.autoNext(); }
+                else { this.showBanner('이미 자리가 찼어요'); sfx.no(); }
+
+                return;
+            }
+
+            S.sel = B.occ(c, r) || null;
+
+            return;
+        }
+
+        if (S.pending)
+        {
+            this.showBanner(S.dl.length >= DEALERS.maxDealers ? '진형이 가득 찼어요 · 먹이로 주세요' : '빛나는 칸을 눌러 배치해요');
+
+            return;
+        }
+
+        S.sel = Math.abs(lx - HXC) < 20 && ly > LANE[1] - 26 && ly < LANE[1] + 3 ? 'hero' : null;
+    }
+
+    // ---------- 팝업 창 ----------
+    // 화면 가운데 판을 띄운다. 뒤를 막는 검은 막이 터치를 받아서 아래는 눌리지 않는다.
+    openModal (w, h)
+    {
+        const c = this.add.container(0, 0);
+        const back = this.add.rectangle(0, 0, W, H, 0x000000, 0.8).setOrigin(0).setInteractive();
+        const g = this.add.graphics();
+        const x = Math.round((W - w) / 2);
+        const y = Math.round((H - h) / 2);
+
+        this.panel(g, x, y, w, h);
+        c.add([ back, g ]);
+        this.modalLayer.add(c);
+        this.modal = c;
+
+        return { c, x, y };
+    }
+
+    closeModal ()
+    {
+        if (this.modal) this.modal.destroy();
+        this.modal = null;
+        this.autoNext();
+    }
+
+    // 스킬 카드 3장 중 하나 고르기 (v4 openCards). free = 대각성 보상(슈퍼푸드 안 씀)
+    openCards (free)
+    {
+        const S = this.S;
+
+        initSound(this);
+        if (S.over || this.modal) return;
+
+        if (!free && S.sf < SKILLS.cardCost)
+        {
+            this.showBanner('슈퍼푸드가 없어요');
+            sfx.no();
+
+            return;
+        }
+
+        const ch = this.battle.cardChoices();
+        const was = S.paused;
+        const cw = 170;
+        const w = ch.length * (cw + 10) + 50;
+        const m = this.openModal(w, 340);
+
+        S.paused = true;
+        this.text(m.c, m.x + 24, m.y + 22, free ? '크레 대각성! 스킬 하나 고르기' : '스킬 카드 · 하나 고르기', 23, C.amb, { big: true });
+        this.text(m.c, m.x + 24, m.y + 58, `${free ? '무료로 하나 골라요.' : `슈퍼푸드 ${SKILLS.cardCost}개를 써요.`} 같은 스킬을 고르면 레벨이 올라요.`, 12, C.mut, { shadow: 0 });
+
+        ch.forEach((k, i) =>
+        {
+            const K = SK[k];
+            const ex = S.sk.find((s) => s.k === k);
+            const bx = m.x + 25 + i * (cw + 10);
+            const b = this.button(bx, m.y + 90, cw, 220, '', () =>
+            {
+                if (!free) S.sf -= SKILLS.cardCost;
+                S.paused = was;
+                this.closeModal();
+                this.showBanner(this.battle.giveSkill(k, 1));
+            }, { parent: m.c, bg: 0x3a3046 });
+
+            b.c.add([
+                this.add.image(cw / 2, 40, 'skill-' + k).setScale(3),
+                this.add.text(cw / 2, 76, K.name, { fontFamily: FONT, fontSize: '15px', color: C.amb }).setOrigin(0.5, 0),
+                this.add.text(cw / 2, 100, ex ? `Lv.${ex.lv} → ${Math.min(SKILLS.maxLevel, ex.lv + 1)}` : '새 스킬', { fontFamily: FONT, fontSize: '13px', color: C.ink }).setOrigin(0.5, 0),
+                this.add.text(cw / 2, 124, K.tip, { fontFamily: FONT, fontSize: '12px', color: C.mut, align: 'center', lineSpacing: 3, wordWrap: { width: cw - 16, useAdvancedWrap: true } }).setOrigin(0.5, 0)
+            ]);
+        });
+    }
+
+    // 스킬 칸이 가득 찼을 때 바꿀 칸 고르기 (v4 openReplace)
+    openReplace (k, lv)
+    {
+        const S = this.S;
+        const was = S.paused;
+        const K = SK[k];
+        const n = S.sk.length + 1;
+        const m = this.openModal(520, 130 + n * 46);
+
+        S.paused = true;
+        this.text(m.c, m.x + 24, m.y + 22, '스킬 칸이 가득 찼어요', 23, C.amb, { big: true });
+        this.text(m.c, m.x + 24, m.y + 58, `새 스킬 ${K.name}을(를) 어느 칸과 바꿀까요? 버린 스킬은 먹이가 돼요.`, 13, C.ink, { shadow: 0, wrap: 470 });
+
+        const pick = (i) =>
+        {
+            this.battle.replaceSkill(i, k, lv);
+            S.paused = was;
+            this.closeModal();
+        };
+
+        S.sk.forEach((s, i) =>
+        {
+            this.button(m.x + 24, m.y + 100 + i * 46, 472, 40, `${SK[s.k].name} Lv.${s.lv}${s.used ? ' (사용함)' : ''} 버리기`, () => pick(i), { parent: m.c, size: 14 });
+        });
+        this.button(m.x + 24, m.y + 100 + S.sk.length * 46, 472, 40, `새 스킬 버리기 · 먹이 +${SKILLS.foodDiscardNew}`, () => pick(-1), {
+            parent: m.c, size: 14, color: '#2a1700', bg: 0xffc04a
+        });
+    }
+
+    // 판 끝 정산 화면 (v4 endRun): 게임오버 / 승리 / 판 종료
+    showEnd (r)
+    {
+        if (this.modal) { this.modal.destroy(); this.modal = null; }
+
+        const mh = 256 + r.rows.length * 24 + (r.grew ? 26 : 0);
+        const m = this.openModal(560, mh);
+        const x0 = m.x + 28;
+        const x1 = m.x + 380;
+        const x2 = m.x + 532;
+        let y = m.y + 22;
+
+        this.text(m.c, x0, y, r.win ? '둥지를 지켰어요!' : r.lost ? '둥지가 무너졌어요' : '판 종료', 23, C.amb, { big: true });
+        y += 46;
+
+        const row = (a, b, c, color) =>
+        {
+            this.text(m.c, x0, y, a, 13, color || C.ink, { shadow: 0 });
+            this.text(m.c, x1, y, b, 13, color || C.ink, { shadow: 0 }).setOrigin(1, 0);
+            this.text(m.c, x2, y, c, 13, color || C.ink, { shadow: 0 }).setOrigin(1, 0);
+            y += 24;
+        };
+
+        row('항목', '기록', '경험치', C.mut);
+        for (const [ a, b, c ] of r.rows) row(a, b, '+' + Math.round(c));
+        row('합계', '', '+' + r.tot, C.amb);
+        y += 8;
+
+        this.text(m.c, x0, y, `크레 Lv.${r.before} → Lv.${r.after} · ${stageName(r.after)}`, 15, C.ink, { shadow: 0 });
+        y += 26;
+
+        if (r.grew)
+        {
+            this.text(m.c, x0, y, `${stageName(r.after)}(으)로 성장했어요!`, 15, C.amb, { shadow: 0 });
+            y += 26;
+        }
+
+        const morph = SV.lv >= BATTLE.levels.max
+            ? `성체 Lv.${BATTLE.levels.max} 달성! 모프 슬롯이 열릴 자리예요 (다음 단계에서 구현).`
+            : `성체 Lv.${BATTLE.levels.max}이 되면 모프 슬롯이 열려요. 최고 기록 ${SV.best}웨이브 · ${SV.runs}판째`;
+
+        this.text(m.c, x0, y, morph, 12, C.mut, { shadow: 0, wrap: 500 });
+
+        this.button(x0, m.y + mh - 66, 140, 44, '다시 하기', () =>
+        {
+            this.closeModal();
+            this.startRun();
+        }, { parent: m.c, size: 15, color: '#2a1700', bg: 0xffc04a });
+
+        if (r.after > r.before) this.time.delayedCall(300, () => sfx.lvl());
     }
 }
