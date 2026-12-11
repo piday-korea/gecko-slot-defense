@@ -14,34 +14,40 @@ import WAVES from '../../data/waves.json';
 import BATTLE from '../../data/battle.json';
 
 // 게임 씬: v4 프로토타입의 슬롯(5릴 20라인 파충류 슬롯)과 디펜스 전투를 옮겼다.
-// 화면 배치도 v4와 같다: 위 상단 바, 왼쪽 40% 슬롯 캐비닛, 오른쪽 60% 전장 + 아래 스킬 막대.
+// 화면 배치: 위 상단 바, 왼쪽 슬롯 캐비닛(v4 폭의 3/4), 오른쪽 전장 + 아래 스킬 막대.
 // 전투 규칙은 battle/battle.js, 이 파일은 화면 그리기와 터치 처리를 맡는다.
 
 // ---------- 화면 배치 (1280x720 기준 픽셀) ----------
 const W = 1280;
 const H = 720;
 const TOP = { x: 6, y: 6, w: 1268, h: 46 };
-const LEFT = { x: 6, y: 58, w: 500, h: 656 };
-const RIGHT = { x: 512, y: 58, w: 762, h: 656 };
+// 슬롯 캐비닛은 v4(500px)의 3/4 폭. 릴·심볼·레버도 같은 비율(SLOT_K)로 줄인다.
+const SLOT_K = 0.75;
+const LEFT = { x: 6, y: 58, w: Math.round(500 * SLOT_K), h: 656 };
+const RIGHT = { x: LEFT.x + LEFT.w + 6, y: 58, w: 1274 - (LEFT.x + LEFT.w + 6), h: 656 };
 const BAR_H = 66;
 
-const S = 96; // 심볼 한 칸 높이
+const S = Math.round(96 * SLOT_K); // 심볼 한 칸 높이
 const SYM_H = S; // (전투 상태도 S라고 부르는 곳에서 쓰는 같은 값)
-const REEL_W = 80;
-const REEL_GAP = 3;
-const REELS_W = SLOT.reels * REEL_W + (SLOT.reels - 1) * REEL_GAP; // 412
-const WIN_W = REELS_W + 2 * (6 + 4); // 테두리 6 + 안쪽 여백 4
-const WIN_H = S * SLOT.rows + 2 * (6 + 4);
-const LEVER_W = 30;
-const MACH_X = LEFT.x + Math.round((LEFT.w - (WIN_W + 8 + LEVER_W)) / 2);
-const STACK_H = 8 + 10 + 26 + 10 + WIN_H + 10 + 44 + 8 + 52;
-const BULB_Y = LEFT.y + Math.round((LEFT.h - STACK_H) / 2);
+const REEL_W = Math.round(80 * SLOT_K);
+const REEL_GAP = 2;
+const REELS_W = SLOT.reels * REEL_W + (SLOT.reels - 1) * REEL_GAP;
+const WIN_PAD = 7; // 릴 창 테두리 + 안쪽 여백
+const WIN_W = REELS_W + 2 * WIN_PAD;
+const WIN_H = S * SLOT.rows + 2 * WIN_PAD;
+const LEVER_W = Math.round(30 * SLOT_K);
+const LEVER_GAP = 6;
+const MACH_W = WIN_W + LEVER_GAP + LEVER_W;
+const MACH_X = LEFT.x + Math.round((LEFT.w - MACH_W) / 2);
+const BULB_Y = LEFT.y + 20; // 위쪽 여백을 줄여 슬롯을 위로
 const MARQ_Y = BULB_Y + 18;
 const WIN_Y = MARQ_Y + 36;
-const REEL_X = MACH_X + 10;
-const REEL_Y = WIN_Y + 10;
+const REEL_X = MACH_X + WIN_PAD;
+const REEL_Y = WIN_Y + WIN_PAD;
 const OUT_Y = WIN_Y + WIN_H + 10;
-const SPIN_Y = OUT_Y + 52;
+const SPIN_Y = OUT_Y + 72;
+const SPIN_H = 60; // 폰에서도 누르기 쉬운 높이
+const SYM_FONT = 14; // 심볼 이름 글자 (폰에서도 읽히게 줄이지 않음)
 
 // 전장: v4의 224×126 전장을 확대해서 보여 준다. 전장 그림은 화면 밖(FX0) 자리에 그리고 전용 카메라로 비춘다.
 const FIELD_H = RIGHT.h - BAR_H - 6;
@@ -411,8 +417,12 @@ export class Game extends Scene
         // 간판
         const mid = LEFT.x + LEFT.w / 2;
 
-        this.text(this.ui, mid - 8, MARQ_Y + 13, '파충류 슬롯', 20, C.cream, { big: true }).setOrigin(1, 0.5);
-        this.text(this.ui, mid + 2, MARQ_Y + 14, '20라인 · 크레 와일드 · 알 보너스', 13, '#ffe2a8b0', { shadow: 0 }).setOrigin(0, 0.5);
+        const mq1 = this.text(this.ui, 0, MARQ_Y + 13, '파충류 슬롯', 20, C.cream, { big: true }).setOrigin(0, 0.5);
+        const mq2 = this.text(this.ui, 0, MARQ_Y + 14, '20라인 · 크레 와일드 · 알 보너스', 12, '#ffe2a8b0', { shadow: 0 }).setOrigin(0, 0.5);
+        const mqX = Math.round(mid - (mq1.width + 8 + mq2.width) / 2);
+
+        mq1.x = mqX;
+        mq2.x = mqX + mq1.width + 8;
 
         // 릴 창 틀
         const wg = this.add.graphics();
@@ -423,7 +433,7 @@ export class Game extends Scene
         wg.fillStyle(C.edge).fillRect(MACH_X + 3, WIN_Y + 3, WIN_W - 6, WIN_H - 6);
 
         // 레버
-        this.leverX = MACH_X + WIN_W + 8;
+        this.leverX = MACH_X + WIN_W + LEVER_GAP;
         this.lever = this.add.graphics();
         this.ui.add(this.lever);
         this.drawLever(false);
@@ -434,13 +444,13 @@ export class Game extends Scene
         this.ui.add(zone);
 
         // 결과 문구
-        this.out = this.text(this.ui, mid, OUT_Y + 22, '레버를 당겨요. 왼쪽부터 같은 계열 3개가 이어지면 소환!', 15, C.cream, {
-            align: 'center', wrap: LEFT.w - 40, shadow: 1
+        this.out = this.text(this.ui, mid, OUT_Y + 31, '레버를 당겨요. 왼쪽부터 같은 계열 3개가 이어지면 소환!', 15, C.cream, {
+            align: 'center', wrap: LEFT.w - 30, shadow: 1
         }).setOrigin(0.5);
 
         // 돌리기 버튼
-        this.spinBtn = this.button(MACH_X, SPIN_Y, WIN_W + 8 + LEVER_W, 52, '', () => this.pull(), {
-            size: 17, color: '#3a1d00', grad: SPIN_GRAD
+        this.spinBtn = this.button(MACH_X, SPIN_Y, MACH_W, SPIN_H, '', () => this.pull(), {
+            size: 18, color: '#3a1d00', grad: SPIN_GRAD
         });
     }
 
@@ -483,22 +493,27 @@ export class Game extends Scene
         const y = WIN_Y;
         const h = WIN_H;
 
+        const k = (v) => Math.round(v * LEVER_W / 30); // v4 레버(폭 30) 숫자를 지금 폭에 맞게
+
         g.clear();
         // 레일
-        g.fillStyle(0x555555).fillRect(x + 10, y + 16, 10, h - 32);
-        g.fillStyle(0x111111).fillRect(x + 12, y + 18, 6, h - 36);
+        g.fillStyle(0x555555).fillRect(x + k(10), y + 16, k(10), h - 32);
+        g.fillStyle(0x111111).fillRect(x + k(12), y + 18, k(6), h - 36);
         // 막대
         const stickH = Math.round(h * (pulled ? 0.12 : 0.46));
 
-        g.fillStyle(0xbbbbbb).fillRect(x + 11, y + 10, 8, stickH);
-        g.fillStyle(0x777777).fillRect(x + 16, y + 10, 3, stickH);
+        g.fillStyle(0xbbbbbb).fillRect(x + k(11), y + 10, k(8), stickH);
+        g.fillStyle(0x777777).fillRect(x + k(16), y + 10, k(3), stickH);
         // 손잡이
         const ky = y + (pulled ? Math.round(h * 0.62) : 0);
+        const n = LEVER_W;
+        const b = k(3);
+        const hl = k(4);
 
-        g.fillStyle(0x000000).fillRect(x, ky - 3, 30, 30);
-        g.fillStyle(0xe33b3b).fillRect(x + 3, ky, 24, 24);
-        g.fillStyle(0xff8a8a).fillRect(x + 3, ky, 24, 4).fillRect(x + 3, ky, 4, 24);
-        g.fillStyle(0x9a1d1d).fillRect(x + 3, ky + 20, 24, 4).fillRect(x + 23, ky, 4, 24);
+        g.fillStyle(0x000000).fillRect(x, ky - b, n, n);
+        g.fillStyle(0xe33b3b).fillRect(x + b, ky, n - 2 * b, n - 2 * b);
+        g.fillStyle(0xff8a8a).fillRect(x + b, ky, n - 2 * b, hl).fillRect(x + b, ky, hl, n - 2 * b);
+        g.fillStyle(0x9a1d1d).fillRect(x + b, ky + n - 2 * b - hl, n - 2 * b, hl).fillRect(x + n - b - hl, ky, hl, n - 2 * b);
     }
 
     // ---------- 오른쪽: 전장 ----------
@@ -639,13 +654,13 @@ export class Game extends Scene
     makeCell (k, y)
     {
         const bg = this.add.rectangle(0, y, REEL_W, S, SYMBOL_BG[k] ?? C.reel).setOrigin(0);
-        const img = this.add.image(REEL_W / 2, y + S * 0.42, 'sym-' + k);
-        const scale = Math.min((REEL_W - 6) / img.width, (S * 0.58) / img.height);
+        const img = this.add.image(REEL_W / 2, y + S * 0.4, 'sym-' + k);
+        const scale = Math.min((REEL_W - 6) / img.width, (S * 0.56) / img.height);
 
         img.setScale(scale);
 
         const label = this.add.text(REEL_W / 2, y + S * 0.84, symbolLabel(k), {
-            fontFamily: FONT, fontSize: '12px', color: '#2a1a0e'
+            fontFamily: FONT, fontSize: `${SYM_FONT}px`, color: '#2a1a0e'
         }).setOrigin(0.5);
 
         return { k, bg, parts: [ bg, img, label ] };
