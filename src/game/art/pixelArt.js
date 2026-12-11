@@ -124,6 +124,8 @@ export function registerTextures (scene)
   add('sym-eg', sprite(SPRITES.EGG, { w: '#f6ecd6', s: '#c9a46a' }, 3));
 
   for (const k in DL) add('rep-' + k, sprite(SPRITES[DL[k].sp], DL[k].p, 3));
+  // 딜러 도감에서 아직 못 뽑은 딜러: 같은 그림을 검은 실루엣으로 (repsil-키)
+  for (const k in DL) add('repsil-' + k, sprite(SPRITES[DL[k].sp], Object.fromEntries(Object.entries(DL[k].p).filter(([ , v ]) => v).map(([ c ]) => [ c, '#05030a' ])), 3));
 
   add('field-bg', bakeField());
 

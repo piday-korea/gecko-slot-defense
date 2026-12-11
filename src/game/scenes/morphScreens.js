@@ -1,10 +1,12 @@
-// 모프 화면: 모프 슬롯(세 번째 슬롯), 도감, 확률 공개, 교체 확인.
+// 모프 화면: 모프 슬롯(세 번째 슬롯), 도감(모프·딜러), 확률 공개, 교체 확인.
 // Game 씬의 팝업 도구(openModal·button·text·panel)와 잭팟 연출(jackpot)을 그대로 빌려 쓴다.
 // 규칙(확률·코인·교체)은 morph/morphLogic.js, 숫자는 src/data/morphs.json.
 import { FONT } from '../fonts';
 import { sfx, startTick, stopTick } from '../audio/sfx';
 import { SV, stageName } from '../save';
 import { morphKey, morphSilKey } from '../art/morphArt';
+import { DL, speciesName } from '../battle/battle';
+import DEALERS from '../../data/dealers.json';
 import {
     GRADES, GRADE, MORPH, SPIN_COST, morphName, gradeOf, morphsOfGrade, randomFace,
     spinMorph, swapMorph, carryGain, isAdult, oddsTable
@@ -320,37 +322,69 @@ function openSwapConfirm (scene, id, back, cancel)
 }
 
 // ---------- 도감 ----------
+// 탭 두 개: 모프(얻은 모프, SV.dex) / 딜러(뽑아 본 보조 딜러, SV.seenDl)
 // opts.canSwap: 교체 버튼을 보여 줄지(판과 판 사이에서만), opts.back: 돌아갈 화면(없으면 팝업 닫기)
+// opts.tab: 'morph' | 'dealer'. opts.was: 판 중에 열었을 때 열기 전의 멈춤 상태(탭을 바꿔도 이어 감)
 export function openDex (scene, opts = {})
 {
     const S = scene.S;
-    const MW = 960;
-    const MH = 660;
+    const MW = 1160;
+    const MH = 700;
     const fromRun = !opts.back;
-    const was = S.paused;
+    const tab = opts.tab || 'morph';
 
-    if (fromRun && scene.modal) return;
+    if (fromRun && scene.modal && opts.was === undefined) return;
 
+    const was = opts.was !== undefined ? opts.was : S.paused;
     const m = swapModal(scene, MW, MH);
     const c = m.c;
-    const got = Object.keys(SV.dex).filter((k) => MORPH[k]).length;
+    const gotM = Object.keys(SV.dex).filter((k) => MORPH[k]).length;
+    const gotD = Object.keys(DL).filter((k) => SV.seenDl[k]).length;
 
     if (fromRun) S.paused = true;
 
-    scene.text(c, m.x + 28, m.y + 20, '모프 도감', 24, AMB, { big: true });
-    scene.text(c, m.x + 190, m.y + 28, `${got} / ${Object.keys(MORPH).length}종 · 지금 크레 ${morphName(SV.morph)} Lv.${SV.lv} ${stageName(SV.lv)}` +
-        (SV.bonus ? ` · 누적 보너스 +${(SV.bonus * 100).toFixed(1)}%` : ''), 13, INK, { shadow: 0 });
+    scene.text(c, m.x + 28, m.y + 20, '도감', 24, AMB, { big: true });
+    scene.text(c, m.x + 110, m.y + 28, `수집률 · 모프 ${gotM}/${Object.keys(MORPH).length} · 딜러 ${gotD}/${Object.keys(DL).length}`, 15, INK, { shadow: 0 });
 
     const close = () =>
     {
         if (fromRun) { S.paused = was; scene.closeModal(); }
         else opts.back();
     };
+    const go = (t) => openDex(scene, { ...opts, tab: t, was: fromRun ? was : undefined });
 
-    const CW = 190;
-    const CH = 80;
+    // 탭 버튼 (고른 탭은 밝은 색)
+    [ [ 'morph', `모프 ${gotM}/${Object.keys(MORPH).length}` ], [ 'dealer', `딜러 ${gotD}/${Object.keys(DL).length}` ] ].forEach(([ id, label ], i) =>
+    {
+        const on = id === tab;
+
+        scene.button(m.x + 28 + i * 168, m.y + 58, 160, 42, label, () => { if (!on) go(id); }, {
+            parent: c, size: 15, color: on ? '#2a1700' : INK, bg: on ? 0xffc04a : 0x3b2c20
+        });
+    });
+
+    if (tab === 'morph') dexMorphs(scene, m, opts);
+    else dexDealers(scene, m, MW);
+
+    const note = tab === 'dealer'
+        ? '슬롯에서 한 번이라도 뽑은 딜러가 기록돼요.'
+        : fromRun ? '모프 교체는 판이 끝난 뒤 정산 화면에서 할 수 있어요.' : '얻은 모프는 언제든 다시 고를 수 있어요(Lv.1부터).';
+
+    scene.text(c, m.x + 28, m.y + MH - 44, note, 13, MUT, { shadow: 0 });
+    scene.button(m.x + MW - 200, m.y + 18, 172, 48, fromRun ? '닫기' : '돌아가기', close, { parent: c, size: 15 });
+}
+
+// 모프 탭: 등급별 한 줄. 얻은 모프는 그림+이름, 못 얻은 모프는 실루엣+"???"
+function dexMorphs (scene, m, opts)
+{
+    const c = m.c;
+    const CW = 200;
+    const CH = 76;
     const x0 = m.x + 128;
-    let y = m.y + 62;
+    let y = m.y + 112;
+
+    scene.text(c, m.x + 360, m.y + 70, `지금 크레 ${morphName(SV.morph)} Lv.${SV.lv} ${stageName(SV.lv)}` +
+        (SV.bonus ? ` · 누적 보너스 +${(SV.bonus * 100).toFixed(1)}%` : ''), 13, MUT, { shadow: 0 });
 
     for (const G of GRADES)
     {
@@ -372,7 +406,7 @@ export function openDex (scene, opts = {})
                 if (mo.id === SV.morph) scene.text(c, x + 98, y + 50, '지금 모프', 12, '#9be36b', { shadow: 0 });
                 else if (opts.canSwap)
                 {
-                    scene.button(x + 98, y + 46, 70, 28, '교체', () => openSwapConfirm(scene, mo.id, opts.back, () => openDex(scene, opts)), {
+                    scene.button(x + 98, y + 44, 70, 30, '교체', () => openSwapConfirm(scene, mo.id, opts.back, () => openDex(scene, opts)), {
                         parent: c, size: 12, color: '#2a1700', bg: 0xffc04a
                     });
                 }
@@ -381,9 +415,52 @@ export function openDex (scene, opts = {})
 
         y += CH + 10;
     }
+}
 
-    scene.text(c, m.x + 28, m.y + MH - 52, fromRun ? '모프 교체는 판이 끝난 뒤 정산 화면에서 할 수 있어요.' : '얻은 모프는 언제든 다시 고를 수 있어요(Lv.1부터).', 12, MUT, { shadow: 0 });
-    scene.button(m.x + MW - 200, m.y + MH - 64, 172, 44, fromRun ? '닫기' : '돌아가기', close, { parent: c, size: 15 });
+// 딜러 탭: 16종 카드 (4줄 × 4칸). 뽑아 본 딜러는 그림·이름·계열·출신지·능력, 아니면 실루엣+"???"
+function dexDealers (scene, m, MW)
+{
+    const c = m.c;
+    const ids = Object.keys(DL);
+    const cols = 4;
+    const GAP = 10;
+    const CW = Math.floor((MW - 56 - GAP * (cols - 1)) / cols);
+    const CH = 126;
+
+    ids.forEach((id, i) =>
+    {
+        const D = DL[id];
+        const n = SV.seenDl[id] || 0;
+        const x = m.x + 28 + (i % cols) * (CW + GAP);
+        const y = m.y + 112 + Math.floor(i / cols) * (CH + 6);
+        const g = scene.add.graphics();
+
+        g.fillStyle(EDGE).fillRect(x, y, CW, CH);
+        g.fillStyle(n ? 0x3b2c20 : 0x241b14).fillRect(x + 3, y + 3, CW - 6, CH - 6);
+        c.add(g);
+
+        const img = scene.add.image(x + 44, y + 44, (n ? 'rep-' : 'repsil-') + id);
+
+        img.setScale(Math.min(76 / img.width, 64 / img.height));
+        c.add(img);
+
+        if (!n)
+        {
+            scene.text(c, x + 92, y + 12, '???', 16, '#6b5a48', { shadow: 0 });
+            scene.text(c, x + 92, y + 38, '아직 못 뽑았어요', 12, '#6b5a48', { shadow: 0 });
+
+            return;
+        }
+
+        const stat = D.wall
+            ? `보호막 ${DEALERS.wallPerStar} (웨이브마다)`
+            : `공격 ${D.dmg} · ${D.rate}초마다 · 사거리 ${D.range >= 999 ? '전체' : D.range}`;
+
+        scene.text(c, x + 92, y + 10, speciesName(id), 15, AMB, { shadow: 0 });
+        scene.text(c, x + 92, y + 32, `${DEALERS.families[D.family]} · ${DEALERS.origins[D.origin]}`, 12, '#9be36b', { shadow: 0 });
+        scene.text(c, x + 92, y + 50, `${n}번 뽑음`, 11, MUT, { shadow: 0 });
+        scene.text(c, x + 10, y + 76, `${D.tip}\n${stat}`, 12, INK, { shadow: 0, wrap: CW - 20 }).setLineSpacing(2);
+    });
 }
 
 // ---------- 확률 공개 ----------
