@@ -14,5 +14,8 @@
   "_food": "먹이 환산: 레벨 넘침 1당, 버린 스킬 레벨 1당, 새 스킬 버리기, 이미 있는 궁극기",
   "foodPerLevel": 10,
   "foodDiscardNew": 10,
-  "foodDupUlt": 30
+  "foodDupUlt": 30,
+
+  "_auto": "스킬 자동 사용 조건 (기획서 10.10). jump: 가장 앞 적 주변 radius 안에 적이 near마리 이상(앞 적 포함)이거나, boss가 true면 보스가 있을 때 / tongue: 적 min마리 이상 / lash: 화면의 적 min마리 이상. 꼬리 자르기(궁극기)·밤의 사냥꾼(패시브)은 자동 없음",
+  "auto": { "jump": { "radius": 16, "near": 2, "boss": true }, "tongue": { "min": 1 }, "lash": { "min": 3 } }
 }

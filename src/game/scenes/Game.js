@@ -173,6 +173,7 @@ export class Game extends Scene
             coins: (n) => this.coins(n),
             openReplace: (k, lv) => this.openReplace(k, lv),
             onEnd: (r) => this.showEnd(r),
+            autoCast: (i) => this.flashSkill(i),
             size: (t) => { const img = this.textures.get(`bug-${t}-0`).getSourceImage(); return { w: img.width, h: img.height }; },
             bugColor: (t) => bugColor(t)
         });
@@ -631,13 +632,24 @@ export class Game extends Scene
             const lv = this.add.text(size - 3, 1, '', { fontFamily: FONT, fontSize: '10px', color: C.amb, shadow: { offsetX: 1, offsetY: 1, color: '#000', fill: true } }).setOrigin(1, 0);
             const nm = this.add.text(size / 2, size - 1, '', { fontFamily: FONT, fontSize: '10px', color: C.ink, shadow: { offsetX: 1, offsetY: 1, color: '#000', fill: true } }).setOrigin(0.5, 1);
             const mask = this.add.graphics();
+            const shine = this.add.rectangle(3, 3, size - 6, size - 6, 0xffffff).setOrigin(0).setAlpha(0); // 자동으로 썼을 때 반짝
             const hit = this.add.zone(0, 0, size, size).setOrigin(0).setInteractive();
 
             hit.on('pointerdown', () => this.battle.cast(i));
-            c.add([ bg, icon, lv, nm, mask, hit ]);
+            c.add([ bg, icon, lv, nm, mask, shine, hit ]);
             this.ui.add(c);
-            this.skSlots.push({ bg, icon, lv, nm, mask, size, ready: null });
+            this.skSlots.push({ bg, icon, lv, nm, mask, shine, size, ready: null });
         }
+
+        // 스킬 자동 사용 토글 (스킬 칸 바로 오른쪽). 켜짐/꺼짐은 저장해서 다음 판에도 이어진다
+        const ax = this.L.RIGHT.x + 14 + SKILLS.maxSlots * (size + 6);
+        const AW = 76;
+
+        this.autoGlow = this.add.graphics();
+        this.autoGlow.lineStyle(3, 0xfff3b0).strokeRect(-2, -2, AW + 4, size + 4).setPosition(ax, y);
+        this.autoBtn = this.button(ax, y, AW, size, '', () => this.toggleAuto(), { size: 13 });
+        this.ui.add(this.autoGlow);
+        this.showAuto();
 
         this.pauseBtn = this.button(0, y, 70, size, '멈춤', () =>
         {
@@ -660,6 +672,40 @@ export class Game extends Scene
         });
         this.cardBtn = this.button(0, y, 120, size, '스킬 카드', () => this.openCards(false), { size: 13, bg: 0x7a2e5a });
         this.placeBarButtons();
+    }
+
+    // 스킬 자동 사용 켜기/끄기
+    toggleAuto ()
+    {
+        initSound(this);
+        SV.autoSkill = !SV.autoSkill;
+        saveSV();
+        sfx.stop(SV.autoSkill ? 2 : 0);
+        this.showAuto();
+    }
+
+    // 자동 버튼 모양: 켜지면 금색 + 테두리가 깜빡이며 빛남
+    showAuto ()
+    {
+        const on = !!SV.autoSkill;
+
+        this.autoBtn.setLabel(on ? '자동 켬' : '자동 끔');
+        this.autoBtn.setGrad(on ? SPIN_GRAD : [ 0x3b2c20, 0x3b2c20 ], on ? '#3a1d00' : C.ink);
+        this.tweens.killTweensOf(this.autoGlow);
+        this.autoGlow.setVisible(on).setAlpha(1);
+        if (on) this.tweens.add({ targets: this.autoGlow, alpha: 0.15, duration: 450, yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [ 3 ] });
+    }
+
+    // 자동으로 쓴 스킬 칸을 잠깐 반짝
+    flashSkill (i)
+    {
+        const slot = this.skSlots[i];
+
+        if (!slot) return;
+
+        this.tweens.killTweensOf(slot.shine);
+        slot.shine.setAlpha(0.8);
+        this.tweens.add({ targets: slot.shine, alpha: 0, duration: 450, ease: 'Stepped', easeParams: [ 4 ] });
     }
 
     // 아래 막대 오른쪽 버튼들을 전장 판 오른쪽 끝에 붙인다 (가로가 바뀌면 다시 부름)

@@ -8,8 +8,8 @@ const KEY = 'gecko-slot-defense-v1';
 
 // dex = 도감: { 모프id: { n: 얻은 횟수, best: 그 모프로 찍은 최고 레벨 } }
 // bonus = 모프 교체로 쌓인 크레 공격력 보너스(0.213 = +21.3%), coins = 모프 코인, unlocked = 성체 선물을 받았는지
-// seenDl = 딜러 도감: { 딜러id: 슬롯에서 뽑은 횟수 }
-export const SV = { lv: 1, exp: 0, runs: 0, best: 0, morph: MORPHS.startMorph, dex: {}, bonus: 0, coins: 0, unlocked: false, seenDl: {} };
+// seenDl = 딜러 도감: { 딜러id: 슬롯에서 뽑은 횟수 }, autoSkill = 스킬 자동 사용 켜짐/꺼짐
+export const SV = { lv: 1, exp: 0, runs: 0, best: 0, morph: MORPHS.startMorph, dex: {}, bonus: 0, coins: 0, unlocked: false, seenDl: {}, autoSkill: false };
 
 try
 {

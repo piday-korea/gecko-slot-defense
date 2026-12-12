@@ -64,7 +64,7 @@ export const cy = (e) => e.y - e.h / 2;
 export class Battle
 {
     // hooks: banner(t), flash(color, alpha), shake(field), jackpot(label), openReplace(k, lv),
-    //        onEnd(result), size(bugKey) → {w, h}, bugColor(bugKey)
+    //        onEnd(result), size(bugKey) → {w, h}, bugColor(bugKey), autoCast(i) 스킬 i를 자동으로 썼을 때
     constructor (hooks)
     {
         this.h = hooks;
@@ -491,6 +491,9 @@ export class Battle
 
         for (const s of S.sk) if (s.cdT > 0) s.cdT -= dt;
 
+        // 스킬 자동 사용 (켜져 있을 때만, 기획서 10.10)
+        if (SV.autoSkill) this.autoCast();
+
         S.en = S.en.filter((e) => !e.dead);
 
         for (const f of S.fx)
@@ -584,6 +587,49 @@ export class Battle
         }
 
         s.cdT = (K.cd || 0) * (this.SY.as ? SYN.asSkillCooldown : 1);
+    }
+
+    // 스킬 자동 사용: 쿨타임이 찬 스킬 중 조건이 맞는 것 하나를 쓴다(한 틱에 하나만, 연출이 겹치지 않게).
+    // 꼬리 자르기(궁극기)와 패시브는 자동에서 뺀다. 조건 숫자는 skills.json의 auto.
+    autoCast ()
+    {
+        const S = this.S;
+
+        if (S.over || S.hunt) return;
+
+        for (let i = 0; i < S.sk.length; i++)
+        {
+            const s = S.sk[i];
+            const K = SK[s.k];
+
+            if (K.passive || K.ult || s.used || s.cdT > 0 || !this.wantAuto(s.k)) continue;
+
+            this.cast(i);
+            if (this.h.autoCast) this.h.autoCast(i);
+
+            return;
+        }
+    }
+
+    // 이 스킬을 지금 자동으로 쓸 만한지
+    wantAuto (k)
+    {
+        const A = SKILLS.auto[k];
+        const live = this.S.en.filter((e) => !e.dead);
+
+        if (!A || !live.length) return false;
+
+        if (k === 'jump')
+        {
+            const tg = this.front();
+            const x = cx(tg);
+
+            if (A.boss && live.some((e) => e.boss)) return true;
+
+            return live.filter((e) => Math.abs(cx(e) - x) <= A.radius).length >= A.near;
+        }
+
+        return live.length >= A.min;
     }
 
     // 스킬 얻기: 있으면 레벨업, 칸이 있으면 추가, 꽉 차면 교체 창
