@@ -27,6 +27,7 @@ const H = 720;
 const SLOT_K = 0.75;
 const LEFT = { x: 6, y: 58, w: Math.round(500 * SLOT_K), h: 656 };
 const BAR_H = 66;
+const AUTO_W = 100; // 자동 스킬 버튼 폭
 
 const S = Math.round(96 * SLOT_K); // 심볼 한 칸 높이
 const SYM_H = S; // (전투 상태도 S라고 부르는 곳에서 쓰는 같은 값)
@@ -641,13 +642,10 @@ export class Game extends Scene
             this.skSlots.push({ bg, icon, lv, nm, mask, shine, size, ready: null });
         }
 
-        // 스킬 자동 사용 토글 (스킬 칸 바로 오른쪽). 켜짐/꺼짐은 저장해서 다음 판에도 이어진다
-        const ax = this.L.RIGHT.x + 14 + SKILLS.maxSlots * (size + 6);
-        const AW = 76;
-
+        // 스킬 자동 사용 토글 (배속 버튼 왼쪽, 자리는 placeBarButtons). 켜짐/꺼짐은 저장해서 다음 판에도 이어진다
         this.autoGlow = this.add.graphics();
-        this.autoGlow.lineStyle(3, 0xfff3b0).strokeRect(-2, -2, AW + 4, size + 4).setPosition(ax, y);
-        this.autoBtn = this.button(ax, y, AW, size, '', () => this.toggleAuto(), { size: 13 });
+        this.autoGlow.lineStyle(3, 0xfff3b0).strokeRect(-2, -2, AUTO_W + 4, size + 4).setPosition(0, y);
+        this.autoBtn = this.button(0, y, AUTO_W, size, '', () => this.toggleAuto(), { size: 13 });
         this.ui.add(this.autoGlow);
         this.showAuto();
 
@@ -689,7 +687,7 @@ export class Game extends Scene
     {
         const on = !!SV.autoSkill;
 
-        this.autoBtn.setLabel(on ? '자동 켬' : '자동 끔');
+        this.autoBtn.setLabel(on ? '자동 스킬 켬' : '자동 스킬 끔');
         this.autoBtn.setGrad(on ? SPIN_GRAD : [ 0x3b2c20, 0x3b2c20 ], on ? '#3a1d00' : C.ink);
         this.tweens.killTweensOf(this.autoGlow);
         this.autoGlow.setVisible(on).setAlpha(1);
@@ -713,10 +711,13 @@ export class Game extends Scene
     {
         const r = this.L.RIGHT.x + this.L.RIGHT.w - 14;
 
+        // 오른쪽부터: 멈춤 · 배속 · 자동 스킬 · 웨이브 · 스킬 카드
         this.pauseBtn.c.x = r - 70;
         this.spdBtn.c.x = r - 132;
-        this.waveBtn.c.x = r - 288;
-        this.cardBtn.c.x = r - 414;
+        this.autoBtn.c.x = r - 138 - AUTO_W;
+        this.autoGlow.x = this.autoBtn.c.x;
+        this.waveBtn.c.x = r - 294 - AUTO_W;
+        this.cardBtn.c.x = r - 420 - AUTO_W;
     }
 
     // 화면 가로가 바뀌었을 때: 판·릴·전투 상태는 그대로 두고, 가로에 따라 달라지는 것만 옮긴다
