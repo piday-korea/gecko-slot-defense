@@ -9,6 +9,7 @@ import { heroKey, heroIconKey } from '../art/morphArt';
 import { morphName, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
 import { openDex } from './morphScreens';
 import { openManual } from './manualScreen';
+import { openPrep } from './prepScreen';
 import { tryFullscreen, showA2hsGuide, isIOS, isStandalone } from '../screen';
 import DEALERS from '../../data/dealers.json';
 import SKILLS from '../../data/skills.json';
@@ -244,7 +245,7 @@ export class Game extends Scene
             });
         }
 
-        // 첫 판에만 출발 준비를 쓰고, [다시 하기]는 준비 없이 시작한다
+        // 둥지에서 산 출발 준비는 이 첫 판에만. [다시 하기]는 restart()에서 준비 창을 다시 띄운다
         this.startRun(this.prep || {});
         this.prep = null;
     }
@@ -2054,13 +2055,25 @@ export class Game extends Scene
         const by = m.y + mh - 66;
 
         this.button(x0, by, 200, 48, '둥지로', () => this.scene.start('Nest'), { parent: m.c, size: 17, color: '#2a1700', bg: 0xffc04a });
-        this.button(x0 + 212, by, 160, 48, '다시 하기', () =>
-        {
-            this.closeModal();
-            this.startRun();
-        }, { parent: m.c, size: 15 });
+        this.button(x0 + 212, by, 160, 48, '다시 하기', () => this.restart(), { parent: m.c, size: 15 });
 
         if (!again && r.after > r.before) this.time.delayedCall(300, () => sfx.lvl());
+    }
+
+    // 정산의 [다시 하기]: 출발 준비가 열렸으면 둥지에서처럼 준비 창을 거쳐 같은 스테이지를 다시 시작
+    restart ()
+    {
+        const go = (prep) =>
+        {
+            this.closeModal();
+            this.startRun(prep || {});
+        };
+
+        if (!SV.prepOpen) { go(null); return; }
+
+        const st = STAGES.stages.find((x) => x.id === this.stageId) || STAGES.stages[0];
+
+        openPrep(this, st, {}, { onStart: go, onBack: () => this.showEnd(this.lastEnd, true) });
     }
 }
 

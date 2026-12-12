@@ -1,0 +1,68 @@
+// 출발 준비 창 (기획서 10.2-1): 판을 시작하기 전에 둥지 골드로 이번 판에만 쓰이는 준비물을 산다.
+// 둥지(스테이지 고른 뒤)와 게임(정산의 [다시 하기]) 두 곳에서 같은 창을 띄운다.
+// 두 씬 모두 text·button·openModal·closeModal 도구를 가지고 있어서 그대로 쓴다.
+// opts.onStart(prep) = 출발할 때 (prep = { 항목id: 더하는 양 }, 준비 없이면 null), opts.onBack() = [뒤로]
+import { initSound } from '../audio/sfx';
+import { SV, saveSV } from '../save';
+import { C } from './uiKit';
+import NEST from '../../data/nest.json';
+
+// 이번 판에만 쓰이는 준비물을 둥지 골드로 산다. 항목마다 판당 1번. pick = { 항목id: true } 담은 것
+export function openPrep (scene, st, pick, opts)
+{
+    const items = NEST.prep.items;
+    const RH = 76;
+    const MW = 760;
+    const MH = 250 + items.length * (RH + 10);
+
+    if (scene.modal) { scene.modal.destroy(); scene.modal = null; } // 창만 갈아 끼움 (뒤 화면은 다시 그리지 않음)
+
+    const m = scene.openModal(MW, MH);
+    const c = m.c;
+    const total = items.reduce((a, it) => a + (pick[it.id] ? it.cost : 0), 0);
+    const left = SV.nestGold - total;
+
+    scene.text(c, m.x + 32, m.y + 24, `출발 준비 · ${st.name}`, 26, C.amb, { big: true });
+    scene.text(c, m.x + 32, m.y + 66, '이번 판에만 쓰여요. 항목마다 한 번씩 살 수 있어요.', 14, C.mut, { shadow: 0 });
+    scene.text(c, m.x + MW - 32, m.y + 30, `둥지 골드 ${SV.nestGold.toLocaleString()}`, 18, C.amb, { shadow: 0 }).setOrigin(1, 0);
+
+    items.forEach((it, i) =>
+    {
+        const y = m.y + 100 + i * (RH + 10);
+        const on = !!pick[it.id];
+        const g = scene.add.graphics();
+
+        c.add(g);
+        g.fillStyle(C.edge).fillRect(m.x + 32, y, MW - 64, RH);
+        g.fillStyle(on ? 0x4a3a1c : 0x3b2c20).fillRect(m.x + 35, y + 3, MW - 70, RH - 6);
+        if (on) g.lineStyle(3, 0xffc04a).strokeRect(m.x + 36, y + 4, MW - 72, RH - 8);
+
+        scene.text(c, m.x + 56, y + RH / 2, `${it.name} +${it.add}`, 20, C.ink, { shadow: 0 }).setOrigin(0, 0.5);
+        scene.text(c, m.x + MW - 260, y + RH / 2, `${it.cost.toLocaleString()} 골드`, 17, C.amb, { shadow: 0 }).setOrigin(1, 0.5);
+
+        const b = scene.button(m.x + MW - 32 - 200, y + 8, 188, RH - 16, on ? '담음 (빼기)' : '담기', () =>
+        {
+            initSound(scene);
+            openPrep(scene, st, { ...pick, [it.id]: !on }, opts);
+        }, { parent: c, size: 17, color: on ? '#3a1d00' : C.ink, bg: on ? 0xffc04a : 0x2f4a3a });
+
+        // 남은 골드로 못 사면 담을 수 없음 (이미 담은 것은 뺄 수 있음)
+        b.setEnabled(on || left >= it.cost);
+    });
+
+    const by = m.y + MH - 88;
+    const go = scene.button(m.x + 32, by, 300, 64, total ? `준비하고 출발 · ${total.toLocaleString()} 골드` : '준비하고 출발', () =>
+    {
+        const prep = {};
+
+        for (const it of items) if (pick[it.id]) prep[it.id] = it.add;
+
+        SV.nestGold -= total;
+        saveSV();
+        scene.scene.start('Game', { stage: st.id, prep });
+    }, { parent: c, size: 17, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] });
+
+    go.setEnabled(total > 0 && total <= SV.nestGold);
+    scene.button(m.x + 344, by, 220, 64, '준비 없이 출발', () => opts.onStart(null), { parent: c, size: 17 });
+    scene.button(m.x + MW - 32 - 150, by, 150, 64, '뒤로', () => opts.onBack(), { parent: c, size: 17 });
+}

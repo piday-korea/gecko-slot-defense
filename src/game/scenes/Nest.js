@@ -5,6 +5,7 @@ import { heroKey } from '../art/morphArt';
 import { morphName, gradeOf, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
 import { openMorphSlot, openDex } from './morphScreens';
 import { openManual } from './manualScreen';
+import { openPrep } from './prepScreen';
 import { UI_KIT, C, H, along } from './uiKit';
 import BATTLE from '../../data/battle.json';
 import STAGES from '../../data/stages.json';
@@ -274,69 +275,11 @@ export class Nest extends Scene
     // 스테이지를 골랐을 때: 출발 준비가 열렸으면 준비 창, 아니면 바로 시작
     depart (st)
     {
-        if (SV.prepOpen) this.openPrep(st, {});
-        else this.scene.start('Game', { stage: st.id });
-    }
+        const go = (prep) => this.scene.start('Game', { stage: st.id, prep });
 
-    // ---------- 출발 준비 (기획서 10.2-1) ----------
-    // 이번 판에만 쓰이는 준비물을 둥지 골드로 산다. 항목마다 판당 1번. pick = { 항목id: true } 담은 것
-    openPrep (st, pick)
-    {
-        const items = NEST.prep.items;
-        const RH = 76;
-        const MW = 760;
-        const MH = 250 + items.length * (RH + 10);
+        if (!SV.prepOpen) { go(null); return; }
 
-        if (this.modal) { this.modal.destroy(); this.modal = null; } // 창만 갈아 끼움 (둥지는 다시 그리지 않음)
-
-        const m = this.openModal(MW, MH);
-        const c = m.c;
-        const total = items.reduce((a, it) => a + (pick[it.id] ? it.cost : 0), 0);
-        const left = SV.nestGold - total;
-
-        this.text(c, m.x + 32, m.y + 24, `출발 준비 · ${st.name}`, 26, C.amb, { big: true });
-        this.text(c, m.x + 32, m.y + 66, '이번 판에만 쓰여요. 항목마다 한 번씩 살 수 있어요.', 14, C.mut, { shadow: 0 });
-        this.text(c, m.x + MW - 32, m.y + 30, `둥지 골드 ${SV.nestGold.toLocaleString()}`, 18, C.amb, { shadow: 0 }).setOrigin(1, 0);
-
-        items.forEach((it, i) =>
-        {
-            const y = m.y + 100 + i * (RH + 10);
-            const on = !!pick[it.id];
-            const g = this.add.graphics();
-
-            c.add(g);
-            g.fillStyle(C.edge).fillRect(m.x + 32, y, MW - 64, RH);
-            g.fillStyle(on ? 0x4a3a1c : 0x3b2c20).fillRect(m.x + 35, y + 3, MW - 70, RH - 6);
-            if (on) g.lineStyle(3, 0xffc04a).strokeRect(m.x + 36, y + 4, MW - 72, RH - 8);
-
-            this.text(c, m.x + 56, y + RH / 2, `${it.name} +${it.add}`, 20, C.ink, { shadow: 0 }).setOrigin(0, 0.5);
-            this.text(c, m.x + MW - 260, y + RH / 2, `${it.cost.toLocaleString()} 골드`, 17, C.amb, { shadow: 0 }).setOrigin(1, 0.5);
-
-            const b = this.button(m.x + MW - 32 - 200, y + 8, 188, RH - 16, on ? '담음 (빼기)' : '담기', () =>
-            {
-                initSound(this);
-                this.openPrep(st, { ...pick, [it.id]: !on });
-            }, { parent: c, size: 17, color: on ? '#3a1d00' : C.ink, bg: on ? 0xffc04a : 0x2f4a3a });
-
-            // 남은 골드로 못 사면 담을 수 없음 (이미 담은 것은 뺄 수 있음)
-            b.setEnabled(on || left >= it.cost);
-        });
-
-        const by = m.y + MH - 88;
-        const go = this.button(m.x + 32, by, 300, 64, total ? `준비하고 출발 · ${total.toLocaleString()} 골드` : '준비하고 출발', () =>
-        {
-            const prep = {};
-
-            for (const it of items) if (pick[it.id]) prep[it.id] = it.add;
-
-            SV.nestGold -= total;
-            saveSV();
-            this.scene.start('Game', { stage: st.id, prep });
-        }, { parent: c, size: 17, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] });
-
-        go.setEnabled(total > 0 && total <= SV.nestGold);
-        this.button(m.x + 344, by, 220, 64, '준비 없이 출발', () => this.scene.start('Game', { stage: st.id }), { parent: c, size: 17 });
-        this.button(m.x + MW - 32 - 150, by, 150, 64, '뒤로', () => { this.closeModal(); this.openStages(); }, { parent: c, size: 17 });
+        openPrep(this, st, {}, { onStart: go, onBack: () => { this.closeModal(); this.openStages(); } });
     }
 
     // 도트 자물쇠 (가운데 cx, 위 cy)
