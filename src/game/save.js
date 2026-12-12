@@ -1,36 +1,77 @@
 // 판 밖에 남는 기록을 이 브라우저(localStorage)에 저장한다.
-// 크레 레벨·경험치·판 수·최고 웨이브 + 현재 모프·도감(얻은 모프, 뽑아 본 딜러)·누적 보너스·모프 코인.
+// 크레 레벨·경험치·판 수·최고 웨이브 + 현재 모프·도감(얻은 모프, 뽑아 본 딜러)·누적 보너스 + 둥지 지갑(둥지 골드·둥지 슈퍼푸드).
 // v4 프로토타입과 같은 저장 이름을 써서, 프로토타입에서 키운 크레가 이어진다(새 칸은 기본값으로 채움).
 import BATTLE from '../data/battle.json';
 import MORPHS from '../data/morphs.json';
+import NEST from '../data/nest.json';
 
 const KEY = 'gecko-slot-defense-v1';
+const VERSION = 2; // 2 = 새 경험치 공식 + 둥지 지갑(모프 코인 → 둥지 슈퍼푸드)
+
+// 레벨 l에서 다음 레벨까지 필요한 경험치: base + l × perLevel + l² × perLevelSq (반올림, 기획서 10.11)
+const L = BATTLE.levels;
+
+export const need = (l) => Math.round(L.base + l * L.perLevel + l * l * L.perLevelSq);
+
+// 예전 공식 (예전 저장을 옮길 때만)
+const oldNeed = (l) => BATTLE.oldLevels.base + l * BATTLE.oldLevels.perLevel;
 
 // dex = 도감: { 모프id: { n: 얻은 횟수, best: 그 모프로 찍은 최고 레벨 } }
-// bonus = 모프 교체로 쌓인 크레 공격력 보너스(0.213 = +21.3%), coins = 모프 코인, unlocked = 성체 선물을 받았는지
-// seenDl = 딜러 도감: { 딜러id: 슬롯에서 뽑은 횟수 }
-export const SV = { lv: 1, exp: 0, runs: 0, best: 0, morph: MORPHS.startMorph, dex: {}, bonus: 0, coins: 0, unlocked: false, seenDl: {} };
+// bonus = 모프 교체로 쌓인 크레 공격력 보너스(0.213 = +21.3%), unlocked = 성체 선물을 받았는지
+// seenDl = 딜러 도감: { 딜러id: 슬롯에서 뽑은 횟수 }, autoSkill = 스킬 자동 사용 켜짐/꺼짐
+// nestGold·nestSf = 둥지 골드·둥지 슈퍼푸드(판이 끝나도 쌓임), prepOpen = 출발 준비가 열렸는지, v = 저장 형식 번호
+export const SV = {
+    lv: 1, exp: 0, runs: 0, best: 0, morph: MORPHS.startMorph, dex: {}, bonus: 0, unlocked: false, seenDl: {}, autoSkill: false,
+    nestGold: 0, nestSf: 0, prepOpen: false, v: VERSION
+};
 
 try
 {
     const o = JSON.parse(localStorage.getItem(KEY) || 'null');
 
-    if (o && o.lv) Object.assign(SV, o);
+    if (o && o.lv)
+    {
+        Object.assign(SV, o);
+        if (!o.v) upgradeOld();
+    }
 }
 catch (e) { /* 저장된 것이 없거나 깨졌으면 처음부터 */ }
+
+// 예전 저장(형식 번호 없음)을 지금 형식으로 옮긴다. 레벨은 그대로 둔다.
+function upgradeOld ()
+{
+    // 남은 경험치: 경험치 막대가 찬 비율을 그대로 새 공식에 옮김
+    if (SV.lv >= L.max) SV.exp = 0;
+    else
+    {
+        const ratio = Math.min(1, Math.max(0, (SV.exp || 0) / oldNeed(SV.lv)));
+
+        SV.exp = Math.min(need(SV.lv) - 1, Math.round(ratio * need(SV.lv)));
+    }
+
+    // 모프 코인 → 둥지 슈퍼푸드
+    SV.nestSf = (SV.nestSf || 0) + Math.floor((SV.coins || 0) * NEST.migrate.coinToSuperfood);
+    delete SV.coins;
+
+    // 출발 준비: 예전 최고 기록이 열리는 웨이브 이상이면 이미 열린 것으로
+    if (SV.best >= NEST.prep.unlockWave) SV.prepOpen = true;
+
+    SV.v = VERSION;
+    saveSV();
+}
 
 // 처음 모프(노멀)는 처음부터 도감에 있다
 if (!SV.dex || typeof SV.dex !== 'object') SV.dex = {};
 if (!SV.dex[SV.morph]) SV.dex[SV.morph] = { n: 1, best: SV.lv };
 if (!SV.seenDl || typeof SV.seenDl !== 'object') SV.seenDl = {};
 
-export const saveSV = () =>
+export function saveSV ()
 {
     try { localStorage.setItem(KEY, JSON.stringify(SV)); }
     catch (e) { /* 저장 못 해도 게임은 계속 */ }
-};
+}
 
-// 확인용: 주소 뒤에 ?test=adult → 성체 레벨 + 모프 코인
+// 확인용: 주소 뒤에 ?test=adult → 성체 레벨 + 둥지 슈퍼푸드
 try
 {
     const url = new URL(window.location.href);
@@ -42,15 +83,12 @@ try
         window.history.replaceState(null, '', url);
         SV.lv = Math.max(SV.lv, MORPHS.testLevel);
         SV.exp = 0;
-        SV.coins = Math.max(SV.coins, MORPHS.testCoins);
+        SV.nestSf = Math.max(SV.nestSf, MORPHS.testSuperfood);
         SV.unlocked = true;
         saveSV();
     }
 }
 catch (e) { /* 주소를 못 읽어도 계속 */ }
-
-// 레벨 l에서 다음 레벨까지 필요한 경험치
-export const need = (l) => BATTLE.levels.base + l * BATTLE.levels.perLevel;
 
 // 성장 단계 번호 (0 베이비 · 1 아성체 · 2 준성체 · 3 성체)
 export const stageIndex = (l) =>

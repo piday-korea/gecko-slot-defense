@@ -9,6 +9,7 @@ import MORPHS from '../../data/morphs.json';
 import SKILLS from '../../data/skills.json';
 import WAVES from '../../data/waves.json';
 import ENEMIES from '../../data/enemies.json';
+import NEST from '../../data/nest.json';
 import { SV } from '../save';
 import { DL, speciesName } from '../battle/battle';
 import { heroIconKey } from '../art/morphArt';
@@ -25,7 +26,7 @@ const MW = 1180;
 const MH = 700;
 const TOP_Y = 112; // 탭 아래 내용이 시작하는 곳 (창 위에서부터)
 
-const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES };
+const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST };
 
 // 소수 둘째 자리까지, 끝의 0은 지움 (0.15 → 15, 0.003 → 0.3)
 const tidy = (v) => String(+v.toFixed(2));
