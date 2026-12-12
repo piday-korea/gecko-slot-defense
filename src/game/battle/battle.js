@@ -10,7 +10,8 @@ import BATTLE from '../../data/battle.json';
 import { SLOT } from '../slot/slotLogic';
 import { sfx } from '../audio/sfx';
 import { SV, saveSV, need, stageName } from '../save';
-import { grantRunCoins, recordBest } from '../morph/morphLogic';
+import { grantAdultGift, recordBest } from '../morph/morphLogic';
+import NEST from '../../data/nest.json';
 
 // 전장 좌표 (v4와 같음): 전장 크기, 땅 높이, 줄 3개, 배치 칸 3열, 크레 위치, 둥지 앞, 곤충 나오는 곳
 export const FW = 224;
@@ -73,13 +74,15 @@ export class Battle
     }
 
     // ---------- 판 시작 ----------
-    newRun ()
+    // 새 판. prep = 출발 준비로 산 것 { gold, nest, sf } (더해 줄 양, 없으면 0)
+    newRun (prep = {})
     {
         const old = this.S;
 
         this.S = {
-            gold: SLOT.startGold, sf: BATTLE.startSuperfood, nest: BATTLE.nestHp, barrier: 0, wave: 0, active: false,
-            queue: [], spawnT: 0, breakT: -1, en: [], dl: [], sk: [], pr: [], kills: 0, food: 0,
+            gold: SLOT.startGold + (prep.gold || 0), sf: BATTLE.startSuperfood + (prep.sf || 0), nest: BATTLE.nestHp + (prep.nest || 0),
+            barrier: 0, wave: 0, active: false,
+            queue: [], spawnT: 0, breakT: -1, en: [], dl: [], sk: [], pr: [], kills: 0, bossKills: 0, food: 0,
             speed: old ? old.speed : BATTLE.speeds[0], paused: false, over: false, frog: false, pending: null, sel: null,
             heroCd: 0, fx: [], fl: [], spins: 0, t: 0, sq: 0, jump: null, decoy: 0, chewT: 0, awakeT: 0,
             fs: 0, fsMult: 1, fsGold: 0, hunt: null
@@ -255,6 +258,7 @@ export class Battle
 
         S.gold += g;
         S.kills++;
+        if (e.boss) S.bossKills++;
         S.fl.push({ x: cx(e) + 4, y: e.y - 4, txt: '+' + g, c: '#ffc02e', t: 0.8 });
         sfx.coin();
 
@@ -920,7 +924,13 @@ export class Battle
 
         if (win) rows.push([ '둥지 방어 성공', '', R.win ]);
 
-        const tot = Math.round(rows.reduce((a, r) => a + r[2], 0));
+        // 스테이지 보상 배수: 크레 경험치와 둥지 골드에 곱한다 (숲은 ×1이라 줄을 보이지 않음)
+        const mult = this.rewardMult || 1;
+        const sum = rows.reduce((a, r) => a + r[2], 0);
+
+        if (mult !== 1) rows.push([ '스테이지 보상', '×' + mult, sum * (mult - 1) ]);
+
+        const tot = Math.round(sum * mult);
         const before = SV.lv;
         const beforeStage = stageName(before);
         const max = BATTLE.levels.max;
@@ -936,10 +946,27 @@ export class Battle
         SV.runs++;
         SV.best = Math.max(SV.best, cleared);
         recordBest();
-        const mc = grantRunCoins(cleared, win);
+
+        // 둥지 지갑 (기획서 10.0-1). 판 안에서 남긴 골드·슈퍼푸드는 옮기지 않는다
+        const NR = NEST.reward;
+        const nest = {
+            waves: cleared, bosses: S.bossKills, win, mult,
+            gold: Math.round((cleared * NR.goldPerWave + S.bossKills * NR.goldPerBoss + (win ? NR.goldWin : 0)) * mult),
+            sf: S.bossKills * NR.sfPerBoss + (win ? NR.sfWin : 0)
+        };
+
+        SV.nestGold += nest.gold;
+        SV.nestSf += nest.sf;
+
+        // 출발 준비: 이 웨이브에 도달하면 열림
+        const opened = !SV.prepOpen && S.wave >= NEST.prep.unlockWave;
+
+        if (opened) SV.prepOpen = true;
+
+        const gift = grantAdultGift();
 
         saveSV();
 
-        this.h.onEnd({ win, lost: S.nest <= 0, rows, tot, before, after: SV.lv, grew: stageName(SV.lv) !== beforeStage, coins: mc.coins, gift: mc.gift });
+        this.h.onEnd({ win, lost: S.nest <= 0, rows, tot, before, after: SV.lv, grew: stageName(SV.lv) !== beforeStage, nest, gift, prepOpened: opened });
     }
 }

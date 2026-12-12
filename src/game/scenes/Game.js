@@ -14,6 +14,8 @@ import DEALERS from '../../data/dealers.json';
 import SKILLS from '../../data/skills.json';
 import WAVES from '../../data/waves.json';
 import BATTLE from '../../data/battle.json';
+import NEST from '../../data/nest.json';
+import STAGES from '../../data/stages.json';
 
 // 게임 씬: v4 프로토타입의 슬롯(5릴 20라인 파충류 슬롯)과 디펜스 전투를 옮겼다.
 // 화면 배치: 위 상단 바, 왼쪽 슬롯 캐비닛(v4 폭의 3/4), 오른쪽 전장 + 아래 스킬 막대.
@@ -156,6 +158,13 @@ export class Game extends Scene
         super('Game');
     }
 
+    // 둥지에서 넘겨받는 것: stage = 고른 스테이지 id, prep = 출발 준비로 산 것 { gold, nest, sf } (이번 판에만)
+    init (data)
+    {
+        this.stageId = (data && data.stage) || STAGES.stages[0].id;
+        this.prep = (data && data.prep) || null;
+    }
+
     create ()
     {
         this.busy = false;
@@ -235,13 +244,16 @@ export class Game extends Scene
             });
         }
 
-        this.startRun();
+        // 첫 판에만 출발 준비를 쓰고, [다시 하기]는 준비 없이 시작한다
+        this.startRun(this.prep || {});
+        this.prep = null;
     }
 
-    // 새 판 시작 (v4 newRun)
-    startRun ()
+    // 새 판 시작 (v4 newRun). prep = 출발 준비로 산 것
+    startRun (prep = {})
     {
-        this.S = this.battle.newRun();
+        this.battle.rewardMult = (STAGES.stages.find((st) => st.id === this.stageId) || STAGES.stages[0]).rewardMult;
+        this.S = this.battle.newRun(prep);
         this.out.setText('레버를 당겨요. 왼쪽부터 같은 계열 3개가 이어지면 소환!');
         this.clearHits();
         this.infoSig = null;
@@ -1964,7 +1976,7 @@ export class Game extends Scene
         this.lastEnd = r;
 
         const open = slotOpen();
-        const mh = 316 + r.rows.length * 24 + (r.grew ? 26 : 0) + (r.gift ? 22 : 0);
+        const mh = 382 + r.rows.length * 24 + (r.grew ? 26 : 0) + (r.gift ? 22 : 0) + (r.prepOpened ? 22 : 0);
         const m = this.openModal(560, mh);
         const x0 = m.x + 28;
         const x1 = m.x + 380;
@@ -1996,17 +2008,39 @@ export class Game extends Scene
             y += 26;
         }
 
-        // 모프: 지금 모프·누적 보너스, 모프 코인, 해금 안내 (v4에서 "모프 슬롯이 열릴 자리"였던 곳)
+        // 지금 모프·누적 보너스
         const bonus = SV.bonus ? ` · 누적 보너스 +${(SV.bonus * 100).toFixed(1)}%` : '';
 
         this.text(m.c, x0, y, `지금 크레: ${morphName(SV.morph)} Lv.${SV.lv} · ${stageName(SV.lv)}${bonus}`, 13, C.ink, { shadow: 0 });
+        y += 24;
+
+        // 둥지 지갑: 이번 판에 둥지로 가져간 양 + 계산식 (판 안 골드·슈퍼푸드는 옮기지 않음)
+        const n = r.nest;
+        const NR = NEST.reward;
+        const parts = [ `웨이브 ${n.waves}×${NR.goldPerWave}`, `보스 ${n.bosses}×${NR.goldPerBoss}` ];
+
+        if (n.win) parts.push(`승리 ${NR.goldWin}`);
+
+        const formula = parts.join(' + ') + (n.mult !== 1 ? ` (×${n.mult})` : '');
+
+        this.text(m.c, x0, y, `둥지 골드 +${n.gold}  → 보유 ${SV.nestGold}`, 15, C.amb, { shadow: 0 });
         y += 22;
-        this.text(m.c, x0, y, `모프 코인 ${SV.coins} (이번 판 +${r.coins || 0})`, 13, C.amb, { shadow: 0 });
+        this.text(m.c, x0 + 16, y, formula, 12, C.mut, { shadow: 0 });
+        y += 20;
+        this.text(m.c, x0, y, `둥지 슈퍼푸드 +${n.sf}  → 보유 ${SV.nestSf}   (보스 ${NR.sfPerBoss}개씩${n.win ? ` + 승리 ${NR.sfWin}개` : ''})`, 13, '#ff8fc0', { shadow: 0 });
+        y += 22;
+        this.text(m.c, x0, y, '판 안에서 남긴 골드·슈퍼푸드는 둥지로 가져가지 않아요.', 12, C.mut, { shadow: 0 });
         y += 22;
 
         if (r.gift)
         {
-            this.text(m.c, x0, y, `성체 달성! 모프 슬롯이 열렸어요 · 선물 모프 코인 +${r.gift}`, 13, '#9be36b', { shadow: 0 });
+            this.text(m.c, x0, y, `성체 달성! 모프 슬롯이 열렸어요 · 선물 둥지 슈퍼푸드 +${r.gift}`, 13, '#9be36b', { shadow: 0 });
+            y += 22;
+        }
+
+        if (r.prepOpened)
+        {
+            this.text(m.c, x0, y, `웨이브 ${NEST.prep.unlockWave} 도달! 이제 출격 전에 "출발 준비"를 할 수 있어요.`, 13, '#9be36b', { shadow: 0 });
             y += 22;
         }
 

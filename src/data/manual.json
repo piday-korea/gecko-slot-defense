@@ -58,10 +58,11 @@
     "morphTitle": "모프",
     "morph": [
       "처음 크레는 노멀 모프예요.",
-      "{morphs.unlockStage}가 되면 모프 슬롯(모프 가챠)이 열려요. 한 번에 모프 코인 {morphs.spinCost}개, 같은 모프 3개가 맞으면 획득!",
-      "모프 코인: 판이 끝날 때 버틴 웨이브마다 {morphs.coins.perWave}개, 승리하면 {morphs.coins.win}개 더. 성체 첫 달성 선물 {morphs.coins.unlockGift}개, 이미 있는 모프가 나오면 {morphs.coins.dupRefund}개 돌려받음.",
+      "{morphs.unlockStage}가 되면 둥지에서 모프 슬롯(모프 가챠)이 열려요. 한 번에 둥지 슈퍼푸드 {morphs.spinCost}개, 같은 모프 3개가 맞으면 획득!",
+      "둥지 지갑: 판이 끝나면 둥지 골드(버틴 웨이브×{nest.reward.goldPerWave} + 보스×{nest.reward.goldPerBoss} + 승리 {nest.reward.goldWin})와 둥지 슈퍼푸드(보스마다 {nest.reward.sfPerBoss}개, 승리 {nest.reward.sfWin}개)가 쌓여요. 판 안에서 남긴 골드·슈퍼푸드는 옮겨지지 않아요.",
+      "둥지 슈퍼푸드: 성체 첫 달성 선물 {morphs.superfood.unlockGift}개, 이미 있는 모프가 나오면 {morphs.superfood.dupRefund}개 돌려받음. 웨이브 {nest.prep.unlockWave}에 도달하면 출격 전 \"출발 준비\"에서 둥지 골드로 준비물을 살 수 있어요.",
       "새 모프로 바꾸면 크레는 베이비(Lv.1)로 돌아가요. 대신 성체일 때 바꾸면 (레벨 × {per:morphs.carryPerLevel}%)만큼 공격력 누적 보너스가 계속 남아요.",
-      "얻은 모프는 도감에 남고, 판이 끝난 뒤 정산 화면의 도감에서 언제든 다시 고를 수 있어요."
+      "얻은 모프는 도감에 남고, 둥지의 도감에서 언제든 다시 고를 수 있어요."
     ]
   },
 
