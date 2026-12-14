@@ -1,5 +1,5 @@
 {
-  "_설명": "모프 가챠(모프 슬롯)와 모프 교체 숫자. 기획서 7장 1번(모프 가챠 재화)이 정해질 때까지 임시값이다.",
+  "_설명": "모프 가챠(모프 슬롯)와 모프 교체 숫자(임시값). 모프 슬롯은 둥지 슈퍼푸드로 돌린다(기획서 10.0-1).",
 
   "startMorph": "normal",
   "_unlockStage": "이 성장 단계(battle.json stages의 이름)에 들어서면 모프 슬롯이 열린다",
@@ -34,14 +34,14 @@
     { "id": "albino",        "name": "알비노",     "grade": "mythic" }
   ],
 
-  "_coins": "모프 코인(임시 가챠 재화). 판이 끝날 때 버틴 웨이브 1개당 perWave, 승리하면 win 추가. 성체 첫 달성 선물 unlockGift. 이미 가진 모프가 나오면 dupRefund 돌려줌",
-  "coins": { "perWave": 1, "win": 10, "unlockGift": 30, "dupRefund": 3 },
+  "_superfood": "둥지 슈퍼푸드: 성체 첫 달성 선물 unlockGift, 이미 가진 모프가 나오면 dupRefund 돌려줌. spinCost = 모프 슬롯 1회 가격(둥지 슈퍼푸드)",
+  "superfood": { "unlockGift": 30, "dupRefund": 3 },
   "spinCost": 10,
 
   "_carryPerLevel": "성체일 때 교체하면 (교체 직전 레벨 × carryPerLevel)을 크레 공격력 누적 보너스에 더한다. 0.003 = 레벨당 0.3%",
   "carryPerLevel": 0.003,
 
-  "_test": "주소 뒤에 ?test=adult 를 붙이면 크레를 testLevel로, 모프 코인을 testCoins로 맞춘다(확인용)",
+  "_test": "주소 뒤에 ?test=adult 를 붙이면 크레를 testLevel로, 둥지 슈퍼푸드를 testSuperfood로 맞춘다(확인용)",
   "testLevel": 71,
-  "testCoins": 100
+  "testSuperfood": 100
 }

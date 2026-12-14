@@ -1,6 +1,7 @@
 import { AUTO, Game, Scale } from 'phaser';
 import { Boot } from './scenes/Boot';
 import { Title } from './scenes/Title';
+import { Nest } from './scenes/Nest';
 import { Game as GameScene } from './scenes/Game';
 import { setupScreen, attachGame, showA2hsGuide } from './screen';
 
@@ -21,6 +22,7 @@ const config = {
     scene: [
         Boot,
         Title,
+        Nest,
         GameScene
     ]
 };

@@ -28,8 +28,10 @@
 
   "_reward": "판이 끝날 때 크레 경험치(먹이) 정산",
   "reward": { "perWave": 20, "perKill": 1, "win": 300 },
-  "_levels": "레벨 n에서 다음 레벨까지 필요 경험치 = base + n × perLevel",
-  "levels": { "max": 100, "base": 30, "perLevel": 10 },
+  "_levels": "레벨 n에서 다음 레벨까지 필요 경험치 = base + n × perLevel + n² × perLevelSq (반올림, 기획서 10.11)",
+  "levels": { "max": 100, "base": 20, "perLevel": 6, "perLevelSq": 0.05 },
+  "_oldLevels": "예전 공식(base + n × perLevel). 예전 저장의 남은 경험치를 새 공식으로 옮길 때만 쓴다(막대가 찬 비율을 그대로 유지)",
+  "oldLevels": { "base": 30, "perLevel": 10 },
   "_stages": "성장 단계: 레벨이 upTo 이하이면 그 단계 (기획서 2장)",
   "stages": [
     { "name": "베이비", "upTo": 20 },

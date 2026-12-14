@@ -1,5 +1,5 @@
 // 모프 가챠(모프 슬롯)와 모프 교체 규칙. 화면 그리기는 하지 않는다.
-// 숫자(확률·가격·코인·보너스)는 전부 src/data/morphs.json에서 읽는다.
+// 숫자(확률·가격·슈퍼푸드·보너스)는 전부 src/data/morphs.json에서 읽는다. 모프 슬롯은 둥지 슈퍼푸드(SV.nestSf)로 돌린다.
 import MORPHS from '../../data/morphs.json';
 import BATTLE from '../../data/battle.json';
 import { SV, saveSV } from '../save';
@@ -86,13 +86,13 @@ export function reelFaces (result, rng = Math.random)
     return [ a, b, c ];
 }
 
-// 돌리기: 코인을 쓰고 결과를 정해 저장한다. 반환 { ok, result, faces, isNew, refund }
+// 돌리기: 둥지 슈퍼푸드를 쓰고 결과를 정해 저장한다. 반환 { ok, result, faces, isNew, refund }
 export function spinMorph (rng = Math.random)
 {
     if (!slotOpen()) return { ok: false, why: 'locked' };
-    if (SV.coins < SPIN_COST) return { ok: false, why: 'coins' };
+    if (SV.nestSf < SPIN_COST) return { ok: false, why: 'superfood' };
 
-    SV.coins -= SPIN_COST;
+    SV.nestSf -= SPIN_COST;
 
     const result = rollMorph(rng);
     let isNew = false;
@@ -102,7 +102,7 @@ export function spinMorph (rng = Math.random)
     {
         const d = SV.dex[result];
 
-        if (d) { d.n++; refund = MORPHS.coins.dupRefund; SV.coins += refund; }
+        if (d) { d.n++; refund = MORPHS.superfood.dupRefund; SV.nestSf += refund; }
         else { SV.dex[result] = { n: 1, best: 0 }; isNew = true; }
     }
 
@@ -139,23 +139,15 @@ export function recordBest ()
     d.best = Math.max(d.best || 0, SV.lv);
 }
 
-// 판이 끝날 때 모프 코인 지급 (+ 성체를 처음 달성하면 선물). 저장은 부른 쪽이 한다.
-export function grantRunCoins (cleared, win)
+// 판이 끝날 때: 성체를 처음 달성했으면 모프 슬롯을 열고 둥지 슈퍼푸드 선물. 준 양을 돌려준다(저장은 부른 쪽이 한다).
+export function grantAdultGift ()
 {
-    const C = MORPHS.coins;
-    const coins = cleared * C.perWave + (win ? C.win : 0);
-    let gift = 0;
+    if (SV.unlocked || !isAdult()) return 0;
 
-    SV.coins += coins;
+    SV.unlocked = true;
+    SV.nestSf += MORPHS.superfood.unlockGift;
 
-    if (!SV.unlocked && isAdult())
-    {
-        SV.unlocked = true;
-        gift = C.unlockGift;
-        SV.coins += gift;
-    }
-
-    return { coins, gift };
+    return MORPHS.superfood.unlockGift;
 }
 
 // 확률 공개 표: [ { grade, name, chance, each, morphs } ], 꽝 포함

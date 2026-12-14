@@ -7,13 +7,15 @@ import { bugColor } from '../art/pixelArt';
 import { SV, saveSV, need, stageName, stageIndex } from '../save';
 import { heroKey, heroIconKey } from '../art/morphArt';
 import { morphName, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
-import { openMorphSlot, openDex } from './morphScreens';
+import { openDex } from './morphScreens';
 import { openManual } from './manualScreen';
 import { tryFullscreen, showA2hsGuide, isIOS, isStandalone } from '../screen';
 import DEALERS from '../../data/dealers.json';
 import SKILLS from '../../data/skills.json';
 import WAVES from '../../data/waves.json';
 import BATTLE from '../../data/battle.json';
+import NEST from '../../data/nest.json';
+import STAGES from '../../data/stages.json';
 
 // 게임 씬: v4 프로토타입의 슬롯(5릴 20라인 파충류 슬롯)과 디펜스 전투를 옮겼다.
 // 화면 배치: 위 상단 바, 왼쪽 슬롯 캐비닛(v4 폭의 3/4), 오른쪽 전장 + 아래 스킬 막대.
@@ -27,6 +29,7 @@ const H = 720;
 const SLOT_K = 0.75;
 const LEFT = { x: 6, y: 58, w: Math.round(500 * SLOT_K), h: 656 };
 const BAR_H = 66;
+const AUTO_W = 100; // 자동 스킬 버튼 폭
 
 const S = Math.round(96 * SLOT_K); // 심볼 한 칸 높이
 const SYM_H = S; // (전투 상태도 S라고 부르는 곳에서 쓰는 같은 값)
@@ -155,6 +158,13 @@ export class Game extends Scene
         super('Game');
     }
 
+    // 둥지에서 넘겨받는 것: stage = 고른 스테이지 id, prep = 출발 준비로 산 것 { gold, nest, sf } (이번 판에만)
+    init (data)
+    {
+        this.stageId = (data && data.stage) || STAGES.stages[0].id;
+        this.prep = (data && data.prep) || null;
+    }
+
     create ()
     {
         this.busy = false;
@@ -173,6 +183,7 @@ export class Game extends Scene
             coins: (n) => this.coins(n),
             openReplace: (k, lv) => this.openReplace(k, lv),
             onEnd: (r) => this.showEnd(r),
+            autoCast: (i) => this.flashSkill(i),
             size: (t) => { const img = this.textures.get(`bug-${t}-0`).getSourceImage(); return { w: img.width, h: img.height }; },
             bugColor: (t) => bugColor(t)
         });
@@ -233,13 +244,16 @@ export class Game extends Scene
             });
         }
 
-        this.startRun();
+        // 첫 판에만 출발 준비를 쓰고, [다시 하기]는 준비 없이 시작한다
+        this.startRun(this.prep || {});
+        this.prep = null;
     }
 
-    // 새 판 시작 (v4 newRun)
-    startRun ()
+    // 새 판 시작 (v4 newRun). prep = 출발 준비로 산 것
+    startRun (prep = {})
     {
-        this.S = this.battle.newRun();
+        this.battle.rewardMult = (STAGES.stages.find((st) => st.id === this.stageId) || STAGES.stages[0]).rewardMult;
+        this.S = this.battle.newRun(prep);
         this.out.setText('레버를 당겨요. 왼쪽부터 같은 계열 3개가 이어지면 소환!');
         this.clearHits();
         this.infoSig = null;
@@ -631,13 +645,21 @@ export class Game extends Scene
             const lv = this.add.text(size - 3, 1, '', { fontFamily: FONT, fontSize: '10px', color: C.amb, shadow: { offsetX: 1, offsetY: 1, color: '#000', fill: true } }).setOrigin(1, 0);
             const nm = this.add.text(size / 2, size - 1, '', { fontFamily: FONT, fontSize: '10px', color: C.ink, shadow: { offsetX: 1, offsetY: 1, color: '#000', fill: true } }).setOrigin(0.5, 1);
             const mask = this.add.graphics();
+            const shine = this.add.rectangle(3, 3, size - 6, size - 6, 0xffffff).setOrigin(0).setAlpha(0); // 자동으로 썼을 때 반짝
             const hit = this.add.zone(0, 0, size, size).setOrigin(0).setInteractive();
 
             hit.on('pointerdown', () => this.battle.cast(i));
-            c.add([ bg, icon, lv, nm, mask, hit ]);
+            c.add([ bg, icon, lv, nm, mask, shine, hit ]);
             this.ui.add(c);
-            this.skSlots.push({ bg, icon, lv, nm, mask, size, ready: null });
+            this.skSlots.push({ bg, icon, lv, nm, mask, shine, size, ready: null });
         }
+
+        // 스킬 자동 사용 토글 (배속 버튼 왼쪽, 자리는 placeBarButtons). 켜짐/꺼짐은 저장해서 다음 판에도 이어진다
+        this.autoGlow = this.add.graphics();
+        this.autoGlow.lineStyle(3, 0xfff3b0).strokeRect(-2, -2, AUTO_W + 4, size + 4).setPosition(0, y);
+        this.autoBtn = this.button(0, y, AUTO_W, size, '', () => this.toggleAuto(), { size: 13 });
+        this.ui.add(this.autoGlow);
+        this.showAuto();
 
         this.pauseBtn = this.button(0, y, 70, size, '멈춤', () =>
         {
@@ -662,15 +684,52 @@ export class Game extends Scene
         this.placeBarButtons();
     }
 
+    // 스킬 자동 사용 켜기/끄기
+    toggleAuto ()
+    {
+        initSound(this);
+        SV.autoSkill = !SV.autoSkill;
+        saveSV();
+        sfx.stop(SV.autoSkill ? 2 : 0);
+        this.showAuto();
+    }
+
+    // 자동 버튼 모양: 켜지면 금색 + 테두리가 깜빡이며 빛남
+    showAuto ()
+    {
+        const on = !!SV.autoSkill;
+
+        this.autoBtn.setLabel(on ? '자동 스킬 켬' : '자동 스킬 끔');
+        this.autoBtn.setGrad(on ? SPIN_GRAD : [ 0x3b2c20, 0x3b2c20 ], on ? '#3a1d00' : C.ink);
+        this.tweens.killTweensOf(this.autoGlow);
+        this.autoGlow.setVisible(on).setAlpha(1);
+        if (on) this.tweens.add({ targets: this.autoGlow, alpha: 0.15, duration: 450, yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [ 3 ] });
+    }
+
+    // 자동으로 쓴 스킬 칸을 잠깐 반짝
+    flashSkill (i)
+    {
+        const slot = this.skSlots[i];
+
+        if (!slot) return;
+
+        this.tweens.killTweensOf(slot.shine);
+        slot.shine.setAlpha(0.8);
+        this.tweens.add({ targets: slot.shine, alpha: 0, duration: 450, ease: 'Stepped', easeParams: [ 4 ] });
+    }
+
     // 아래 막대 오른쪽 버튼들을 전장 판 오른쪽 끝에 붙인다 (가로가 바뀌면 다시 부름)
     placeBarButtons ()
     {
         const r = this.L.RIGHT.x + this.L.RIGHT.w - 14;
 
+        // 오른쪽부터: 멈춤 · 배속 · 자동 스킬 · 웨이브 · 스킬 카드
         this.pauseBtn.c.x = r - 70;
         this.spdBtn.c.x = r - 132;
-        this.waveBtn.c.x = r - 288;
-        this.cardBtn.c.x = r - 414;
+        this.autoBtn.c.x = r - 138 - AUTO_W;
+        this.autoGlow.x = this.autoBtn.c.x;
+        this.waveBtn.c.x = r - 294 - AUTO_W;
+        this.cardBtn.c.x = r - 420 - AUTO_W;
     }
 
     // 화면 가로가 바뀌었을 때: 판·릴·전투 상태는 그대로 두고, 가로에 따라 달라지는 것만 옮긴다
@@ -1917,7 +1976,7 @@ export class Game extends Scene
         this.lastEnd = r;
 
         const open = slotOpen();
-        const mh = 316 + r.rows.length * 24 + (r.grew ? 26 : 0) + (r.gift ? 22 : 0);
+        const mh = 382 + r.rows.length * 24 + (r.grew ? 26 : 0) + (r.gift ? 22 : 0) + (r.prepOpened ? 22 : 0);
         const m = this.openModal(560, mh);
         const x0 = m.x + 28;
         const x1 = m.x + 380;
@@ -1949,41 +2008,57 @@ export class Game extends Scene
             y += 26;
         }
 
-        // 모프: 지금 모프·누적 보너스, 모프 코인, 해금 안내 (v4에서 "모프 슬롯이 열릴 자리"였던 곳)
+        // 지금 모프·누적 보너스
         const bonus = SV.bonus ? ` · 누적 보너스 +${(SV.bonus * 100).toFixed(1)}%` : '';
 
         this.text(m.c, x0, y, `지금 크레: ${morphName(SV.morph)} Lv.${SV.lv} · ${stageName(SV.lv)}${bonus}`, 13, C.ink, { shadow: 0 });
+        y += 24;
+
+        // 둥지 지갑: 이번 판에 둥지로 가져간 양 + 계산식 (판 안 골드·슈퍼푸드는 옮기지 않음)
+        const n = r.nest;
+        const NR = NEST.reward;
+        const parts = [ `웨이브 ${n.waves}×${NR.goldPerWave}`, `보스 ${n.bosses}×${NR.goldPerBoss}` ];
+
+        if (n.win) parts.push(`승리 ${NR.goldWin}`);
+
+        const formula = parts.join(' + ') + (n.mult !== 1 ? ` (×${n.mult})` : '');
+
+        this.text(m.c, x0, y, `둥지 골드 +${n.gold}  → 보유 ${SV.nestGold}`, 15, C.amb, { shadow: 0 });
         y += 22;
-        this.text(m.c, x0, y, `모프 코인 ${SV.coins} (이번 판 +${r.coins || 0})`, 13, C.amb, { shadow: 0 });
+        this.text(m.c, x0 + 16, y, formula, 12, C.mut, { shadow: 0 });
+        y += 20;
+        this.text(m.c, x0, y, `둥지 슈퍼푸드 +${n.sf}  → 보유 ${SV.nestSf}   (보스 ${NR.sfPerBoss}개씩${n.win ? ` + 승리 ${NR.sfWin}개` : ''})`, 13, '#ff8fc0', { shadow: 0 });
+        y += 22;
+        this.text(m.c, x0, y, '판 안에서 남긴 골드·슈퍼푸드는 둥지로 가져가지 않아요.', 12, C.mut, { shadow: 0 });
         y += 22;
 
         if (r.gift)
         {
-            this.text(m.c, x0, y, `성체 달성! 모프 슬롯이 열렸어요 · 선물 모프 코인 +${r.gift}`, 13, '#9be36b', { shadow: 0 });
+            this.text(m.c, x0, y, `성체 달성! 모프 슬롯이 열렸어요 · 선물 둥지 슈퍼푸드 +${r.gift}`, 13, '#9be36b', { shadow: 0 });
             y += 22;
         }
 
+        if (r.prepOpened)
+        {
+            this.text(m.c, x0, y, `웨이브 ${NEST.prep.unlockWave} 도달! 이제 출격 전에 "출발 준비"를 할 수 있어요.`, 13, '#9be36b', { shadow: 0 });
+            y += 22;
+        }
+
+        // 모프 교체(도감)와 모프 슬롯은 둥지에 있다
         const note = open
-            ? '모프 슬롯에서 같은 모프 3개를 맞추면 그 모프를 얻어요.'
-            : `성체(Lv.${UNLOCK_LV})가 되면 모프 슬롯이 열려요. 최고 기록 ${SV.best}웨이브 · ${SV.runs}판째`;
+            ? '둥지의 모프 슬롯에서 같은 모프 3개를 맞추면 그 모프를 얻어요. 모프 교체는 둥지의 도감에서.'
+            : `성체(Lv.${UNLOCK_LV})가 되면 둥지에서 모프 슬롯이 열려요. 최고 기록 ${SV.best}웨이브 · ${SV.runs}판째`;
 
         this.text(m.c, x0, y, note, 12, C.mut, { shadow: 0, wrap: 500 });
 
         const by = m.y + mh - 66;
 
-        this.button(x0, by, 140, 44, '다시 하기', () =>
+        this.button(x0, by, 200, 48, '둥지로', () => this.scene.start('Nest'), { parent: m.c, size: 17, color: '#2a1700', bg: 0xffc04a });
+        this.button(x0 + 212, by, 160, 48, '다시 하기', () =>
         {
             this.closeModal();
             this.startRun();
-        }, { parent: m.c, size: 15, color: '#2a1700', bg: 0xffc04a });
-
-        const back = () => this.showEnd(r, true);
-        const slotBtn = this.button(x0 + 150, by, 150, 44, open ? '모프 슬롯' : '모프 슬롯 (잠김)', () => openMorphSlot(this, back), {
-            parent: m.c, size: 15, color: '#ffffff', bg: 0x7a2e5a
-        });
-
-        slotBtn.setEnabled(open);
-        this.button(x0 + 310, by, 100, 44, '도감', () => openDex(this, { canSwap: true, back }), { parent: m.c, size: 15 });
+        }, { parent: m.c, size: 15 });
 
         if (!again && r.after > r.before) this.time.delayedCall(300, () => sfx.lvl());
     }

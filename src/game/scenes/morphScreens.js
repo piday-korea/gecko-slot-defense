@@ -1,6 +1,6 @@
 // 모프 화면: 모프 슬롯(세 번째 슬롯), 도감(모프·딜러), 확률 공개, 교체 확인.
 // Game 씬의 팝업 도구(openModal·button·text·panel)와 잭팟 연출(jackpot)을 그대로 빌려 쓴다.
-// 규칙(확률·코인·교체)은 morph/morphLogic.js, 숫자는 src/data/morphs.json.
+// 규칙(확률·슈퍼푸드·교체)은 morph/morphLogic.js, 숫자는 src/data/morphs.json.
 import { FONT } from '../fonts';
 import { sfx, startTick, stopTick } from '../audio/sfx';
 import { SV, stageName } from '../save';
@@ -63,7 +63,7 @@ function morphCard (scene, parent, x, y, w, h, id, got, scale)
 }
 
 // ---------- 모프 슬롯 ----------
-// back = 돌아갈 화면(정산 화면)
+// back = 돌아갈 화면(둥지)
 export function openMorphSlot (scene, back)
 {
     const MW = 720;
@@ -79,10 +79,10 @@ export function openMorphSlot (scene, back)
     fxOnTop(scene, true);
 
     scene.text(c, m.x + 28, m.y + 22, '모프 슬롯', 26, AMB, { big: true });
-    scene.text(c, m.x + 28, m.y + 62, `같은 모프 3개가 맞으면 그 모프를 얻어요 · 한 번 ${SPIN_COST} 모프 코인`, 13, MUT, { shadow: 0 });
+    scene.text(c, m.x + 28, m.y + 62, `같은 모프 3개가 맞으면 그 모프를 얻어요 · 한 번 둥지 슈퍼푸드 ${SPIN_COST}개`, 13, MUT, { shadow: 0 });
 
     const coinText = scene.text(c, m.x + MW - 28, m.y + 30, '', 17, AMB, { shadow: 0 }).setOrigin(1, 0);
-    const showCoins = () => coinText.setText(`모프 코인 ${SV.coins}`);
+    const showCoins = () => coinText.setText(`둥지 슈퍼푸드 ${SV.nestSf}`);
 
     showCoins();
 
@@ -150,7 +150,7 @@ export function openMorphSlot (scene, back)
 
     // 버튼들
     const by = m.y + MH - 70;
-    const spinBtn = scene.button(m.x + 28, by, 260, 48, `돌리기 · ${SPIN_COST} 코인`, () => spin(), {
+    const spinBtn = scene.button(m.x + 28, by, 260, 48, `돌리기 · 슈퍼푸드 ${SPIN_COST}`, () => spin(), {
         parent: c, size: 17, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ]
     });
     const navBtns = [
@@ -161,12 +161,12 @@ export function openMorphSlot (scene, back)
     const setBusy = (b) =>
     {
         spinning = b;
-        spinBtn.setEnabled(!b && SV.coins >= SPIN_COST);
+        spinBtn.setEnabled(!b && SV.nestSf >= SPIN_COST);
         navBtns.forEach((n) => n.setEnabled(!b));
     };
 
     setBusy(false);
-    if (SV.coins < SPIN_COST) out.setText(`모프 코인이 모자라요. 판을 끝낼 때마다 버틴 웨이브만큼 모여요.`);
+    if (SV.nestSf < SPIN_COST) out.setText(`둥지 슈퍼푸드가 모자라요. 판에서 보스를 잡거나 승리하면 모여요.`);
 
     function spin ()
     {
@@ -177,7 +177,7 @@ export function openMorphSlot (scene, back)
         if (!res.ok)
         {
             sfx.no();
-            out.setText(res.why === 'coins' ? '모프 코인이 모자라요' : '성체가 되면 열려요');
+            out.setText(res.why === 'superfood' ? '둥지 슈퍼푸드가 모자라요' : '성체가 되면 열려요');
 
             return;
         }
@@ -253,7 +253,7 @@ export function openMorphSlot (scene, back)
 
         if (!res.isNew)
         {
-            out.setText(`${morphName(res.result)} [${G.name}] · 이미 있는 모프라 모프 코인 ${res.refund}개를 돌려받았어요`);
+            out.setText(`${morphName(res.result)} [${G.name}] · 이미 있는 모프라 둥지 슈퍼푸드 ${res.refund}개를 돌려받았어요`);
             showCoins();
             setBusy(false);
 
@@ -367,7 +367,7 @@ export function openDex (scene, opts = {})
 
     const note = tab === 'dealer'
         ? '슬롯에서 한 번이라도 뽑은 딜러가 기록돼요.'
-        : fromRun ? '모프 교체는 판이 끝난 뒤 정산 화면에서 할 수 있어요.' : '얻은 모프는 언제든 다시 고를 수 있어요(Lv.1부터).';
+        : fromRun ? '모프 교체는 둥지의 도감에서 할 수 있어요.' : '얻은 모프는 언제든 다시 고를 수 있어요(Lv.1부터).';
 
     scene.text(c, m.x + 28, m.y + MH - 44, note, 13, MUT, { shadow: 0 });
     scene.button(m.x + MW - 200, m.y + 18, 172, 48, fromRun ? '닫기' : '돌아가기', close, { parent: c, size: 15 });

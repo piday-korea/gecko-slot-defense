@@ -1,0 +1,19 @@
+{
+  "_설명": "둥지(판 밖) 숫자 (기획서 10.0-1 재화 정리, 10.2-1 출발 준비). 모두 임시값이라 해 보면서 조절한다.",
+
+  "_reward": "정산 때 둥지로 들어오는 양. 둥지 골드 = (버틴 웨이브 × goldPerWave + 잡은 보스 × goldPerBoss + 승리 goldWin) × 스테이지 보상 배수(stages.json rewardMult). 둥지 슈퍼푸드 = 잡은 보스 × sfPerBoss + 승리 sfWin. 판 안에서 남긴 골드·슈퍼푸드는 옮기지 않는다",
+  "reward": { "goldPerWave": 10, "goldPerBoss": 20, "goldWin": 100, "sfPerBoss": 1, "sfWin": 2 },
+
+  "_prep": "출발 준비: 스테이지를 고른 뒤 이번 판에만 쓰는 준비물을 둥지 골드로 산다. 항목마다 판당 1번. unlockWave = 아무 판에서나 이 웨이브에 도달하면 열림(슬롯 강화와 같이). add = 더해 주는 양, cost = 둥지 골드 가격",
+  "prep": {
+    "unlockWave": 5,
+    "items": [
+      { "id": "gold", "name": "시작 골드", "add": 20, "cost": 100 },
+      { "id": "nest", "name": "둥지 체력", "add": 20, "cost": 100 },
+      { "id": "sf",   "name": "시작 슈퍼푸드", "add": 1, "cost": 300 }
+    ]
+  },
+
+  "_migrate": "예전 저장 바꾸기: 모프 코인 1개 → 둥지 슈퍼푸드 coinToSuperfood개",
+  "migrate": { "coinToSuperfood": 1 }
+}
