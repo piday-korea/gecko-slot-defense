@@ -1,5 +1,5 @@
 {
-  "_설명": "곤충·벌레 몬스터 능력치 (기획서 4장·10.6). hp = 체력, speed = 걷는 속도(전장 픽셀/초), gold = 처치 골드, chew = 둥지를 갉는 힘(초당), drop = 떨어뜨리는 슈퍼푸드, boss = 보스(가운데 줄로만 옴), stage = 어느 스테이지 벌레인지(forest/desert/cave, 사막·동굴은 스테이지 작업 때 웨이브에 넣음), desc = 처음 만났을 때 안내·도감에 쓰는 짧은 특징, mark = 전장에서 머리 위에 붙는 특수 능력 표시(armor 방패, fly 날개, hop 화살, revive 하트, swarm 점 3개, charge 뿔, summon 왕관, split 가위표, web 거미줄)",
+  "_설명": "곤충·벌레 몬스터 능력치 (기획서 4장·10.6). hp = 숲 기준 체력(스테이지에서는 stages.json hpMult를 곱함, 사막·동굴 보스는 같은 자리 숲 보스와 같은 값), speed = 걷는 속도(전장 픽셀/초), gold = 처치 골드, chew = 둥지를 갉는 힘(초당), drop = 떨어뜨리는 슈퍼푸드, boss = 보스(가운데 줄로만 옴), stage = 어느 스테이지 벌레인지(forest/desert/cave, 사막·동굴 웨이브 구성은 waves.json stages), desc = 처음 만났을 때 안내·도감에 쓰는 짧은 특징, mark = 전장에서 머리 위에 붙는 특수 능력 표시(armor 방패, fly 날개, hop 화살, revive 하트, swarm 점 3개, charge 뿔, summon 왕관, split 가위표, web 거미줄)",
   "_special": "특수 능력(기획서 10.6, 임시값). hop = every초마다 air초 동안 앞으로 dist픽셀 점프(invuln이면 점프 중 무적). armor = 한 방마다 받는 피해를 이만큼 줄임(토케이처럼 갑옷 무시 딜러는 그대로, 독은 갑옷을 무시). fly = 날아서 근접 딜러가 못 때림. revive = 처치되면 chance 확률로 체력 hp(최대 체력 비율)로 한 번 되살아남. swarm = 한 번에 이만큼 떼로 나옴. charge = 체력이 below 이하로 처음 내려가면 seconds초 동안 속도 ×mult. summon = every초마다 bug를 count마리 부름. split = 체력이 at 이하로 처음 내려가면 둘로 갈라짐(각각 최대 체력의 each, 갈라진 쪽은 슈퍼푸드 없음). web = every초마다 가장 가까운 딜러 seconds초 공격 멈춤 + spawn을 count마리 부름",
   "rules": { "_armorMin": "갑옷이 있어도 한 방에 적어도 이만큼은 들어감", "armorMin": 1 },
 
@@ -10,11 +10,11 @@
   "stag": { "name": "사슴벌레", "hp": 380, "speed": 4.2, "gold": 25, "chew": 6, "drop": 1, "boss": true, "stage": "forest", "desc": "숲의 보스 (5·15웨이브)" },
   "man": { "name": "사마귀", "hp": 620, "speed": 5, "gold": 35, "chew": 8, "drop": 2, "boss": true, "stage": "forest", "desc": "숲의 큰 보스 (10·20웨이브)" },
 
-  "hop": { "name": "메뚜기", "hp": 12, "speed": 16, "gold": 2, "chew": 1, "stage": "desert", "mark": "hop",
+  "hop": { "name": "메뚜기", "hp": 12, "speed": 16, "gold": 1, "chew": 1, "stage": "desert", "mark": "hop",
     "hop": { "every": 4, "dist": 30, "air": 0.4, "invuln": false }, "desc": "4초마다 앞으로 크게 점프해요" },
   "meal": { "name": "거저리", "hp": 40, "speed": 8, "gold": 3, "chew": 1, "stage": "desert", "mark": "armor",
     "armor": 3, "desc": "갑옷: 한 방마다 피해 -3 (토케이·독은 그대로)" },
-  "wasp": { "name": "말벌", "hp": 20, "speed": 22, "gold": 3, "chew": 2, "stage": "desert", "mark": "fly",
+  "wasp": { "name": "말벌", "hp": 20, "speed": 22, "gold": 2, "chew": 2, "stage": "desert", "mark": "fly",
     "fly": true, "desc": "날아다녀서 근접 딜러가 못 때려요" },
   "cav": { "name": "꼽등이", "hp": 30, "speed": 12, "gold": 3, "chew": 1, "stage": "cave", "mark": "hop",
     "hop": { "every": 3, "dist": 22, "air": 0.5, "invuln": true }, "desc": "3초마다 점프, 점프 중에는 안 맞아요" },
@@ -22,12 +22,12 @@
     "revive": { "chance": 0.3, "hp": 0.3 }, "desc": "잡아도 가끔(30%) 되살아나요" },
   "spid": { "name": "새끼거미", "hp": 15, "speed": 16, "gold": 1, "chew": 1, "stage": "cave", "mark": "swarm",
     "swarm": 3, "desc": "3마리씩 떼로 몰려와요" },
-  "rhino": { "name": "장수풍뎅이", "hp": 900, "speed": 4, "gold": 35, "chew": 8, "drop": 1, "boss": true, "stage": "desert", "mark": "armor",
+  "rhino": { "name": "장수풍뎅이", "hp": 380, "speed": 4, "gold": 35, "chew": 8, "drop": 1, "boss": true, "stage": "desert", "mark": "armor",
     "armor": 8, "charge": { "below": 0.5, "seconds": 3, "mult": 2 }, "desc": "갑옷 -8, 체력이 반 남으면 3초 돌진" },
-  "queen": { "name": "말벌 여왕", "hp": 1400, "speed": 5, "gold": 55, "chew": 10, "drop": 2, "boss": true, "stage": "desert", "mark": "summon",
+  "queen": { "name": "말벌 여왕", "hp": 620, "speed": 5, "gold": 55, "chew": 10, "drop": 2, "boss": true, "stage": "desert", "mark": "summon",
     "fly": true, "summon": { "every": 10, "bug": "wasp", "count": 3 }, "desc": "날아다니며 10초마다 말벌 3마리를 불러요" },
-  "centi": { "name": "대왕 지네", "hp": 1200, "speed": 4.5, "gold": 40, "chew": 9, "drop": 1, "boss": true, "stage": "cave", "mark": "split",
+  "centi": { "name": "대왕 지네", "hp": 380, "speed": 4.5, "gold": 40, "chew": 9, "drop": 1, "boss": true, "stage": "cave", "mark": "split",
     "split": { "at": 0.5, "each": 0.25 }, "desc": "체력이 반 남으면 두 마리로 갈라져요" },
-  "widow": { "name": "왕거미", "hp": 2000, "speed": 4, "gold": 70, "chew": 12, "drop": 2, "boss": true, "stage": "cave", "mark": "web",
+  "widow": { "name": "왕거미", "hp": 620, "speed": 4, "gold": 70, "chew": 12, "drop": 2, "boss": true, "stage": "cave", "mark": "web",
     "web": { "every": 8, "seconds": 3, "spawn": "spid", "count": 2 }, "desc": "8초마다 거미줄로 딜러를 묶고 새끼거미를 불러요" }
 }

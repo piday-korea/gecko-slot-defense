@@ -3,6 +3,7 @@
 // registerTextures(scene)가 캔버스에 그려서 Phaser 텍스처로 등록한다.
 import SKILLS from '../../data/skills.json';
 import FEED from '../../data/feed.json';
+import STAGES from '../../data/stages.json';
 
 const OUT = '#120a06';
 
@@ -91,20 +92,39 @@ const FOOD_ICON = { f1: 'cri', f2: 'mw', f3: 'silk' };
 // 전장 배경(사육장) 크기·위치 — v4와 같다.
 const FW = 224, FH = 126, GY = 66, LANE = [86, 104, 122], COLX = [22, 42, 62];
 
-function bakeField ()
+// 전장 배경 한 장. F = stages.json의 field (하늘 띠 색·바닥 색·꾸밈 종류). 숲은 v4 그림 그대로
+function bakeField (F)
 {
   const bg = document.createElement('canvas');
   bg.width = FW;
   bg.height = FH;
   const b=bg.getContext('2d');let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
-  ['#14241f','#172a22','#1a3024','#1d3626','#213c28','#25422a'].forEach((c,i)=>{b.fillStyle=c;b.fillRect(0,i*11,FW,11)});
-  b.fillStyle='#ffffff10';for(const x of[32,37,150,154])b.fillRect(x,0,2,GY);
-  for(const[x,w]of[[118,18],[176,13]]){b.fillStyle='#4a3424';b.fillRect(x,0,w,GY+4);b.fillStyle='#35251a';for(let y=4;y<GY+4;y+=9)b.fillRect(x+2+(y%3)*2,y,w-7,2);b.fillStyle='#5e4430';b.fillRect(x,0,2,GY+4)}
-  const leaf=(x,y,c)=>{b.fillStyle=c;b.fillRect(x-3,y,7,2);b.fillRect(x-4,y+2,9,3);b.fillRect(x-3,y+5,7,2);b.fillRect(x-1,y+7,3,2);b.fillStyle='#ffffff22';b.fillRect(x,y+1,1,7)};
-  for(const vx of[16,88,156,200]){let y=0;for(let i=0;y<GY-16-((vx*7)%3)*6;i++){b.fillStyle='#2f5a24';b.fillRect(vx+Math.round(Math.sin(i)*2),y,2,8);leaf(vx+(i%2?6:-5),y+3,i%3?'#4f8a34':'#6aa844');y+=8}}
-  b.fillStyle='#5a3e2a';b.fillRect(0,GY,FW,FH-GY);b.fillStyle='#7a5638';b.fillRect(0,GY,FW,3);b.fillStyle='#3d2a1c';b.fillRect(0,GY+3,FW,2);
-  for(let i=0;i<420;i++){b.fillStyle=['#6b4a30','#4a3322','#7d5a3c','#3a2818'][i%4];b.fillRect(Math.floor(rnd()*FW),GY+4+Math.floor(rnd()*(FH-GY-4)),1,1)}
-  b.fillStyle='#4f7a34';for(const[x,y]of[[110,FH-4],[150,LANE[0]-8],[186,LANE[2]-2],[128,GY+8]]){b.fillRect(x,y,8,2);b.fillRect(x+2,y-1,4,1)}
+  F.sky.forEach((c,i)=>{b.fillStyle=c;b.fillRect(0,i*11,FW,11)});
+  if(F.deco==='forest'){
+    b.fillStyle='#ffffff10';for(const x of[32,37,150,154])b.fillRect(x,0,2,GY);
+    for(const[x,w]of[[118,18],[176,13]]){b.fillStyle='#4a3424';b.fillRect(x,0,w,GY+4);b.fillStyle='#35251a';for(let y=4;y<GY+4;y+=9)b.fillRect(x+2+(y%3)*2,y,w-7,2);b.fillStyle='#5e4430';b.fillRect(x,0,2,GY+4)}
+    const leaf=(x,y,c)=>{b.fillStyle=c;b.fillRect(x-3,y,7,2);b.fillRect(x-4,y+2,9,3);b.fillRect(x-3,y+5,7,2);b.fillRect(x-1,y+7,3,2);b.fillStyle='#ffffff22';b.fillRect(x,y+1,1,7)};
+    for(const vx of[16,88,156,200]){let y=0;for(let i=0;y<GY-16-((vx*7)%3)*6;i++){b.fillStyle='#2f5a24';b.fillRect(vx+Math.round(Math.sin(i)*2),y,2,8);leaf(vx+(i%2?6:-5),y+3,i%3?'#4f8a34':'#6aa844');y+=8}}
+  }
+  else if(F.deco==='desert'){
+    // 한낮의 해 + 먼 모래 언덕 + 선인장
+    b.fillStyle='#fff3c0';b.fillRect(168,6,14,14);b.fillRect(166,8,18,10);b.fillStyle='#fffbe6';b.fillRect(170,9,6,6);
+    b.fillStyle='#d9a75e';for(let x=0;x<FW;x++){const h=Math.round(6+Math.sin(x/19)*4+Math.sin(x/7)*1.5);b.fillRect(x,GY-h,1,h)}
+    b.fillStyle='#c4924c';for(let x=0;x<FW;x++){const h=Math.round(3+Math.sin(x/11+2)*2);b.fillRect(x,GY-h,1,h)}
+    const cactus=(x,h)=>{b.fillStyle='#2f6a34';b.fillRect(x,GY-h,5,h);b.fillRect(x-5,GY-h+8,5,3);b.fillRect(x-5,GY-h+3,3,6);b.fillRect(x+5,GY-h+12,5,3);b.fillRect(x+7,GY-h+6,3,7);b.fillStyle='#4f9a4a';b.fillRect(x+1,GY-h,1,h);b.fillStyle='#1d4a22';b.fillRect(x+4,GY-h+2,1,h-2)};
+    for(const[x,h]of[[30,26],[96,18],[150,30],[196,20]])cactus(x,h);
+  }
+  else if(F.deco==='cave'){
+    // 천장 종유석 + 바위 기둥 + 반딧불
+    b.fillStyle='#2a2638';for(let x=0;x<FW;x+=9){const h=4+((x*13)%11);b.fillRect(x,0,6,h);b.fillRect(x+2,h,2,3)}
+    for(const[x,w]of[[60,14],[132,18],[184,12]]){b.fillStyle='#2e2a3c';b.fillRect(x,0,w,GY+4);b.fillStyle='#3c3750';b.fillRect(x,0,2,GY+4);b.fillStyle='#221f2e';for(let y=6;y<GY+4;y+=10)b.fillRect(x+3+(y%4),y,w-6,2)}
+    for(const[x,y]of[[20,18],[44,40],[90,12],[112,46],[160,28],[208,14],[100,30],[30,54]]){b.fillStyle='#c8ff7a33';b.fillRect(x-2,y-2,5,5);b.fillStyle='#e8ff9a';b.fillRect(x,y,1,1)}
+  }
+  b.fillStyle=F.ground;b.fillRect(0,GY,FW,FH-GY);b.fillStyle=F.groundTop;b.fillRect(0,GY,FW,3);b.fillStyle=F.groundEdge;b.fillRect(0,GY+3,FW,2);
+  for(let i=0;i<420;i++){b.fillStyle=F.dots[i%4];b.fillRect(Math.floor(rnd()*FW),GY+4+Math.floor(rnd()*(FH-GY-4)),1,1)}
+  if(F.deco==='forest'){b.fillStyle='#4f7a34';for(const[x,y]of[[110,FH-4],[150,LANE[0]-8],[186,LANE[2]-2],[128,GY+8]]){b.fillRect(x,y,8,2);b.fillRect(x+2,y-1,4,1)}}
+  else if(F.deco==='desert'){b.fillStyle='#8a6a3e';for(const[x,y]of[[110,FH-4],[150,LANE[0]-8],[186,LANE[2]-2],[128,GY+8]]){b.fillRect(x,y,4,2);b.fillRect(x+1,y-1,2,1)}}
+  else if(F.deco==='cave'){for(const[x,y]of[[110,FH-4],[150,LANE[0]-8],[186,LANE[2]-2],[128,GY+8]]){b.fillStyle='#7a6ad0';b.fillRect(x,y-2,2,3);b.fillStyle='#b8acff';b.fillRect(x,y-2,1,1)}}
   b.fillStyle='#4a3020';b.fillRect(200,GY-12,24,FH-GY+12);b.fillStyle='#6b4a30';b.fillRect(200,GY-12,24,3);b.fillStyle='#35221a';for(let y=GY-6;y<FH;y+=7)b.fillRect(201,y,3,2);b.fillStyle='#0d0805';b.fillRect(207,GY+8,17,FH-GY-8);b.fillRect(209,GY+5,15,3);
   for(let i=0;i<60;i++){b.fillStyle=i%2?'#8b6a3e':'#5e4426';b.fillRect(Math.floor(rnd()*16),GY+8+Math.floor(rnd()*(FH-GY-10)),3+Math.floor(rnd()*5),1)}
   b.fillStyle='#f3ead2';for(const[x,y]of[[3,LANE[1]-2],[8,LANE[1]],[5,LANE[1]-7]]){b.fillRect(x,y,4,5);b.fillRect(x+1,y-1,2,1)}
@@ -148,7 +168,7 @@ function buffIcon(kind,color){const c=document.createElement('canvas');c.width=c
   else{g.fillRect(20,26,56,44);g.fillStyle=color;for(let i=0;i<3;i++)g.fillRect(26+i*17,32,12,32);g.fillStyle='#fff';for(let i=0;i<3;i++)g.fillRect(28+i*17,44,8,8)}
   return crisp(c)}
 
-// 슬롯 심볼(sym-키), 파충류 종류(rep-키), 전장 배경(field-bg) 텍스처를 등록한다.
+// 슬롯 심볼(sym-키), 파충류 종류(rep-키), 전장 배경(field-bg-스테이지id) 텍스처를 등록한다.
 // 전장용: 딜러(dl-키-0/1), 곤충(bug-키-0/1), 사냥 보너스용 뒤집힌 곤충(bugr-키),
 // 벌레 도감 그림(bugd-키)·실루엣(bugsil-키), 꼬리 미끼(tail). 크레(모프·성장 단계별)는 art/morphArt.js가 등록한다, 스킬 아이콘(skill-키), 먹이 버프 아이콘(buff-버프id)
 export function registerTextures (scene)
@@ -164,7 +184,7 @@ export function registerTextures (scene)
   // 딜러 도감에서 아직 못 뽑은 딜러: 같은 그림을 검은 실루엣으로 (repsil-키)
   for (const k in DL) add('repsil-' + k, sprite(SPRITES[DL[k].sp], Object.fromEntries(Object.entries(DL[k].p).filter(([ , v ]) => v).map(([ c ]) => [ c, '#05030a' ])), 3));
 
-  add('field-bg', bakeField());
+  for (const st of STAGES.stages) add('field-bg-' + st.id, bakeField(st.field)); // 스테이지별 전장 배경
 
   for (const k in DL) { const r = SPRITES[DL[k].sp]; add(`dl-${k}-0`, sprite(r, DL[k].p)); add(`dl-${k}-1`, sprite(legs2(r), DL[k].p)); }
   for (const k in BUG) { const sc = BOSS_BUGS.includes(k) ? 2 : 1; add(`bug-${k}-0`, sprite(BUG[k], BPAL[k], sc)); add(`bug-${k}-1`, sprite(shiftLegs(BUG[k]), BPAL[k], sc)); }

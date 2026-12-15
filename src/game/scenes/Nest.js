@@ -13,6 +13,7 @@ import { openFeed, buffChipRow } from './feedScreen';
 import { feedOpen, MAX_BUFFS, buffList } from '../feed/feedLogic';
 import { UI_KIT, C, H, along } from './uiKit';
 import { endlessOpen, endlessBest, endlessBestList } from '../battle/endlessLogic';
+import { stageOpen, lockText, stageBest } from '../battle/stageLogic';
 import BATTLE from '../../data/battle.json';
 import STAGES from '../../data/stages.json';
 import NEST from '../../data/nest.json';
@@ -188,7 +189,7 @@ export class Nest extends Scene
         const has = Object.values(t).some((v) => v > 0);
         const bonus = (has ? `수집 보너스 ${totalsLine(t)}  ·  ` : '') + (SV.bonus ? `예전 누적 보너스 공격 +${(SV.bonus * 100).toFixed(1)}%  ·  ` : '');
 
-        this.text(this.ui, x, y, `${bonus}최고 기록 ${SV.best}웨이브  ·  ${SV.runs}판째`, 15, C.mut, { shadow: 0, wrap: barW });
+        this.text(this.ui, x, y, `${bonus}최고 기록 ${STAGES.stages.filter((st) => stageOpen(st.id)).map((st) => `${st.name} ${stageBest(st.id)}`).join(' · ')}웨이브  ·  ${SV.runs}판째`, 15, C.mut, { shadow: 0, wrap: barW });
 
         // 무한 모드 최고 기록 (열린 스테이지만, 기획서 10.9)
         const eb = endlessBestList();
@@ -280,6 +281,7 @@ export class Nest extends Scene
 
         list.forEach((st, i) =>
         {
+            const open = stageOpen(st.id); // 열리는 조건(stages.json unlock)을 채웠는지
             const x = m.x + 32 + i * (CW + CG);
             const y = m.y + 96;
             const g = this.add.graphics();
@@ -287,16 +289,20 @@ export class Nest extends Scene
 
             c.add(g);
             g.fillStyle(C.edge).fillRect(x, y, CW, CH);
-            g.fillStyle(st.open ? 0xffc04a : 0x5c4632).fillRect(x + 3, y + 3, CW - 6, CH - 6);
-            g.fillStyle(col, st.open ? 1 : 0.35).fillRect(x + 7, y + 7, CW - 14, CH - 14);
-            if (!st.open) g.fillStyle(0x000000, 0.45).fillRect(x + 7, y + 7, CW - 14, CH - 14);
+            g.fillStyle(open ? 0xffc04a : 0x5c4632).fillRect(x + 3, y + 3, CW - 6, CH - 6);
+            g.fillStyle(col, open ? 1 : 0.35).fillRect(x + 7, y + 7, CW - 14, CH - 14);
+            if (!open) g.fillStyle(0x000000, 0.45).fillRect(x + 7, y + 7, CW - 14, CH - 14);
 
-            this.text(c, x + CW / 2, y + 30, st.name, 34, st.open ? C.ink : '#8a7a66', { big: true }).setOrigin(0.5, 0);
-            this.text(c, x + CW / 2, y + 86, st.desc, 14, st.open ? C.cream : '#8a7a66', { shadow: 0, align: 'center', wrap: CW - 24 }).setOrigin(0.5, 0);
+            this.text(c, x + CW / 2, y + 30, st.name, 34, open ? C.ink : '#8a7a66', { big: true }).setOrigin(0.5, 0);
+            this.text(c, x + CW / 2, y + 80, st.desc, 14, open ? C.cream : '#8a7a66', { shadow: 0, align: 'center', wrap: CW - 24 }).setOrigin(0.5, 0);
+            // 벌레 체력·정산 보상 배수 (숲은 ×1이라 '기본')
+            const mults = st.hpMult === 1 && st.rewardMult === 1 ? '기본 난이도' : `벌레 체력 ×${st.hpMult} · 보상 ×${st.rewardMult}`;
 
-            if (st.open)
+            this.text(c, x + CW / 2, y + 102, mults, 13, open ? '#ffe9b0' : '#8a7a66', { shadow: 0 }).setOrigin(0.5, 0);
+
+            if (open)
             {
-                this.text(c, x + CW / 2, y + 126, `최고 기록 ${SV.best}웨이브`, 14, C.ink, { shadow: 0 }).setOrigin(0.5, 0);
+                this.text(c, x + CW / 2, y + 126, stageBest(st.id) ? `최고 기록 ${stageBest(st.id)}웨이브` : '최고 기록 없음', 14, C.ink, { shadow: 0 }).setOrigin(0.5, 0);
                 this.text(c, x + CW / 2, y + 150, !endlessOpen(st.id) ? '깨면 무한 모드가 열려요' : endlessBest(st.id) ? `무한 최고 ${endlessBest(st.id)}웨이브` : '무한 모드 열림 · 기록 없음', 14,
                     endlessOpen(st.id) ? '#ffe14a' : C.cream, { shadow: 0 }).setOrigin(0.5, 0);
                 this.button(x + 20, y + CH - 84, CW - 40, 64, '출발!', () => this.depart(st), {
@@ -306,13 +312,13 @@ export class Nest extends Scene
             else
             {
                 this.drawLock(g, x + CW / 2, y + 150);
-                this.text(c, x + CW / 2, y + 190, st.lock, 14, C.cream, { shadow: 0, align: 'center', wrap: CW - 24 }).setOrigin(0.5, 0);
+                this.text(c, x + CW / 2, y + 190, lockText(st), 14, C.cream, { shadow: 0, align: 'center', wrap: CW - 24 }).setOrigin(0.5, 0);
                 if (st.recLv) this.text(c, x + CW / 2, y + 220, `권장 Lv.${st.recLv}`, 13, C.mut, { shadow: 0 }).setOrigin(0.5, 0);
 
                 // 잠긴 카드를 누르면 조건 알림
                 const z = this.add.zone(x, y, CW, CH).setOrigin(0).setInteractive();
 
-                z.on('pointerdown', () => { sfx.no(); this.toast(`${st.name}: ${st.lock}`); });
+                z.on('pointerdown', () => { sfx.no(); this.toast(`${st.name}: ${lockText(st)}하면 열려요`); });
                 c.add(z);
             }
         });

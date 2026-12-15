@@ -21,7 +21,7 @@ import SKILLS from '../../data/skills.json';
 import WAVES from '../../data/waves.json';
 import BATTLE from '../../data/battle.json';
 import NEST from '../../data/nest.json';
-import STAGES from '../../data/stages.json';
+import { stageById } from '../battle/stageLogic';
 
 // 게임 씬: v4 프로토타입의 슬롯(5릴 20라인 파충류 슬롯)과 디펜스 전투를 옮겼다.
 // 화면 배치: 위 상단 바, 왼쪽 슬롯 캐비닛(v4 폭의 3/4), 오른쪽 전장 + 아래 스킬 막대.
@@ -184,7 +184,7 @@ export class Game extends Scene
     // 둥지에서 넘겨받는 것: stage = 고른 스테이지 id, prep = 출발 준비로 산 것 { gold, nest, sf } (이번 판에만)
     init (data)
     {
-        this.stageId = (data && data.stage) || STAGES.stages[0].id;
+        this.stageId = stageById(data && data.stage).id;
         this.prep = (data && data.prep) || null;
     }
 
@@ -281,8 +281,11 @@ export class Game extends Scene
     {
         const buffs = takeBuffs();
 
-        this.battle.rewardMult = (STAGES.stages.find((st) => st.id === this.stageId) || STAGES.stages[0]).rewardMult;
-        this.S = this.battle.newRun(prep, buffs, this.stageId);
+        const stage = stageById(this.stageId);
+
+        this.battle.rewardMult = stage.rewardMult;
+        this.S = this.battle.newRun(prep, buffs, stage.id);
+        this.time.delayedCall(150, () => this.showBanner(`${stage.name} 출격!`));
 
         // 확인용 ?test=endless: 무한 모드 직전 웨이브에서 시작 (한 번만, waves.json endless)
         if (TEST.endless)
@@ -293,12 +296,6 @@ export class Game extends Scene
             this.time.delayedCall(400, () => this.showBanner(`확인용: 웨이브 ${ENDLESS.testStartWave + 1}부터`));
         }
 
-        // 확인용 ?test=bugs: 숲 웨이브에 새 벌레가 섞임 (waves.json testBugs, 시작 골드도 그 값으로)
-        if (TEST.bugs)
-        {
-            this.S.gold = Math.max(this.S.gold, WAVES.testBugs.testGold);
-            this.time.delayedCall(400, () => this.showBanner('확인용: 새 벌레가 섞여 나와요'));
-        }
 
         this.sfShown = null; // 새 판 시작 숫자에는 +N을 띄우지 않음
         this.renderBuffs();
@@ -635,7 +632,7 @@ export class Game extends Scene
         // 전장 그림 (전장 카메라가 확대해서 보여 줌)
         const L = this.fieldLayer;
 
-        L.add(this.add.image(FX0, 0, 'field-bg').setOrigin(0).setDepth(0));
+        L.add(this.add.image(FX0, 0, 'field-bg-' + stageById(this.stageId).id).setOrigin(0).setDepth(0)); // 스테이지마다 배경색·바닥이 다름 (stages.json field)
         this.gUnder = this.add.graphics().setDepth(1);
         this.gOver = this.add.graphics().setDepth(1000);
         this.gNight = this.add.graphics().setDepth(2000);
@@ -1937,7 +1934,9 @@ export class Game extends Scene
         const eb = S.endless ? endlessBest(S.stage) : 0;
         const endlessTag = S.endless ? `무한 모드${eb ? ` (최고 ${eb})` : ' (첫 도전)'} · ` : '';
 
-        set(this.wvText, S.wave ? `${endlessTag}${B.isNight() ? '밤' : '낮'} · 웨이브 ${S.wave}${S.active ? ' · 남은 곤충 ' + left : ''}${S.awakeT > 0 ? ' · 크레 각성 ' + Math.ceil(S.awakeT) + '초' : ''}` : '');
+        const stName = stageById(S.stage).name; // 지금 스테이지 이름 (늘 보이게)
+
+        set(this.wvText, !S.wave ? stName : `${stName} · ${endlessTag}${B.isNight() ? '밤' : '낮'} · 웨이브 ${S.wave}${S.active ? ' · 남은 곤충 ' + left : ''}${S.awakeT > 0 ? ' · 크레 각성 ' + Math.ceil(S.awakeT) + '초' : ''}`);
 
         const bs = S.en.find((e) => e.boss);
 
@@ -2799,7 +2798,7 @@ export class Game extends Scene
 
         if (!SV.prepOpen) { go(null); return; }
 
-        const st = STAGES.stages.find((x) => x.id === this.stageId) || STAGES.stages[0];
+        const st = stageById(this.stageId);
 
         openPrep(this, st, {}, { onStart: go, onBack: () => this.showEnd(this.lastEnd, true) });
     }

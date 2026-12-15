@@ -15,6 +15,7 @@ import COLLECTION from '../../data/collection.json';
 import FEED from '../../data/feed.json';
 import STAGES from '../../data/stages.json';
 import { SV } from '../save';
+import { stageOpen, lockText } from '../battle/stageLogic';
 import { DL, EN, BUG_IDS, speciesName } from '../battle/battle';
 import { heroIconKey } from '../art/morphArt';
 import { oddsTable } from '../morph/morphLogic';
@@ -32,7 +33,7 @@ const MW = 1180;
 const MH = 700;
 const TOP_Y = 112; // 탭 아래 내용이 시작하는 곳 (창 위에서부터)
 
-const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST, collection: COLLECTION, feed: FEED, enemies: ENEMIES };
+const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST, collection: COLLECTION, feed: FEED, enemies: ENEMIES, stages: STAGES };
 
 // 소수 둘째 자리까지, 끝의 0은 지움 (0.15 → 15, 0.003 → 0.3)
 const tidy = (v) => String(+v.toFixed(2));
@@ -664,9 +665,10 @@ function bugTab ({ scene, c, x, y, w })
 
         box(scene, c, bx, top, cw, MH - TOP_Y - 30 - (top - y) - 4);
         scene.text(c, bx + 14, top + 10, st.name, 17, st.color === '#3f7a3a' ? GRN : AMB, { shadow: 0 });
-        scene.text(c, bx + 70, top + 14, B.stageNote[st.id] || '', 12, MUT, { shadow: 0 });
+        scene.text(c, bx + 70, top + 14, stageOpen(st.id) ? B.stageNote[st.id] || '' : `${lockText(st)}하면 열려요`, 12, MUT, { shadow: 0 });
+        const sd = scene.text(c, bx + 14, top + 36, fill((B.stageText && B.stageText[st.id]) || ''), 12, INK, { shadow: 0, wrap: cw - 28 }).setLineSpacing(1);
 
-        let ry = top + 40;
+        let ry = top + 46 + sd.height;
 
         for (const k of ids)
         {
