@@ -11,10 +11,12 @@ import WAVES from '../../data/waves.json';
 import ENEMIES from '../../data/enemies.json';
 import NEST from '../../data/nest.json';
 import COLLECTION from '../../data/collection.json';
+import FEED from '../../data/feed.json';
 import { SV } from '../save';
 import { DL, speciesName } from '../battle/battle';
 import { heroIconKey } from '../art/morphArt';
 import { oddsTable } from '../morph/morphLogic';
+import { feedOdds, buffDesc, BUFF } from '../feed/feedLogic';
 
 const INK = '#f7eddb';
 const MUT = '#b9a68a';
@@ -27,7 +29,7 @@ const MW = 1180;
 const MH = 700;
 const TOP_Y = 112; // 탭 아래 내용이 시작하는 곳 (창 위에서부터)
 
-const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST, collection: COLLECTION };
+const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST, collection: COLLECTION, feed: FEED };
 
 // 소수 둘째 자리까지, 끝의 0은 지움 (0.15 → 15, 0.003 → 0.3)
 const tidy = (v) => String(+v.toFixed(2));
@@ -126,18 +128,21 @@ export function openManual (scene, st = {})
     scene.text(c, m.x + 28, m.y + 20, MANUAL.title, 24, AMB, { big: true });
     scene.button(m.x + MW - 200, m.y + 16, 172, 48, '닫기', () => { S.paused = was; scene.closeModal(); }, { parent: c, size: 15 });
 
+    // 탭 폭: 닫기 버튼 왼쪽까지 나눠 씀 (탭이 늘어도 겹치지 않게)
+    const step = Math.min(172, Math.floor((MW - 28 - 216) / MANUAL.tabs.length));
+
     MANUAL.tabs.forEach((label, i) =>
     {
         const on = i === tab;
 
-        scene.button(m.x + 28 + i * 172, m.y + 64, 164, 42, label, () => { if (!on) openManual(scene, { tab: i, was }); }, {
+        scene.button(m.x + 28 + i * step, m.y + 64, step - 8, 42, label, () => { if (!on) openManual(scene, { tab: i, was }); }, {
             parent: c, size: 15, color: on ? '#2a1700' : INK, bg: on ? 0xffc04a : 0x3b2c20
         });
     });
 
     const ctx = { scene, c, x: m.x + 28, y: m.y + TOP_Y + 10, w: MW - 56, h: MH - TOP_Y - 30, was, sub: st.sub || 0 };
 
-    [ basicTab, symbolTab, synergyTab, growthTab, oddsTab ][tab](ctx);
+    [ basicTab, symbolTab, synergyTab, growthTab, oddsTab, feedTab ][tab](ctx);
 }
 
 // ---------- 기본 규칙 ----------
@@ -287,7 +292,7 @@ function oddsTab (ctx)
 
     const at = { ...ctx, y: y + 50 };
 
-    [ oddsSymbols, oddsHunt, oddsSummon, oddsMorph ][sub](at);
+    [ oddsSymbols, oddsHunt, oddsSummon, oddsMorph, oddsFeed ][sub](at);
 }
 
 // 슬롯 심볼: 가중치 / 합계. 와일드가 안 나오는 릴은 와일드를 빼고 다시 나눈다
@@ -409,4 +414,48 @@ function oddsMorph ({ scene, c, x, y, w })
 
     table(scene, c, x + w / 2 - 40, y + 40, mcols, [ '등급', '모프', '확률' ], mrows,
         [ '합계', '', p2(T.rows.reduce((a, r) => a + r.each * r.morphs.length, 0) + T.miss) ], 24);
+}
+
+// ---------- 먹이주기 (기획서 10.7, 10.2-1) ----------
+// 버프별 확률 표: 등급 · 버프 · 효과 · 슈퍼푸드 먹이 확률 · 골드 먹이 확률
+function feedTable (scene, c, x, y, rowH = 28)
+{
+    const sf = Object.fromEntries(feedOdds('sf').map((r) => [ r.id, r.chance ]));
+    const gold = Object.fromEntries(feedOdds('gold').map((r) => [ r.id, r.chance ]));
+    const cols = [ { x: 0, w: 56 }, { x: 64, w: 140 }, { x: 212, w: 260 }, { x: 480, w: 110, align: 'right' }, { x: 600, w: 100, align: 'right' } ];
+    const gname = Object.fromEntries(FEED.grades.map((g) => [ g.id, g.name ]));
+    const rows = FEED.buffs.map((b) => [ gname[b.grade], BUFF[b.id].name, buffDesc(b.id), p2(sf[b.id] || 0), p2(gold[b.id] || 0) ]);
+    const sum = (o) => Object.values(o).reduce((a, v) => a + v, 0);
+
+    return table(scene, c, x, y, cols, [ '등급', '버프', '효과', '슈퍼푸드 먹이', '골드 먹이' ], rows, [ '합계', '', '', p2(sum(sf)), p2(sum(gold)) ], rowH);
+}
+
+function oddsFeed ({ scene, c, x, y, w })
+{
+    scene.text(c, x, y, fill(MANUAL.odds.feedNote), 13, MUT, { shadow: 0, wrap: w });
+    feedTable(scene, c, x, y + 50);
+}
+
+function feedTab ({ scene, c, x, y, w })
+{
+    const T = MANUAL.feed;
+    const LW = 380;
+
+    scene.text(c, x, y, T.rulesTitle, 17, AMB, { shadow: 0 });
+
+    let ty = y + 32;
+
+    for (const t of T.rules)
+    {
+        const tt = scene.text(c, x + 22, ty, fill(t), 14, INK, { shadow: 0, wrap: LW - 30 }).setLineSpacing(3);
+
+        scene.text(c, x + 4, ty, '•', 14, AMB, { shadow: 0 });
+        ty += tt.height + 10;
+    }
+
+    const rx = x + LW + 30;
+
+    scene.text(c, rx, y, T.buffsTitle, 17, AMB, { shadow: 0 });
+    scene.text(c, rx, y + 30, fill(MANUAL.odds.feedNote), 13, MUT, { shadow: 0, wrap: w - LW - 30 });
+    feedTable(scene, c, rx, y + 92, 30);
 }

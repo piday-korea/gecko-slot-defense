@@ -9,10 +9,11 @@ import SKILLS from '../../data/skills.json';
 import BATTLE from '../../data/battle.json';
 import { SLOT } from '../slot/slotLogic';
 import { sfx } from '../audio/sfx';
-import { SV, saveSV, need, stageName } from '../save';
+import { SV, saveSV, addExp, stageName } from '../save';
 import { grantAdultGift, recordBest } from '../morph/morphLogic';
 import { totals as colTotals, claimFor, pctStr } from '../morph/collection';
 import NEST from '../../data/nest.json';
+import { buffTotals, rollStar2Dealer, STAR2_STAR, MIN_SKILL_CD } from '../feed/feedLogic';
 
 // 전장 좌표 (v4와 같음): 전장 크기, 땅 높이, 줄 3개, 배치 칸 3열, 크레 위치, 둥지 앞, 곤충 나오는 곳
 export const FW = 224;
@@ -77,22 +78,44 @@ export class Battle
 
     // ---------- 판 시작 ----------
     // 새 판. prep = 출발 준비로 산 것 { gold, nest, sf } (더해 줄 양, 없으면 0)
-    newRun (prep = {})
+    // buffs = 먹이주기 버프 id 목록 (이번 판에만, feed/feedLogic.js). 합계는 S.buff에 두고 전투 곳곳에서 읽는다
+    newRun (prep = {}, buffs = [])
     {
         const old = this.S;
+        const B = buffTotals(buffs);
 
         this.S = {
-            gold: SLOT.startGold + (prep.gold || 0), sf: BATTLE.startSuperfood + (prep.sf || 0), nest: BATTLE.nestHp + (prep.nest || 0),
+            gold: SLOT.startGold + (prep.gold || 0) + B.startGold, sf: BATTLE.startSuperfood + (prep.sf || 0), nest: BATTLE.nestHp + (prep.nest || 0) + B.nestHp,
+            buff: B, buffIds: buffs.slice(), freeCards: B.freeCard,
             barrier: 0, wave: 0, active: false,
             queue: [], spawnT: 0, breakT: -1, en: [], dl: [], sk: [], pr: [], kills: 0, bossKills: 0, food: 0,
             speed: old ? old.speed : BATTLE.speeds[0], paused: false, over: false, frog: false, pending: null, sel: null,
             heroCd: 0, fx: [], fl: [], spins: 0, t: 0, sq: 0, jump: null, decoy: 0, chewT: 0, awakeT: 0,
-            fs: 0, fsMult: 1, fsGold: 0, hunt: null
+            fs: B.freeSpins, fsMult: 1, fsGold: 0, hunt: null
         };
+
+        // 먹이 버프: 판 시작 때 랜덤 ★2 딜러를 빈 칸에 놓는다
+        for (let i = 0; i < B.star2; i++) this.placeBuffDealer();
+
         this.SY = this.synergy();
         this.col = colTotals(); // 모프 수집 보너스 합계 (판 안에서는 바뀌지 않음)
 
         return this.S;
+    }
+
+    // 먹이 버프 ★2 딜러 하나를 빈 칸(무작위)에 놓기. 칸이 없으면 놓지 않음
+    placeBuffDealer ()
+    {
+        const S = this.S;
+        const free = [];
+
+        for (let c = 0; c < COLX.length; c++) for (let r = 0; r < LANE.length; r++) if (!this.occ(c, r)) free.push([ c, r ]);
+        if (!free.length) return;
+
+        const [ c, r ] = free[Math.floor(Math.random() * free.length)];
+
+        S.pending = { t: rollStar2Dealer(), star: STAR2_STAR };
+        this.place(c, r);
     }
 
     isNight ()
@@ -141,6 +164,7 @@ export class Battle
 
         if (n && this.isNight()) m *= 1 + SK.night.bonusPerLevel * n.lv;
         if (S.awakeT > 0) m *= BATTLE.awake.mult;
+        m *= 1 + S.buff.heroAtk; // 먹이 버프
 
         return m;
     }
@@ -421,7 +445,7 @@ export class Battle
 
             if (!tg) continue;
 
-            d.cd = D.rate * auB;
+            d.cd = D.rate * auB / (1 + S.buff.dealerSpd); // 먹이 버프: 공격 속도
             d.sq = 0.12;
             const star = DEALERS.starMult[d.star - 1];
             const dmg = D.dmg * star * SY.famM(D.family) * (D.origin === 'nc' ? ncB : 1) * afB * (1 + this.col.dealer);
@@ -593,7 +617,7 @@ export class Battle
             this.h.banner('꼬리 자르기! 프로그버트로 변신');
         }
 
-        s.cdT = (K.cd || 0) * (this.SY.as ? SYN.asSkillCooldown : 1);
+        s.cdT = (K.cd || 0) * (this.SY.as ? SYN.asSkillCooldown : 1) * Math.max(MIN_SKILL_CD, 1 - S.buff.skillCd); // 먹이 버프: 대기시간
     }
 
     // 스킬 자동 사용: 쿨타임이 찬 스킬 중 조건이 맞는 것 하나를 쓴다(한 틱에 하나만, 연출이 겹치지 않게).
@@ -938,19 +962,16 @@ export class Battle
 
         if (colExp > 0) rows.push([ '모프 수집 보너스', pctStr(colExp), sum * mult * colExp ]);
 
-        const tot = Math.round(sum * mult * (1 + colExp));
+        // 먹이 버프: 이번 판 경험치 +% (수집 보너스와 더함)
+        const buffExp = S.buff.expBonus;
+
+        if (buffExp > 0) rows.push([ '먹이 버프', pctStr(buffExp), sum * mult * buffExp ]);
+
+        const tot = Math.round(sum * mult * (1 + colExp + buffExp));
         const before = SV.lv;
         const beforeStage = stageName(before);
-        const max = BATTLE.levels.max;
 
-        SV.exp += tot;
-        while (SV.lv < max && SV.exp >= need(SV.lv))
-        {
-            SV.exp -= need(SV.lv);
-            SV.lv++;
-        }
-
-        if (SV.lv >= max) SV.exp = 0;
+        addExp(tot);
         SV.runs++;
         SV.best = Math.max(SV.best, cleared);
         recordBest();
@@ -974,10 +995,15 @@ export class Battle
 
         if (opened) SV.prepOpen = true;
 
+        // 먹이주기: 보스를 처음 잡은 판이 끝나면 열림
+        const feedOpened = !SV.feedOpen && S.bossKills > 0;
+
+        if (feedOpened) SV.feedOpen = true;
+
         const gift = grantAdultGift();
 
         saveSV();
 
-        this.h.onEnd({ win, lost: S.nest <= 0, rows, tot, before, after: SV.lv, grew: stageName(SV.lv) !== beforeStage, nest, gift, prepOpened: opened, col });
+        this.h.onEnd({ win, lost: S.nest <= 0, rows, tot, before, after: SV.lv, grew: stageName(SV.lv) !== beforeStage, nest, gift, prepOpened: opened, feedOpened, col });
     }
 }

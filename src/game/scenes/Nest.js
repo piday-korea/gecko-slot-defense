@@ -7,6 +7,8 @@ import { openMorphSlot, openDex } from './morphScreens';
 import { pendingRetro, clearRetro, totals, totalsLine, gainLine } from '../morph/collection';
 import { openManual } from './manualScreen';
 import { openPrep } from './prepScreen';
+import { openFeed, buffChipRow } from './feedScreen';
+import { feedOpen, MAX_BUFFS, buffList } from '../feed/feedLogic';
 import { UI_KIT, C, H, along } from './uiKit';
 import BATTLE from '../../data/battle.json';
 import STAGES from '../../data/stages.json';
@@ -16,7 +18,8 @@ import NEST from '../../data/nest.json';
 // 가운데에 지금 키우는 크레(모프·등급·레벨·성장 단계·경험치), 아래에 버튼 줄.
 // 위 바 오른쪽에 둥지 지갑(둥지 골드·둥지 슈퍼푸드).
 // [출격]은 스테이지 고르기 → (열렸으면) 출발 준비 → 게임, [도감]·[모프 슬롯]·[설명서]는 기존 창을 그대로 띄운다.
-// [슬롯 강화]·[먹이주기]·[일일]은 아직 자리만 있고 누르면 "준비 중" 알림.
+// [먹이주기]는 보스를 처음 잡으면 열리고 먹이주기 창(feedScreen.js)을 띄운다. 받은 버프는 크레 정보 아래에 보인다.
+// [슬롯 강화]·[일일]은 아직 자리만 있고 누르면 "준비 중" 알림.
 // 높이는 늘 720, 가로는 1280~1680. 가로가 바뀌면 바탕 화면을 다시 그린다.
 
 const PAD = 6;
@@ -182,6 +185,15 @@ export class Nest extends Scene
         const bonus = (has ? `수집 보너스 ${totalsLine(t)}  ·  ` : '') + (SV.bonus ? `예전 누적 보너스 공격 +${(SV.bonus * 100).toFixed(1)}%  ·  ` : '');
 
         this.text(this.ui, x, y, `${bonus}최고 기록 ${SV.best}웨이브  ·  ${SV.runs}판째`, 15, C.mut, { shadow: 0, wrap: barW });
+
+        // 다음 판 먹이 버프 (판 아래쪽에 고정)
+        if (feedOpen())
+        {
+            const by = top + h - 64;
+
+            this.text(this.ui, x, by - 22, `다음 판 버프 ${buffList().length}/${MAX_BUFFS}  ·  다음 판이 시작되면 모두 쓰여요`, 14, C.cream, { shadow: 0 });
+            buffChipRow(this, this.ui, x, by, { maxW: W - PAD - 30 - x, empty: '아직 없어요 · [먹이주기]에서 먹이를 주면 받아요' });
+        }
     }
 
     drawButtons (y)
@@ -221,7 +233,13 @@ export class Nest extends Scene
         }, open ? { bg: 0x7a2e5a, color: '#ffffff' } : dim, open ? null : '성체에 열림');
         btn(unit, '설명서', () => openManual(this), { bg: 0x2f4a3a });
         btn(unit, '슬롯 강화', soon, dim, '준비 중');
-        btn(unit, '먹이주기', soon, dim, '준비 중');
+        const fOpen = feedOpen();
+
+        btn(unit, '먹이주기', () =>
+        {
+            if (feedOpen()) openFeed(this);
+            else { sfx.no(); this.toast('보스를 처음 잡으면 열려요'); }
+        }, fOpen ? { bg: 0x7a4a1e, color: '#ffffff' } : dim, fOpen ? `버프 ${buffList().length}/${MAX_BUFFS}` : '보스 처치로 열림');
         btn(unit, '일일', soon, dim, '준비 중');
     }
 

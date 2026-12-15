@@ -11,6 +11,8 @@ import { openDex } from './morphScreens';
 import { totalsLine, gainLine } from '../morph/collection';
 import { openManual } from './manualScreen';
 import { openPrep } from './prepScreen';
+import { buffChip } from './feedScreen';
+import { takeBuffs, groupBuffs, buffDesc, BUFF } from '../feed/feedLogic';
 import { tryFullscreen, showA2hsGuide, isIOS, isStandalone } from '../screen';
 import DEALERS from '../../data/dealers.json';
 import SKILLS from '../../data/skills.json';
@@ -251,11 +253,16 @@ export class Game extends Scene
         this.prep = null;
     }
 
-    // 새 판 시작 (v4 newRun). prep = 출발 준비로 산 것
+    // 새 판 시작 (v4 newRun). prep = 출발 준비로 산 것.
+    // 둥지에서 먹이주기로 받은 버프는 판이 시작될 때 모두 꺼내 쓴다(다음 1판만, 기획서 10.7)
     startRun (prep = {})
     {
+        const buffs = takeBuffs();
+
         this.battle.rewardMult = (STAGES.stages.find((st) => st.id === this.stageId) || STAGES.stages[0]).rewardMult;
-        this.S = this.battle.newRun(prep);
+        this.S = this.battle.newRun(prep, buffs);
+        this.renderBuffs();
+        if (buffs.length) this.time.delayedCall(400, () => this.showBanner(`먹이 버프 ${buffs.length}개 적용!`));
         this.out.setText('레버를 당겨요. 왼쪽부터 같은 계열 3개가 이어지면 소환!');
         this.clearHits();
         this.infoSig = null;
@@ -734,6 +741,36 @@ export class Game extends Scene
         this.cardBtn.c.x = r - 420 - AUTO_W;
     }
 
+    // 이번 판 먹이 버프: 전장 오른쪽 위에 [아이콘 | 설명] 칩을 세로로. 누르면 설명 알림
+    renderBuffs ()
+    {
+        if (this.buffBox) this.buffBox.destroy();
+        this.buffBox = this.add.container(0, 0);
+        this.over.add(this.buffBox);
+
+        const groups = groupBuffs(this.S.buffIds || []);
+        let y = 0;
+
+        for (const gr of groups)
+        {
+            const chip = buffChip(this, gr.id, gr.n, {
+                h: 34, size: 13, alpha: 0.85,
+                onTap: (id, n) => this.showBanner(`먹이 버프 · ${BUFF[id].name}\n${buffDesc(id, n)}`)
+            });
+
+            chip.setPosition(-chip.chipW, y);
+            this.buffBox.add(chip);
+            y += chip.chipH + 4;
+        }
+
+        this.placeBuffs();
+    }
+
+    placeBuffs ()
+    {
+        if (this.buffBox) this.buffBox.setPosition(this.L.SX + this.L.SW - 8, this.L.SY + 8);
+    }
+
     // 화면 가로가 바뀌었을 때: 판·릴·전투 상태는 그대로 두고, 가로에 따라 달라지는 것만 옮긴다
     relayout (W)
     {
@@ -756,6 +793,7 @@ export class Game extends Scene
         this.huntText.setPosition(L.SX + L.SW / 2, L.SY + L.SH * 0.14);
         this.synText.setPosition(L.SX, L.SY + L.SH + 10).setWordWrapWidth(L.SW, true);
         this.banner.setPosition(L.SX + L.SW / 2, L.SY + L.SH * 0.4);
+        this.placeBuffs();
         this.infoSig = null; // 정보 카드는 다음 갱신 때 새 자리에 다시 만든다
         this.placeBarButtons();
 
@@ -1624,8 +1662,9 @@ export class Game extends Scene
         // 아래 막대 버튼
         this.waveBtn.setEnabled(!S.active && !S.over);
         this.waveBtn.setLabel(S.over ? '종료' : S.active ? '전투 중' : S.wave === 0 ? '첫 웨이브' : `다음 · ${Math.ceil(Math.max(0, S.breakT))}초`);
-        this.cardBtn.setLabel(`스킬 카드 ${S.sf}`);
-        this.cardBtn.setEnabled(S.sf >= SKILLS.cardCost && !S.over);
+        // 먹이 버프 "첫 스킬 카드 무료"가 남아 있으면 슈퍼푸드 없이도 열 수 있음
+        this.cardBtn.setLabel(S.freeCards > 0 ? `스킬 카드 무료 ${S.freeCards}` : `스킬 카드 ${S.sf}`);
+        this.cardBtn.setEnabled((S.sf >= SKILLS.cardCost || S.freeCards > 0) && !S.over);
 
         // 시너지
         const SYN = DEALERS.synergy;
@@ -1873,7 +1912,9 @@ export class Game extends Scene
         initSound(this);
         if (S.over || this.modal) return;
 
-        if (!free && S.sf < SKILLS.cardCost)
+        const buffFree = !free && S.freeCards > 0; // 먹이 버프: 첫 스킬 카드 무료
+
+        if (!free && !buffFree && S.sf < SKILLS.cardCost)
         {
             this.showBanner('슈퍼푸드가 없어요');
             sfx.no();
@@ -1889,7 +1930,7 @@ export class Game extends Scene
 
         S.paused = true;
         this.text(m.c, m.x + 24, m.y + 22, free ? '크레 대각성! 스킬 하나 고르기' : '스킬 카드 · 하나 고르기', 23, C.amb, { big: true });
-        this.text(m.c, m.x + 24, m.y + 58, `${free ? '무료로 하나 골라요.' : `슈퍼푸드 ${SKILLS.cardCost}개를 써요.`} 같은 스킬을 고르면 레벨이 올라요.`, 12, C.mut, { shadow: 0 });
+        this.text(m.c, m.x + 24, m.y + 58, `${free ? '무료로 하나 골라요.' : buffFree ? '먹이 버프로 무료예요!' : `슈퍼푸드 ${SKILLS.cardCost}개를 써요.`} 같은 스킬을 고르면 레벨이 올라요.`, 12, C.mut, { shadow: 0 });
 
         ch.forEach((k, i) =>
         {
@@ -1898,7 +1939,8 @@ export class Game extends Scene
             const bx = m.x + 25 + i * (cw + 10);
             const b = this.button(bx, m.y + 90, cw, 220, '', () =>
             {
-                if (!free) S.sf -= SKILLS.cardCost;
+                if (buffFree) S.freeCards--;
+                else if (!free) S.sf -= SKILLS.cardCost;
                 S.paused = was;
                 this.closeModal();
                 this.showBanner(this.battle.giveSkill(k, 1));
@@ -1979,7 +2021,7 @@ export class Game extends Scene
 
         const open = slotOpen();
         const colN = r.col && r.col.length ? r.col.length + 2 : 0; // 제목 + 받은 도장들 + 합계
-        const mh = 382 + r.rows.length * 24 + (r.grew ? 26 : 0) + (r.gift ? 22 : 0) + (r.prepOpened ? 22 : 0) + colN * 22;
+        const mh = 382 + r.rows.length * 24 + (r.grew ? 26 : 0) + (r.gift ? 22 : 0) + (r.prepOpened ? 22 : 0) + (r.feedOpened ? 22 : 0) + colN * 22;
         const m = this.openModal(560, mh);
         const x0 = m.x + 28;
         const x1 = m.x + 380;
@@ -2060,6 +2102,12 @@ export class Game extends Scene
         if (r.prepOpened)
         {
             this.text(m.c, x0, y, `웨이브 ${NEST.prep.unlockWave} 도달! 이제 출격 전에 "출발 준비"를 할 수 있어요.`, 13, '#9be36b', { shadow: 0 });
+            y += 22;
+        }
+
+        if (r.feedOpened)
+        {
+            this.text(m.c, x0, y, '첫 보스 처치! 이제 둥지에서 "먹이주기"를 할 수 있어요.', 13, '#9be36b', { shadow: 0 });
             y += 22;
         }
 

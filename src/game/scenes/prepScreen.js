@@ -6,6 +6,8 @@ import { initSound } from '../audio/sfx';
 import { SV, saveSV } from '../save';
 import { C } from './uiKit';
 import NEST from '../../data/nest.json';
+import { buffChipRow } from './feedScreen';
+import { feedOpen } from '../feed/feedLogic';
 
 // 이번 판에만 쓰이는 준비물을 둥지 골드로 산다. 항목마다 판당 1번. pick = { 항목id: true } 담은 것
 export function openPrep (scene, st, pick, opts)
@@ -13,7 +15,8 @@ export function openPrep (scene, st, pick, opts)
     const items = NEST.prep.items;
     const RH = 76;
     const MW = 760;
-    const MH = 250 + items.length * (RH + 10);
+    const BUFF_H = feedOpen() ? 64 : 0; // 먹이 버프 줄 (먹이주기가 열렸을 때만)
+    const MH = 250 + BUFF_H + items.length * (RH + 10);
 
     if (scene.modal) { scene.modal.destroy(); scene.modal = null; } // 창만 갈아 끼움 (뒤 화면은 다시 그리지 않음)
 
@@ -26,9 +29,17 @@ export function openPrep (scene, st, pick, opts)
     scene.text(c, m.x + 32, m.y + 66, '이번 판에만 쓰여요. 항목마다 한 번씩 살 수 있어요.', 14, C.mut, { shadow: 0 });
     scene.text(c, m.x + MW - 32, m.y + 30, `둥지 골드 ${SV.nestGold.toLocaleString()}`, 18, C.amb, { shadow: 0 }).setOrigin(1, 0);
 
+    // 이번 판에 쓰일 먹이 버프 (둥지에서 먹이주기로 받은 것)
+    if (BUFF_H)
+    {
+        const lt = scene.text(c, m.x + 32, m.y + 96 + 20, '먹이 버프', 15, C.cream, { shadow: 0 }).setOrigin(0, 0.5);
+
+        buffChipRow(scene, c, lt.x + lt.width + 14, m.y + 96, { maxW: MW - 64 - lt.width - 14, empty: '없음 · 둥지의 [먹이주기]에서 받을 수 있어요' });
+    }
+
     items.forEach((it, i) =>
     {
-        const y = m.y + 100 + i * (RH + 10);
+        const y = m.y + 100 + BUFF_H + i * (RH + 10);
         const on = !!pick[it.id];
         const g = scene.add.graphics();
 
