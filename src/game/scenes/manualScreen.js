@@ -1,4 +1,4 @@
-// 설명서 창: 기본 규칙 / 슬롯 심볼 / 딜러·시너지 / 성장·모프 / 확률 정보.
+// 설명서 창: 기본 규칙 / 슬롯 심볼 / 당첨 줄 / 딜러·시너지 / 성장·모프 / 확률 정보.
 // 문구는 src/data/manual.json, 숫자는 각 JSON(slot·battle·dealers·morphs·skills·waves)을 직접 읽어 채운다.
 // Game 씬의 팝업 도구(openModal·button·text)를 빌려 쓴다. 열려 있는 동안 전투는 멈춘다.
 import MANUAL from '../../data/manual.json';
@@ -140,9 +140,9 @@ export function openManual (scene, st = {})
         });
     });
 
-    const ctx = { scene, c, x: m.x + 28, y: m.y + TOP_Y + 10, w: MW - 56, h: MH - TOP_Y - 30, was, sub: st.sub || 0 };
+    const ctx = { scene, c, x: m.x + 28, y: m.y + TOP_Y + 10, w: MW - 56, h: MH - TOP_Y - 30, was, tab, sub: st.sub || 0 };
 
-    [ basicTab, symbolTab, synergyTab, growthTab, oddsTab, feedTab ][tab](ctx);
+    [ basicTab, symbolTab, linesTab, synergyTab, growthTab, oddsTab, feedTab ][tab](ctx);
 }
 
 // ---------- 기본 규칙 ----------
@@ -201,6 +201,105 @@ function symbolTab ({ scene, c, x, y, w })
     });
 
     scene.text(c, x, y + half * (ch + 6) + 6, fill(T.note), 13, MUT, { shadow: 0, wrap: w });
+}
+
+// ---------- 당첨 줄 ----------
+// 위: slot.json의 당첨 줄을 작은 5×3 격자 그림으로 전부 / 아래: 당첨·꽝 예시 (manual.json lines.examples)
+const LINE_COL = [ 0xff4f8b, 0xffc04a, 0x7dff9a, 0x6fc8ff, 0xc98bff, 0xff8a4a ];
+
+function linesTab ({ scene, c, x, y, w })
+{
+    const T = MANUAL.lines;
+    const g = scene.add.graphics();
+    const n = SLOT.lines.length;
+    const perRow = Math.ceil(n / 2);
+    const GAP = 8;
+    const bw = Math.floor((w - GAP * (perRow - 1)) / perRow);
+    const bh = 78;
+    const cw = 16;
+    const chh = 13;
+
+    const intro = scene.text(c, x, y, fill(T.intro), 14, INK, { shadow: 0, wrap: w }).setLineSpacing(3);
+
+    y += intro.height + 10;
+    scene.text(c, x, y, T.listTitle, 14, AMB, { shadow: 0 });
+    y += 24;
+
+    SLOT.lines.forEach((line, li) =>
+    {
+        const bx = x + (li % perRow) * (bw + GAP);
+        const by = y + Math.floor(li / perRow) * (bh + GAP);
+        const gx = bx + Math.round((bw - (SLOT.reels * (cw + 2) - 2)) / 2);
+        const gy = by + 26;
+        const col = LINE_COL[li % LINE_COL.length];
+
+        box(scene, c, bx, by, bw, bh);
+        scene.text(c, bx + bw / 2, by + 6, `${li + 1}번`, 13, AMB, { shadow: 0 }).setOrigin(0.5, 0);
+
+        for (let i = 0; i < SLOT.reels; i++)
+        {
+            for (let r = 0; r < SLOT.rows; r++)
+            {
+                g.fillStyle(line[i] === r ? col : 0x1a120c).fillRect(gx + i * (cw + 2), gy + r * (chh + 2), cw, chh);
+            }
+        }
+
+        // 1번 릴 칸에 시작 표시(흰 점)
+        g.fillStyle(0xffffff).fillRect(gx + cw / 2 - 2, gy + line[0] * (chh + 2) + chh / 2 - 2, 4, 4);
+    });
+    c.add(g); // 상자들 위에 그리도록 나중에 넣음
+
+    y += 2 * (bh + GAP) + 10;
+
+    // 당첨·꽝 예시
+    const ex = T.examples;
+    const EGAP = 16;
+    const ew = Math.floor((w - EGAP * (ex.length - 1)) / ex.length);
+    const sw = 44;
+    const sh = 36;
+
+    ex.forEach((e, k) =>
+    {
+        const bx = x + k * (ew + EGAP);
+        const gw = SLOT.reels * sw;
+        const gx = bx + Math.round((ew - gw) / 2);
+        const gy = y + 34;
+        const eh = 34 + SLOT.rows * sh + 50;
+        const line = SLOT.lines[e.line - 1];
+        const mark = e.win ? 0x9be36b : 0xff5a4a;
+
+        box(scene, c, bx, y, ew, eh, e.win ? 0x2f4020 : 0x40221f);
+        scene.text(c, bx + 14, y + 9, e.title, 15, e.win ? GRN : '#ff8a7a', { shadow: 0 });
+
+        const eg = scene.add.graphics();
+
+        c.add(eg);
+        eg.fillStyle(EDGE).fillRect(gx - 3, gy - 3, gw + 6, SLOT.rows * sh + 6);
+
+        e.grid.forEach((row, r) => row.forEach((k2, i) =>
+        {
+            const onLine = line[i] === r;
+            const counted = onLine && i < e.count;
+
+            eg.fillStyle(k2 === SLOT.wildSymbol ? 0x5a4520 : k2 === SLOT.eggSymbol ? 0x4a2c3a : 0x2a1f16).fillRect(gx + i * sw + 1, gy + r * sh + 1, sw - 2, sh - 2);
+            if (counted) eg.lineStyle(3, mark).strokeRect(gx + i * sw + 2.5, gy + r * sh + 2.5, sw - 5, sh - 5);
+            icon(scene, c, 'sym-' + k2, gx + i * sw + sw / 2, gy + r * sh + sh / 2, sw - 10, sh - 8);
+        }));
+
+        // 줄 긋기 (당첨이면 초록, 꽝이면 빨강 점선 느낌으로 옅게)
+        const lg = scene.add.graphics();
+
+        c.add(lg);
+        lg.lineStyle(3, mark, e.win ? 0.9 : 0.6);
+        lg.beginPath();
+        line.forEach((r, i) => (i ? lg.lineTo(gx + i * sw + sw / 2, gy + r * sh + sh / 2) : lg.moveTo(gx + sw / 2, gy + r * sh + sh / 2)));
+        lg.strokePath();
+
+        scene.text(c, bx + ew / 2, gy + SLOT.rows * sh + 8, e.text, 13, INK, { shadow: 0, wrap: ew - 24, align: 'center' }).setOrigin(0.5, 0);
+    });
+
+    y += 34 + SLOT.rows * sh + 50 + 10;
+    scene.text(c, x, y, fill(T.tip), 13, MUT, { shadow: 0, wrap: w });
 }
 
 // ---------- 딜러·시너지 ----------
@@ -279,13 +378,13 @@ function growthTab ({ scene, c, x, y, w })
 // ---------- 확률 정보 ----------
 function oddsTab (ctx)
 {
-    const { scene, c, x, y, was, sub } = ctx;
+    const { scene, c, x, y, was, tab, sub } = ctx;
 
     MANUAL.odds.subtabs.forEach((label, i) =>
     {
         const on = i === sub;
 
-        scene.button(x + i * 150, y, 142, 36, label, () => { if (!on) openManual(scene, { tab: 4, sub: i, was }); }, {
+        scene.button(x + i * 150, y, 142, 36, label, () => { if (!on) openManual(scene, { tab, sub: i, was }); }, {
             parent: c, size: 13, color: on ? '#2a1700' : INK, bg: on ? 0xe0b060 : 0x2f2419
         });
     });
