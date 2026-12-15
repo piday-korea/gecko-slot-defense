@@ -13,6 +13,7 @@ import { openManual } from './manualScreen';
 import { openPrep } from './prepScreen';
 import { buffChip } from './feedScreen';
 import { takeBuffs, groupBuffs, buffDesc, BUFF } from '../feed/feedLogic';
+import { maxSkillSlots } from '../slot/upgradeLogic';
 import { tryFullscreen, showA2hsGuide, isIOS, isStandalone } from '../screen';
 import DEALERS from '../../data/dealers.json';
 import SKILLS from '../../data/skills.json';
@@ -653,7 +654,8 @@ export class Game extends Scene
 
         this.skSlots = [];
 
-        for (let i = 0; i < SKILLS.maxSlots; i++)
+        // 칸 수는 스킬 슬롯 레벨에 따름 (Lv10이면 +1, 슬롯 강화). 판 사이에 둥지에서만 바뀌니 씬을 만들 때 한 번 정한다
+        for (let i = 0; i < maxSkillSlots(); i++)
         {
             const x = this.L.RIGHT.x + 14 + i * (size + 6);
             const c = this.add.container(x, y);
@@ -2266,33 +2268,121 @@ export class Game extends Scene
         const cw = 170;
         const w = ch.length * (cw + 10) + 50;
         const m = this.openModal(w, 340);
+        // 카드 종류별 모양 (금 = 스킬 +2레벨, 무지개 = 원하는 스킬 +3레벨, 슬롯 강화)
+        const LOOK = {
+            normal: { bg: 0x3a3046 },
+            gold: { bg: 0x6a4a10, tag: '금 카드', color: '#ffd36b' },
+            rainbow: { bg: 0x2a3a6a, tag: '무지개 카드', color: '#9ef0ff' }
+        };
 
         S.paused = true;
         this.text(m.c, m.x + 24, m.y + 22, free ? '크레 대각성! 스킬 하나 고르기' : '스킬 카드 · 하나 고르기', 23, C.amb, { big: true });
         this.text(m.c, m.x + 24, m.y + 58, `${free ? '무료로 하나 골라요.' : buffFree ? '먹이 버프로 무료예요!' : `슈퍼푸드 ${SKILLS.cardCost}개를 써요.`} 같은 스킬을 고르면 레벨이 올라요.`, 12, C.mut, { shadow: 0 });
 
-        ch.forEach((k, i) =>
+        const pay = () =>
         {
-            const K = SK[k];
-            const ex = S.sk.find((s) => s.k === k);
+            if (buffFree) S.freeCards--;
+            else if (!free) S.sf -= SKILLS.cardCost;
+            // 무료 카드는 슈퍼푸드가 줄지 않으니, 왜 그대로인지 숫자 옆에 알려 줌
+            if (free || buffFree) this.popSf('무료', '#9be36b');
+        };
+
+        ch.forEach((card, i) =>
+        {
+            const look = LOOK[card.kind];
             const bx = m.x + 25 + i * (cw + 10);
             const b = this.button(bx, m.y + 90, cw, 220, '', () =>
             {
-                if (buffFree) S.freeCards--;
-                else if (!free) S.sf -= SKILLS.cardCost;
-                // 무료 카드는 슈퍼푸드가 줄지 않으니, 왜 그대로인지 숫자 옆에 알려 줌
-                if (free || buffFree) this.popSf('무료', '#9be36b');
-                S.paused = was;
+                pay();
                 this.closeModal();
-                this.showBanner(this.battle.giveSkill(k, 1));
-            }, { parent: m.c, bg: 0x3a3046 });
+
+                // 무지개: 값은 냈고, 이어서 올릴 스킬을 고른다
+                if (card.kind === 'rainbow') { this.openRainbow(card.n, was); return; }
+
+                S.paused = was;
+                if (card.kind === 'gold') sfx.lvl();
+                this.showBanner(this.battle.giveSkill(card.k, card.n));
+            }, { parent: m.c, bg: look.bg });
+
+            if (look.tag)
+            {
+                const gl = this.add.graphics();
+
+                gl.lineStyle(3, parseInt(look.color.slice(1), 16)).strokeRect(2, 2, cw - 4, 216);
+                b.c.add(gl);
+            }
+
+            if (card.kind === 'rainbow')
+            {
+                b.c.add([
+                    this.add.text(cw / 2, 30, '★', { fontFamily: FONT, fontSize: '40px', color: look.color }).setOrigin(0.5, 0),
+                    this.add.text(cw / 2, 90, look.tag, { fontFamily: FONT, fontSize: '15px', color: look.color }).setOrigin(0.5, 0),
+                    this.add.text(cw / 2, 124, `원하는 스킬을 골라\n+${card.n}레벨`, { fontFamily: FONT, fontSize: '13px', color: C.ink, align: 'center', lineSpacing: 3 }).setOrigin(0.5, 0)
+                ]);
+
+                return;
+            }
+
+            const K = SK[card.k];
+            const ex = S.sk.find((s) => s.k === card.k);
+            const lvTxt = K.ult ? (ex ? '이미 있음' : '궁극기') : ex ? `Lv.${ex.lv} → ${Math.min(SKILLS.maxLevel, ex.lv + card.n)}` : (card.n > 1 ? `새 스킬 Lv.${card.n}` : '새 스킬');
 
             b.c.add([
-                this.add.image(cw / 2, 40, 'skill-' + k).setScale(3),
+                this.add.image(cw / 2, 40, 'skill-' + card.k).setScale(3),
                 this.add.text(cw / 2, 76, K.name, { fontFamily: FONT, fontSize: '15px', color: C.amb }).setOrigin(0.5, 0),
-                this.add.text(cw / 2, 100, ex ? `Lv.${ex.lv} → ${Math.min(SKILLS.maxLevel, ex.lv + 1)}` : '새 스킬', { fontFamily: FONT, fontSize: '13px', color: C.ink }).setOrigin(0.5, 0),
+                this.add.text(cw / 2, 100, lvTxt, { fontFamily: FONT, fontSize: '13px', color: C.ink }).setOrigin(0.5, 0),
                 this.add.text(cw / 2, 124, K.tip, { fontFamily: FONT, fontSize: '12px', color: C.mut, align: 'center', lineSpacing: 3, wordWrap: { width: cw - 16, useAdvancedWrap: true } }).setOrigin(0.5, 0)
             ]);
+            if (look.tag) b.c.add(this.add.text(cw / 2, 194, `${look.tag} · +${card.n}레벨`, { fontFamily: FONT, fontSize: '13px', color: look.color }).setOrigin(0.5, 0));
+        });
+    }
+
+    // 무지개 카드: 올릴 스킬 고르기 (궁극기는 레벨이 없어 빼고, 이미 최고 레벨인 스킬도 뺌). 값은 이미 냈다
+    openRainbow (n, was)
+    {
+        const S = this.S;
+        const pool = this.battle.cardPool();
+        const list = Object.keys(pool).filter((k) =>
+        {
+            const ex = S.sk.find((s) => s.k === k);
+
+            return !SK[k].ult && !(ex && ex.lv >= SKILLS.maxLevel);
+        });
+
+        if (!list.length)
+        {
+            S.paused = was;
+            S.food += SKILLS.foodDiscardNew;
+            this.showBanner(`올릴 스킬이 없어요 · 먹이 +${SKILLS.foodDiscardNew}`);
+
+            return;
+        }
+
+        const bw = 300;
+        const bh = 64;
+        const cols = list.length > 3 ? 2 : 1;
+        const rows = Math.ceil(list.length / cols);
+        const w = cols * (bw + 12) + 36;
+        const m = this.openModal(w, 110 + rows * (bh + 10));
+
+        S.paused = true;
+        this.text(m.c, m.x + 24, m.y + 22, `무지개 카드 · 스킬 +${n}레벨`, 23, '#9ef0ff', { big: true });
+        this.text(m.c, m.x + 24, m.y + 58, '올리고 싶은 스킬을 하나 골라요. 없는 스킬이면 새로 얻어요.', 12, C.mut, { shadow: 0 });
+
+        list.forEach((k, i) =>
+        {
+            const ex = S.sk.find((s) => s.k === k);
+            const label = `${SK[k].name}  ${ex ? `Lv.${ex.lv} → ${Math.min(SKILLS.maxLevel, ex.lv + n)}` : `새 스킬 Lv.${Math.min(SKILLS.maxLevel, n)}`}`;
+            const x = m.x + 24 + (i % cols) * (bw + 12);
+            const y = m.y + 90 + Math.floor(i / cols) * (bh + 10);
+
+            this.button(x, y, bw, bh, label, () =>
+            {
+                S.paused = was;
+                this.closeModal();
+                sfx.lvl();
+                this.showBanner(this.battle.giveSkill(k, n));
+            }, { parent: m.c, size: 15, bg: 0x2a3a6a });
         });
     }
 

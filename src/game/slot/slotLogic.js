@@ -1,7 +1,9 @@
 // 슬롯 규칙: 릴 결과 만들기 → 당첨 찾기 → 보상 정하기.
 // 화면과 상관없는 계산만 있다. 숫자(확률·당첨표)는 전부 src/data/slot.json에서 읽는다.
 // v4 프로토타입(prototype/gecko-slot-defense-v4-landscape.html)의 genGrid / evalGrid / resolve와 같은 규칙이다.
+// 전설 심볼 비중과 계열 안 소환 비중은 딜러 슬롯 레벨에 따른다(슬롯 강화, upgradeLogic.js).
 import SLOT from '../../data/slot.json';
+import { symbolWeights, summonTable } from './upgradeLogic';
 
 const WILD = SLOT.wildSymbol;
 const EGG = SLOT.eggSymbol;
@@ -33,11 +35,12 @@ function pickWeighted (table, rng, skip)
 export function genGrid (rng = Math.random)
 {
     const grid = [];
+    const table = symbolWeights();
 
     for (let i = 0; i < SLOT.reels; i++)
     {
         const noWild = (k) => k === WILD && SLOT.wildBlockedReels.includes(i);
-        const pick = (skip) => pickWeighted(SLOT.symbols, rng, skip);
+        const pick = (skip) => pickWeighted(table, rng, skip);
         let col = [];
 
         for (let r = 0; r < SLOT.rows; r++) col.push(pick(noWild));
@@ -116,10 +119,10 @@ export function evalGrid (grid)
     };
 }
 
-// 계열 안에서 소환될 종류 뽑기
+// 계열 안에서 소환될 종류 뽑기 (딜러 슬롯 레벨의 등급 배수·잠금 적용)
 function pickSpecies (family, rng)
 {
-    const list = SLOT.summon[family];
+    const list = summonTable(family);
     const table = {};
 
     list.forEach((s, i) => { table[i] = s; });
@@ -207,6 +210,6 @@ export const symbolLabel = (k) => SLOT.symbols[k].short || SLOT.symbols[k].name;
 
 // 연출용: 돌아가는 동안 지나가는 아무 심볼 하나
 export const randomSymbol = (reel, rng = Math.random) =>
-    pickWeighted(SLOT.symbols, rng, (k) => k === WILD && SLOT.wildBlockedReels.includes(reel));
+    pickWeighted(symbolWeights(), rng, (k) => k === WILD && SLOT.wildBlockedReels.includes(reel));
 
 export { SLOT };
