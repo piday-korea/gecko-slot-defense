@@ -1,8 +1,8 @@
 {
-  "_설명": "설명서 창의 문구. 숫자는 직접 쓰지 않고 {자리표시}로 적는다. {slot.spinCost.base}처럼 쓰면 그 JSON의 값, {pct:dealers.synergy.family2}는 배수를 +%로(1.15 → 15), {down:dealers.synergy.asSkillCooldown}는 줄어드는 %로(0.8 → 20), {per:slot.stackChance}는 0~1을 %로(0.55 → 55). 쓸 수 있는 이름: slot, battle, dealers, morphs, skills, waves, nest, collection, feed",
+  "_설명": "설명서 창의 문구. 숫자는 직접 쓰지 않고 {자리표시}로 적는다. {slot.spinCost.base}처럼 쓰면 그 JSON의 값, {pct:dealers.synergy.family2}는 배수를 +%로(1.15 → 15), {down:dealers.synergy.asSkillCooldown}는 줄어드는 %로(0.8 → 20), {per:slot.stackChance}는 0~1을 %로(0.55 → 55). 쓸 수 있는 이름: slot, battle, dealers, morphs, skills, waves, nest, collection, feed, enemies",
 
   "title": "설명서",
-  "tabs": ["기본 규칙", "슬롯 심볼", "당첨 줄", "딜러·시너지", "성장·모프", "확률 정보", "먹이주기"],
+  "tabs": ["기본 규칙", "슬롯 심볼", "당첨 줄", "딜러·시너지", "성장·모프", "확률 정보", "먹이주기", "벌레"],
 
   "basic": {
     "flow": [
@@ -122,5 +122,23 @@
       "지금 걸린 버프는 둥지, 출발 준비 창, 게임 화면 오른쪽 위에 보여요. 게임 화면에서 버프를 누르면 설명이 떠요."
     ],
     "buffsTitle": "버프 종류와 확률"
+  },
+
+  "_bugs": "벌레 탭(기획서 4장·10.6). 스테이지별 한 칸. text = 벌레별 설명(없으면 enemies.json의 desc), 숫자는 enemies.json 자리표시. stageNote = 스테이지 이름 옆 문구",
+  "bugs": {
+    "intro": "머리 위 작은 기호가 특수 능력이에요: 방패 = 갑옷, 날개 = 비행, 초록 화살 = 점프, 분홍 하트 = 되살아남, 보라 점 = 떼, 왕관 = 소환, 노란 × = 분열, 흰 그물 = 거미줄. 처음 만난 벌레는 화면 위에 한 번 안내가 떠요.",
+    "stageNote": { "forest": "지금 나와요", "desert": "다음 스테이지에서 나와요", "cave": "다음 스테이지에서 나와요" },
+    "text": {
+      "hop": "{enemies.hop.hop.every}초마다 앞으로 크게 점프해요. 대응: 가고일 붙잡기, 기절",
+      "meal": "갑옷: 한 방마다 피해 -{enemies.meal.armor}. 토케이(갑옷 무시)·독·한 방이 큰 딜러로",
+      "wasp": "날아다녀서 근접 딜러(도마뱀·전설 계열)가 못 때려요. 원거리 딜러·크레 혀로",
+      "cav": "{enemies.cav.hop.every}초마다 점프, 점프 중에는 어떤 공격도 안 맞아요. 범위 피해로",
+      "roach": "잡아도 {per:enemies.roach.revive.chance}% 확률로 체력 {per:enemies.roach.revive.hp}%로 한 번 되살아나요. 독·연사로",
+      "spid": "한 번에 {enemies.spid.swarm}마리씩 떼로 와요. 범위 피해·속눈썹 반짝임으로",
+      "rhino": "보스 · 갑옷 -{enemies.rhino.armor}, 체력이 {per:enemies.rhino.charge.below}% 이하가 되면 {enemies.rhino.charge.seconds}초 동안 속도 ×{enemies.rhino.charge.mult} 돌진. 토케이·기절로",
+      "queen": "큰 보스 · 비행, {enemies.queen.summon.every}초마다 말벌 {enemies.queen.summon.count}마리를 불러요. 원거리·범위 피해로",
+      "centi": "보스 · 체력 {per:enemies.centi.split.at}%에서 두 마리로 갈라져요(각각 {per:enemies.centi.split.each}%). 범위 피해로",
+      "widow": "큰 보스 · {enemies.widow.web.every}초마다 가장 가까운 딜러를 {enemies.widow.web.seconds}초 묶고 새끼거미 {enemies.widow.web.count}마리를 불러요. 딜러를 흩어 놓거나 꼬리 자르기로"
+    }
   }
 }

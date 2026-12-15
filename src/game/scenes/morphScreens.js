@@ -1,11 +1,12 @@
-// 모프 화면: 모프 슬롯(세 번째 슬롯), 도감(모프·딜러), 확률 공개, 교체 확인.
+// 모프 화면: 모프 슬롯(세 번째 슬롯), 도감(모프·딜러·벌레), 확률 공개, 교체 확인.
 // Game 씬의 팝업 도구(openModal·button·text·panel)와 잭팟 연출(jackpot)을 그대로 빌려 쓴다.
 // 규칙(확률·슈퍼푸드·교체)은 morph/morphLogic.js, 숫자는 src/data/morphs.json.
 import { FONT } from '../fonts';
 import { sfx, startTick, stopTick } from '../audio/sfx';
 import { SV, stageName } from '../save';
 import { morphKey, morphSilKey } from '../art/morphArt';
-import { DL, speciesName, dealerStats } from '../battle/battle';
+import { DL, EN, BUG_IDS, speciesName, dealerStats } from '../battle/battle';
+import STAGES from '../../data/stages.json';
 import DEALERS from '../../data/dealers.json';
 import {
     GRADES, GRADE, MORPH, SPIN_COST, morphName, gradeOf, morphsOfGrade, randomFace,
@@ -324,9 +325,9 @@ function openSwapConfirm (scene, id, back, cancel)
 }
 
 // ---------- 도감 ----------
-// 탭 두 개: 모프(얻은 모프, SV.dex) / 딜러(뽑아 본 보조 딜러, SV.seenDl)
+// 탭 세 개: 모프(얻은 모프, SV.dex) / 딜러(뽑아 본 보조 딜러, SV.seenDl) / 벌레(만난 벌레, SV.seenBug)
 // opts.canSwap: 교체 버튼을 보여 줄지(판과 판 사이에서만), opts.back: 돌아갈 화면(없으면 팝업 닫기)
-// opts.tab: 'morph' | 'dealer'. opts.was: 판 중에 열었을 때 열기 전의 멈춤 상태(탭을 바꿔도 이어 감)
+// opts.tab: 'morph' | 'dealer' | 'bug'. opts.was: 판 중에 열었을 때 열기 전의 멈춤 상태(탭을 바꿔도 이어 감)
 export function openDex (scene, opts = {})
 {
     const S = scene.S;
@@ -342,11 +343,12 @@ export function openDex (scene, opts = {})
     const c = m.c;
     const gotM = Object.keys(SV.dex).filter((k) => MORPH[k]).length;
     const gotD = Object.keys(DL).filter((k) => SV.seenDl[k]).length;
+    const gotB = BUG_IDS.filter((k) => k in SV.seenBug).length;
 
     if (fromRun) S.paused = true;
 
     scene.text(c, m.x + 28, m.y + 20, '도감', 24, AMB, { big: true });
-    scene.text(c, m.x + 110, m.y + 28, `수집률 · 모프 ${gotM}/${Object.keys(MORPH).length} · 딜러 ${gotD}/${Object.keys(DL).length}`, 15, INK, { shadow: 0 });
+    scene.text(c, m.x + 110, m.y + 28, `수집률 · 모프 ${gotM}/${Object.keys(MORPH).length} · 딜러 ${gotD}/${Object.keys(DL).length} · 벌레 ${gotB}/${BUG_IDS.length}`, 15, INK, { shadow: 0 });
 
     const close = () =>
     {
@@ -356,20 +358,22 @@ export function openDex (scene, opts = {})
     const go = (t) => openDex(scene, { ...opts, tab: t, was: fromRun ? was : undefined });
 
     // 탭 버튼 (고른 탭은 밝은 색)
-    [ [ 'morph', `모프 ${gotM}/${Object.keys(MORPH).length}` ], [ 'dealer', `딜러 ${gotD}/${Object.keys(DL).length}` ] ].forEach(([ id, label ], i) =>
+    [ [ 'morph', `모프 ${gotM}/${Object.keys(MORPH).length}` ], [ 'dealer', `딜러 ${gotD}/${Object.keys(DL).length}` ], [ 'bug', `벌레 ${gotB}/${BUG_IDS.length}` ] ].forEach(([ id, label ], i) =>
     {
         const on = id === tab;
 
-        scene.button(m.x + 28 + i * 168, m.y + 58, 160, 42, label, () => { if (!on) go(id); }, {
+        scene.button(m.x + 28 + i * 116, m.y + 58, 110, 42, label, () => { if (!on) go(id); }, {
             parent: c, size: 15, color: on ? '#2a1700' : INK, bg: on ? 0xffc04a : 0x3b2c20
         });
     });
 
     if (tab === 'morph') dexMorphs(scene, m, opts);
-    else dexDealers(scene, m, MW);
+    else if (tab === 'dealer') dexDealers(scene, m, MW);
+    else dexBugs(scene, m, MW);
 
     const note = tab === 'dealer'
         ? '슬롯에서 한 번이라도 뽑은 딜러가 기록돼요.'
+        : tab === 'bug' ? '전장에서 한 번이라도 만난 벌레가 기록돼요. 사막·동굴 벌레는 그 스테이지에서 만나요.'
         : fromRun ? '모프 교체는 둥지의 도감에서 할 수 있어요.' : '얻은 모프는 언제든 다시 고를 수 있어요(멈춰 둔 레벨부터 이어서).';
 
     scene.text(c, m.x + 28, m.y + MH - 44, note, 13, MUT, { shadow: 0 });
@@ -497,6 +501,56 @@ function dexDealers (scene, m, MW)
         scene.text(c, x + 92 + gt.width + 6, y + 51, `${n}번 뽑음`, 11, MUT, { shadow: 0 });
         scene.text(c, x + 10, y + 74, stat, 12, INK, { shadow: 0, wrap: CW - 20 });
         scene.text(c, x + 10, y + 92, special.length ? special.join(' · ') : D.tip, 11, special.length ? '#ffd9a0' : MUT, { shadow: 0, wrap: CW - 20 }).setLineSpacing(1);
+    });
+}
+
+// 벌레 탭: 숲·사막·동굴 벌레 카드 (4칸씩). 만난 벌레는 그림·이름·스테이지·능력치·특징·잡은 수, 아니면 실루엣+"???"
+function dexBugs (scene, m, MW)
+{
+    const c = m.c;
+    const cols = 4;
+    const GAP = 10;
+    const CW = Math.floor((MW - 56 - GAP * (cols - 1)) / cols);
+    const CH = 126;
+    const stageOf = (id) => STAGES.stages.find((st) => st.id === id) || { name: id, color: '#555555' };
+
+    BUG_IDS.forEach((id, i) =>
+    {
+        const T = EN[id];
+        const met = id in SV.seenBug;
+        const st = stageOf(T.stage);
+        const x = m.x + 28 + (i % cols) * (CW + GAP);
+        const y = m.y + 112 + Math.floor(i / cols) * (CH + 6);
+        const g = scene.add.graphics();
+
+        g.fillStyle(EDGE).fillRect(x, y, CW, CH);
+        g.fillStyle(met ? 0x3b2c20 : 0x241b14).fillRect(x + 3, y + 3, CW - 6, CH - 6);
+        g.fillStyle(num(st.color)).fillRect(x + 3, y + 3, 4, CH - 6); // 스테이지 색 띠
+        c.add(g);
+
+        const img = scene.add.image(x + 48, y + 40, (met ? 'bugd-' : 'bugsil-') + id);
+
+        img.setScale(Math.min(76 / img.width, 52 / img.height));
+        c.add(img);
+
+        const tag = scene.add.text(x + 14, y + 70, T.boss ? `${st.name} · 보스` : st.name, {
+            fontFamily: FONT, fontSize: '11px', color: '#1a120c', backgroundColor: T.boss ? '#ff8a6a' : st.color, padding: { x: 4, y: 1 }
+        });
+
+        c.add(tag);
+
+        if (!met)
+        {
+            scene.text(c, x + 96, y + 12, '???', 16, '#6b5a48', { shadow: 0 });
+            scene.text(c, x + 96, y + 38, '아직 못 만났어요', 12, '#6b5a48', { shadow: 0, wrap: CW - 106 });
+
+            return;
+        }
+
+        scene.text(c, x + 96, y + 10, T.name, 15, AMB, { shadow: 0 });
+        scene.text(c, x + 96, y + 32, `체력 ${T.hp} · 속도 ${T.speed}`, 12, INK, { shadow: 0 });
+        scene.text(c, x + 96, y + 50, `골드 ${T.gold} · 잡은 수 ${SV.seenBug[id] || 0}`, 11, MUT, { shadow: 0 });
+        scene.text(c, x + 14, y + 92, T.desc, 11, T.mark ? '#ffd9a0' : MUT, { shadow: 0, wrap: CW - 24 }).setLineSpacing(1);
     });
 }
 

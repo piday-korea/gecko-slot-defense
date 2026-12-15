@@ -25,13 +25,35 @@ const BUG = {
   mw:[".hbsbsbsbs.","hbbbbbbbbbb",".bbbbbbbbb.",".l.l.l.l..."],
   silk:["...bbsbbsbb.",".hbbsbbsbbsb","hhbbsbbsbbsb","hhbbsbbsbbsb",".bbbsbbsbbb.","..l.l..l.l.."],
   stag:["jj..................",".jj.................","..jhhhh.............","..hhhhhhbbbbbbbbb...",".jhhhkhhbbbsbbbbbbb.","jj.hhhhhbbbbbbbbbbbb","j...hhhbbbbbsbbbbbb.",".....hbbbbbbbbbbbb..","......l..l...l..l...",".....l..l...l..l...."],
-  man:["...a............","..a.............","..hhh...........",".hkhhr..........","..hh.r..........","....rr.bbb......","...r..bbbbbbbbbb","..r..bbbbbbbbbbbb",".....l..l...l...","....l..l...l...."]
+  man:["...a............","..a.............","..hhh...........",".hkhhr..........","..hh.r..........","....rr.bbb......","...r..bbbbbbbbbb","..r..bbbbbbbbbbbb",".....l..l...l...","....l..l...l...."],
+  // 새 벌레 10종 (기획서 10.6). 머리가 왼쪽(둥지 쪽). 보스 4종은 BOSS_BUGS로 2배 크기
+  hop:["a.............",".a.....gg.....","..hhbbbbbggg..",".hkhbbsbbbbbbw","..hhbbbbbbbbb.","...l.l........","..l...l.......","........g..g..",".......g....g."],
+  meal:["...hbbbbbb..","a.hbswbbswb.","ahkbbbbbbbbb",".hbsbbsbbsb.","..bbbbbbbbb.","..l.l..l.l..",".l..l.l..l.."],
+  wasp:[".....vvv.....","a...vvvvv....",".hh..vvv.....","hkhbbsbbsbbt.",".hhbbsbbsbbtt","..l.l..l.....",".l..l.l......"],
+  cav:["aaa...........","...aa..bbbb...","....hbbbsbbbb.","...hkbbsbbbbbb","....hbbbbbbbb.","....l..l.l..l.","...l..l...l..l"],
+  roach:["aa..........","..ahbbbbbbb.",".hkbbwbbbbbb","..hbbbbbbbb.","..l.l..l.l..",".l..l.l..l.."],
+  spid:["l.l..l.l",".lbbbbl.","kkbbsbb.",".lbbbbl.","l.l..l.l"],
+  rhino:["jj..................",".jj.................","..jj....j...........","..jhhh.jj...........",".hkhhhhhbbbbbbbbbb..","..hhhhbbbbwbbbbbbbb.","...hhbbbbbbbbbbbbbbb",".....bbbsbbbbsbbbbb.","......l..l...l..l...",".....l..l...l..l...."],
+  queen:["..c.c.....vvvv....","..ccc....vvvvvv...",".........vvvvvv...","a.hhh...vvvvv.....",".hkhhbbsbbsbbsb...","..hhhbbsbbsbbsbbt.","...h.bbsbbsbbsbbtt","......bbsbbsbbb...",".....l..l..l......","....l..l..l......."],
+  centi:["aa......................","..ajj...................",".hhkhsbbsbbsbbsbbsbbsbbt","jhhhhsbbsbbsbbsbbsbbsbbt","..l.l.l.l.l.l.l.l.l.l.l.",".l.l.l.l.l.l.l.l.l.l.l.."],
+  widow:["..l...l....l...l..","...l...l..l...l...","l...l.bbbbbb.l...l",".l..kbbbbbbbbl..l.","..lkkbbbrrbbbbl...","...hhbbbrrbbbbb...","..lhhbbbbbbbbbl...",".l..l.bbbbbb.l..l.","l..l...l..l...l..l"]
 };
 BUG.gold=BUG.cri;
 const BPAL = {
   cri:{a:'#3a2614',h:'#3d2a17',b:'#9a7040',w:'#c49a60',l:'#2a1a0e'},gold:{a:'#7a5a00',h:'#c99a1a',b:'#ffd23f',w:'#fff2a0',l:'#7a5a00'},
   mw:{h:'#8a5a1a',b:'#e8b84e',s:'#b98a2a',l:'#8a5a1a'},silk:{b:'#f6f0e0',s:'#d6c9a8',h:'#cdb48a',l:'#b8a888'},
-  stag:{j:'#8a5a30',h:'#4a2c1a',k:'#ff3b3b',b:'#2e1a10',s:'#4d2e1c',l:'#1a0e08'},man:{a:'#3f7a2a',h:'#7fd05a',k:'#ff3b3b',r:'#a6ee7a',b:'#5aa83a',l:'#3f7a2a'}
+  stag:{j:'#8a5a30',h:'#4a2c1a',k:'#ff3b3b',b:'#2e1a10',s:'#4d2e1c',l:'#1a0e08'},man:{a:'#3f7a2a',h:'#7fd05a',k:'#ff3b3b',r:'#a6ee7a',b:'#5aa83a',l:'#3f7a2a'},
+  // 새 벌레: 서로 헷갈리지 않게 몸 색을 모두 다르게 (연두·검회색·노랑검정·연갈색·적갈색·보라·남색·주황·빨강·검정빨강)
+  hop:{a:'#3f6a1a',h:'#8fd04a',k:'#111',b:'#6fb83a',s:'#a6e06a',g:'#4f8a2a',w:'#c8f08a',l:'#3f6a1a'},
+  meal:{a:'#2a2018',h:'#3a2a1e',k:'#ff9a3a',b:'#2e2520',s:'#4a3d34',w:'#aab0bc',l:'#1a120c'},
+  wasp:{a:'#2a1a00',h:'#2a2010',k:'#ff3b3b',b:'#ffd23f',s:'#1a1408',v:'#d8f0ff',t:'#1a1408',l:'#2a1a00'},
+  cav:{a:'#c8a878',h:'#8a6a48',k:'#111',b:'#a07850',s:'#c89a68',l:'#6a4a30'},
+  roach:{a:'#5a2a10',h:'#3a1a0a',k:'#ffcc66',b:'#8a3a1a',w:'#d08a5a',l:'#3a1a0a'},
+  spid:{b:'#7a4ab0',s:'#c890ff',k:'#ff3b3b',l:'#3a2050'},
+  rhino:{j:'#3a4a8a',h:'#22285a',k:'#ffd23f',b:'#2a3470',w:'#7a8ad0',s:'#3e4a90',l:'#151a3a'},
+  queen:{c:'#ffe14a',v:'#e8f6ff',a:'#2a1a00',h:'#3a2200',k:'#ff3b3b',b:'#ff9a2a',s:'#2a1400',t:'#2a1400',l:'#2a1400'},
+  centi:{a:'#ffb060',j:'#ffd23f',h:'#3a0a08',k:'#ffd23f',b:'#c8301e',s:'#5a120c',t:'#ffb060',l:'#ff8a3a'},
+  widow:{l:'#5a4a6a',b:'#3a2e48',r:'#ff2a2a',k:'#ff3b3b',h:'#4a3c5a'}
 };
 
 // 캔버스에 도트 그림 그리기 (외곽선 포함). sc = 한 픽셀 크기, flip = 좌우 뒤집기
@@ -95,7 +117,7 @@ function bakeField ()
 export const legs2=rows=>rows.map(r=>/^[.d]+$/.test(r)&&r.includes('d')?'.'+r.slice(0,-1):r);
 const shiftLegs=rows=>rows.map(r=>/^[.l]+$/.test(r)?'.'+r.slice(0,-1):r);
 export const noTail=r=>r.map(s=>s.replace(/t/g,'.'));
-const BOSS_BUGS = ['stag', 'man'];
+export const BOSS_BUGS = ['stag', 'man', 'rhino', 'queen', 'centi', 'widow'];
 
 // 곤충이 죽을 때 튀는 조각 색
 export const bugColor = (k) => BPAL[k].b;
@@ -128,7 +150,7 @@ function buffIcon(kind,color){const c=document.createElement('canvas');c.width=c
 
 // 슬롯 심볼(sym-키), 파충류 종류(rep-키), 전장 배경(field-bg) 텍스처를 등록한다.
 // 전장용: 딜러(dl-키-0/1), 곤충(bug-키-0/1), 사냥 보너스용 뒤집힌 곤충(bugr-키),
-// 꼬리 미끼(tail). 크레(모프·성장 단계별)는 art/morphArt.js가 등록한다, 스킬 아이콘(skill-키), 먹이 버프 아이콘(buff-버프id)
+// 벌레 도감 그림(bugd-키)·실루엣(bugsil-키), 꼬리 미끼(tail). 크레(모프·성장 단계별)는 art/morphArt.js가 등록한다, 스킬 아이콘(skill-키), 먹이 버프 아이콘(buff-버프id)
 export function registerTextures (scene)
 {
   const add = (key, canvas) => { if (!scene.textures.exists(key)) scene.textures.addCanvas(key, canvas); };
@@ -147,6 +169,8 @@ export function registerTextures (scene)
   for (const k in DL) { const r = SPRITES[DL[k].sp]; add(`dl-${k}-0`, sprite(r, DL[k].p)); add(`dl-${k}-1`, sprite(legs2(r), DL[k].p)); }
   for (const k in BUG) { const sc = BOSS_BUGS.includes(k) ? 2 : 1; add(`bug-${k}-0`, sprite(BUG[k], BPAL[k], sc)); add(`bug-${k}-1`, sprite(shiftLegs(BUG[k]), BPAL[k], sc)); }
   for (const k of ['cri', 'mw', 'silk', 'gold', 'man']) add('bugr-' + k, sprite(BUG[k], BPAL[k], 1, true));
+  // 벌레 도감·설명서용 큰 그림(bugd-키)과 아직 못 만난 벌레의 검은 실루엣(bugsil-키)
+  for (const k in BUG) { const sc = BOSS_BUGS.includes(k) ? 2 : 3; add('bugd-' + k, sprite(BUG[k], BPAL[k], sc)); add('bugsil-' + k, sprite(BUG[k], Object.fromEntries(Object.keys(BPAL[k]).map((c) => [ c, '#05030a' ])), sc)); }
   add('tail', sprite(["tt....","..ttt.","....tt"], { t: '#a06c36' }, 2));
   for (const k in SKILL_COLOR) add('skill-' + k, skillIcon(k));
   const gradeColor = Object.fromEntries(FEED.grades.map((g) => [ g.id, g.color ]));

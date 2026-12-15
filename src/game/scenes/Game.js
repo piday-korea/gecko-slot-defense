@@ -38,6 +38,17 @@ const BAR_H = 66;
 const AUTO_W = 100; // 자동 스킬 버튼 폭
 const QUIT_W = 190; // 무한 모드 [그만하기 · 정산] 버튼 (손가락으로 누르기 쉽게)
 const QUIT_H = 56;
+// 벌레 특수 능력 표시(enemies.json mark): 전장 픽셀로 그리는 작은 기호. '#' = 칠하는 칸
+const MARK = {
+    armor: { c: '#c8ccd6', r: [ '###', '###', '.#.' ] }, // 방패
+    fly: { c: '#bfe6ff', r: [ '#.#', '###' ] }, // 날개
+    hop: { c: '#9be36b', r: [ '.#.', '#.#', '.#.', '#.#' ] }, // 위로 겹화살
+    revive: { c: '#ff8fc0', r: [ '#.#', '###', '.#.' ] }, // 하트
+    swarm: { c: '#c890ff', r: [ '#.#.#' ] }, // 점 3개
+    summon: { c: '#ffe14a', r: [ '#.#.#', '#####' ] }, // 왕관
+    split: { c: '#ffd23f', r: [ '#.#', '.#.', '#.#' ] }, // 가위표
+    web: { c: '#f2f2f2', r: [ '#.#.#', '.###.', '##.##', '.###.', '#.#.#' ] } // 거미줄
+};
 
 const S = Math.round(96 * SLOT_K); // 심볼 한 칸 높이
 const SYM_H = S; // (전투 상태도 S라고 부르는 곳에서 쓰는 같은 값)
@@ -197,6 +208,7 @@ export class Game extends Scene
             openReplace: (k, lv) => this.openReplace(k, lv),
             onEnd: (r) => this.showEnd(r),
             autoCast: (i) => this.flashSkill(i),
+            newBug: (t) => this.newBug(t),
             endlessChoice: () => this.openEndlessChoice(),
             size: (t) => { const img = this.textures.get(`bug-${t}-0`).getSourceImage(); return { w: img.width, h: img.height }; },
             bugColor: (t) => bugColor(t)
@@ -279,6 +291,13 @@ export class Game extends Scene
             this.S.wave = ENDLESS.testStartWave;
             this.S.gold = ENDLESS.testGold;
             this.time.delayedCall(400, () => this.showBanner(`확인용: 웨이브 ${ENDLESS.testStartWave + 1}부터`));
+        }
+
+        // 확인용 ?test=bugs: 숲 웨이브에 새 벌레가 섞임 (waves.json testBugs, 시작 골드도 그 값으로)
+        if (TEST.bugs)
+        {
+            this.S.gold = Math.max(this.S.gold, WAVES.testBugs.testGold);
+            this.time.delayedCall(400, () => this.showBanner('확인용: 새 벌레가 섞여 나와요'));
         }
 
         this.sfShown = null; // 새 판 시작 숫자에는 +N을 띄우지 않음
@@ -651,6 +670,71 @@ export class Game extends Scene
         // 가운데 알림 글자 (v4 banner)
         this.banner = this.text(this.over, this.L.SX + this.L.SW / 2, this.L.SY + this.L.SH * 0.4, '', 30, '#ffffff', { big: true, shadow: 3, align: 'center' })
             .setOrigin(0.5).setAlpha(0);
+
+        // 처음 보는 벌레 안내 띠 (전장 위쪽, 가운데 알림 글자와 겹치지 않게)
+        this.bugNote = this.add.container(0, 0).setAlpha(0);
+        this.over.add(this.bugNote);
+        this.bugQ = [];
+        this.bugNoteOn = false;
+        this.placeBugNote();
+    }
+
+    placeBugNote ()
+    {
+        this.bugNote.setPosition(this.L.SX + Math.round(this.L.SW / 2), this.L.SY + Math.round(this.L.SH * 0.2));
+    }
+
+    // 처음 만난 벌레: "새 벌레: 이름 - 특징"을 한 번만 띄움 (한꺼번에 여럿이면 차례로)
+    newBug (t)
+    {
+        this.bugQ.push(t);
+        if (!this.bugNoteOn) this.nextBugNote();
+    }
+
+    nextBugNote ()
+    {
+        const t = this.bugQ.shift();
+        const c = this.bugNote;
+
+        if (!t)
+        {
+            this.bugNoteOn = false;
+
+            return;
+        }
+
+        this.bugNoteOn = true;
+        c.removeAll(true);
+
+        const T = EN[t];
+        const txt = this.text(c, 0, 0, `새 벌레: ${T.name} - ${T.desc}`, 18, '#fff6d8', { shadow: 2, wrap: this.L.SW - 140 }).setOrigin(0, 0.5);
+        const img = this.add.image(0, 0, 'bugd-' + t);
+
+        img.setScale(Math.min(52 / img.width, 34 / img.height));
+
+        const iw = img.displayWidth;
+        const w = Math.round(iw + txt.width + 44);
+        const h = Math.max(48, Math.round(txt.height + 16));
+        const g = this.add.graphics();
+
+        g.fillStyle(0x0b0705, 0.92).fillRect(-w / 2, -h / 2, w, h);
+        g.lineStyle(2, EN[t].boss ? 0xff5a4a : 0xffc04a).strokeRect(-w / 2, -h / 2, w, h);
+        img.setPosition(-w / 2 + 14 + iw / 2, 0);
+        txt.setPosition(-w / 2 + 14 + iw + 12, 0);
+        c.add([ g, img ]);
+        c.bringToTop(txt);
+
+        this.tweens.killTweensOf(c);
+        c.setAlpha(0);
+        this.tweens.chain({
+            targets: c,
+            tweens: [
+                { alpha: 1, duration: 200 },
+                { alpha: 1, duration: 2600 },
+                { alpha: 0, duration: 300 }
+            ],
+            onComplete: () => this.nextBugNote()
+        });
     }
 
     // 전장 판과 아래 막대 판 그리기 (가로가 바뀌면 다시 그림)
@@ -834,6 +918,7 @@ export class Game extends Scene
         this.synRow.setPosition(L.SX, L.SY + L.SH + 6);
         this.synSig = null;
         this.banner.setPosition(L.SX + L.SW / 2, L.SY + L.SH * 0.4);
+        this.placeBugNote();
         this.placeBuffs();
         this.infoSig = null; // 정보 카드는 다음 갱신 때 새 자리에 다시 만든다
         this.placeBarButtons();
@@ -1529,18 +1614,50 @@ export class Game extends Scene
             }
 
             if (S.sel === d && D.range) R(go, '#ffc04a88', COLX[d.c], LANE[d.r] + 2, Math.min(FW, D.range), 1);
+
+            // 왕거미 거미줄에 묶임: 흰 그물 + 남은 시간 막대
+            if (d.webT > 0)
+            {
+                const wx = COLX[d.c];
+                const wy = LANE[d.r] - Math.round(sz.h / 2);
+
+                for (let i = -5; i <= 5; i += 2) { R(go, '#f2f2f2bb', wx + i, wy - 5, 1, 11); R(go, '#f2f2f2bb', wx - 5, wy + i, 11, 1); }
+                R(go, '#000000', wx - 6, y - 9, 13, 3);
+                R(go, '#f2f2f2', wx - 5, y - 8, Math.ceil(11 * d.webT / (d.webMax || 1)), 1);
+            }
         }
 
         // 곤충
         for (const e of S.en)
         {
+            const T = EN[e.t];
             const held = e.stunT > 0 || e.grabT > 0;
             const key = `bug-${e.t}-${held ? 0 : Math.floor(e.wob) % 2}`;
             const sz = this.texSize(key);
             const x = Math.round(e.x) + (e.grabT > 0 ? Math.floor(t * 20) % 2 : 0); // 붙잡히면 버둥버둥
-            const y = Math.round(e.y - sz.h + 1 - (e.x <= e.stopX && !held ? Math.floor(e.wob * 1.5) % 2 : 0));
+            // 비행: 땅에서 떠 있음(살랑살랑), 점프: 포물선
+            const lift = (T.fly ? 7 + Math.round(Math.sin(e.wob * 0.8)) : 0) + (e.air > 0 ? Math.round(Math.sin(Math.PI * (1 - e.air / (e.airT || 1))) * 9) : 0);
+            const y = Math.round(e.y - sz.h + 1 - lift - (e.x <= e.stopX && !held && !lift ? Math.floor(e.wob * 1.5) % 2 : 0));
+            const invuln = e.air > 0 && T.hop && T.hop.invuln;
 
-            this.spr(key, x, y, 10 + e.y, e.hurt > 0 ? 0.5 : 1);
+            if (lift) R(gu, '#00000055', x + 2, Math.round(e.y), Math.max(2, sz.w - 4), 1); // 땅 그림자
+            this.spr(key, x, y, 10 + e.y, e.hurt > 0 || invuln ? 0.5 : 1);
+            if (invuln) { R(go, '#cfe8ff', x - 1, y - 1, 1, 1); R(go, '#cfe8ff', x + sz.w, y + 2, 1, 1); R(go, '#cfe8ff', x + 2, y + sz.h, 1, 1); }
+            if (T.fly && Math.floor(t * 12) % 2) R(go, '#ffffffaa', x + Math.round(sz.w / 2) - 2, y, 4, 1); // 날갯짓
+            if (e.chargeT > 0) for (let i = 0; i < 3; i++) R(go, '#ff6b5a', x + sz.w + 1 + (Math.floor(t * 20) + i) % 3, y + 4 + i * 4, 5, 1); // 돌진
+
+            // 특수 능력 표시: 체력 막대 오른쪽(보스는 머리 위)에 작은 기호
+            const mk = T.mark && !(T.mark === 'revive' && e.revived) ? MARK[T.mark] : null;
+
+            if (mk)
+            {
+                const bw = Math.max(10, sz.w - 2);
+                const mx = e.boss ? x + Math.round(sz.w / 2) - 2 : x + bw + 4;
+                const my = e.boss ? y - 6 : y - 5;
+
+                R(go, '#000000', mx - 1, my - 1, mk.r[0].length + 2, mk.r.length + 2);
+                mk.r.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') R(go, mk.c, mx + i, my + j, 1, 1); });
+            }
 
             if (e.poi && Math.floor(t * 6) % 2) { R(go, '#b6ff6a', x + 2, y - 1, 1, 1); R(go, '#b6ff6a', x + sz.w - 3, y + 1, 1, 1); }
             if (EN[e.t].runsAway && Math.floor(t * 6) % 2) { R(go, '#fff6b0', x - 2, y - 2, 1, 1); R(go, '#fff6b0', x + sz.w + 1, y + 2, 1, 1); }
