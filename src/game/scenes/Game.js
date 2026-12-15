@@ -89,6 +89,10 @@ const C = {
     ink: '#f7eddb', mut: '#b9a68a', amb: '#ffc04a', pink: 0xff4f8b, cream: '#ffe2a8',
     reel: 0xd8ccb4, wild: 0xffd27a, egg: 0xf5c3d6
 };
+// 당첨 줄을 한 줄씩 보여 주는 시간(ms). 화면 연출 값
+const LINE_SHOW_MS = 650;
+// 헛클릭 표시(빨간 네모·칸 흔들림)가 보이는 시간(초). 화면 연출 값
+const MISS_SEC = 0.35;
 const LINE_COLORS = [ 0xff4f8b, 0xffc04a, 0x7dff9a, 0x6fc8ff, 0xc98bff, 0xff8a4a ];
 const SYMBOL_BG = { wd: C.wild, eg: C.egg };
 const CAB_GRAD = [ 0x4a1f1a, 0x2b1310 ];
@@ -261,6 +265,7 @@ export class Game extends Scene
 
         this.battle.rewardMult = (STAGES.stages.find((st) => st.id === this.stageId) || STAGES.stages[0]).rewardMult;
         this.S = this.battle.newRun(prep, buffs);
+        this.sfShown = null; // 새 판 시작 숫자에는 +N을 띄우지 않음
         this.renderBuffs();
         if (buffs.length) this.time.delayedCall(400, () => this.showBanner(`먹이 버프 ${buffs.length}개 적용!`));
         this.out.setText('레버를 당겨요. 왼쪽부터 같은 계열 3개가 이어지면 소환!');
@@ -839,9 +844,14 @@ export class Game extends Scene
 
         this.reachG = this.add.graphics();
         this.linesG = this.add.graphics();
-        this.reelLayer.add([ this.reachG, this.linesG ]);
+        // 지금 보여 주는 당첨 줄 이름 (릴 위 가운데)
+        this.lineLabel = this.add.text(REEL_X + REELS_W / 2, REEL_Y + 4, '', {
+            fontFamily: FONT, fontSize: '13px', color: '#ffffff', backgroundColor: '#000000c0', padding: { x: 6, y: 3 }
+        }).setOrigin(0.5, 0).setVisible(false);
+        this.reelLayer.add([ this.reachG, this.linesG, this.lineLabel ]);
         this.reach = -1;
         this.hits = [];
+        this.lineTimer = null;
     }
 
     reelX (i)
@@ -951,43 +961,90 @@ export class Game extends Scene
         this.reachG.clear();
     }
 
-    // 당첨 라인과 당첨 칸 깜빡임
+    // 당첨 라인과 당첨 칸 깜빡임.
+    // 당첨 줄이 여러 개면 한 줄씩 차례로 굵게 그어 보여 주고(그 줄의 칸만 깜빡임 + "N번 줄 · 3연속"),
+    // 다 보여 주면 모든 줄을 그어 둔 채 다음 스핀까지 남긴다.
     showLines (grid, hits)
     {
-        const g = this.linesG;
-
-        g.clear();
-        hits.forEach((h, j) =>
-        {
-            const line = SLOT.lines[h.line];
-
-            g.lineStyle(4, LINE_COLORS[j % LINE_COLORS.length]);
-            g.beginPath();
-            line.forEach((r, i) =>
-            {
-                const x = this.reelX(i) + REEL_W / 2;
-                const y = REEL_Y + r * S + S / 2;
-
-                if (i === 0) g.moveTo(x, y);
-                else g.lineTo(x, y);
-            });
-            g.strokePath();
-
-            for (let i = 0; i < h.count; i++) this.hits.push(this.strips[i].cells[line[i]]);
-        });
-
+        const lineCells = (h) => SLOT.lines[h.line].slice(0, h.count).map((r, i) => this.strips[i].cells[r]);
+        const eggCells = [];
         const totalEggs = grid.flat().filter((s) => s === SLOT.eggSymbol).length;
 
         if (totalEggs >= SLOT.eggBonusMin)
         {
             grid.forEach((col, i) => col.forEach((s, r) =>
             {
-                if (s === SLOT.eggSymbol) this.hits.push(this.strips[i].cells[r]);
+                if (s === SLOT.eggSymbol) eggCells.push(this.strips[i].cells[r]);
             }));
         }
+
+        const step = (j) =>
+        {
+            this.lineTimer = null;
+            this.resetHitCells();
+
+            if (j >= hits.length)
+            {
+                this.drawLines(hits, -1);
+                this.lineLabel.setVisible(false);
+                this.hits = hits.flatMap(lineCells).concat(eggCells);
+
+                return;
+            }
+
+            const h = hits[j];
+
+            this.drawLines(hits, j);
+            this.hits = lineCells(h);
+            // 이름표는 줄을 가리지 않게: 줄이 위쪽에 있으면 릴 아래쪽에, 아니면 위쪽에
+            const rows = SLOT.lines[h.line];
+            const high = rows.reduce((a, r) => a + r, 0) / rows.length < 1;
+
+            this.lineLabel.setText(`${h.line + 1}번 줄 · ${h.count}연속${hits.length > 1 ? `  (${j + 1}/${hits.length})` : ''}`)
+                .setOrigin(0.5, high ? 1 : 0).setY(high ? REEL_Y + S * SLOT.rows - 4 : REEL_Y + 4).setVisible(true);
+            this.lineTimer = this.time.delayedCall(LINE_SHOW_MS, () => step(j + 1));
+        };
+
+        step(0);
     }
 
-    clearHits ()
+    // 당첨 줄 긋기. now = 지금 보여 주는 줄 번호(그 줄만 굵게, 나머지는 옅게), -1이면 모두 보통 굵기
+    drawLines (hits, now)
+    {
+        const g = this.linesG;
+
+        g.clear();
+        hits.forEach((h, j) =>
+        {
+            if (now >= 0 && j !== now) return;
+
+            const line = SLOT.lines[h.line];
+            const pts = line.map((r, i) => [ this.reelX(i) + REEL_W / 2, REEL_Y + r * S + S / 2 ]);
+            const path = (w, color, alpha) =>
+            {
+                g.lineStyle(w, color, alpha);
+                g.beginPath();
+                pts.forEach(([ x, y ], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+                g.strokePath();
+            };
+
+            if (now >= 0) path(10, 0x000000, 0.6);
+            path(now >= 0 ? 6 : 4, LINE_COLORS[j % LINE_COLORS.length], 1);
+
+            // 이어진 칸(왼쪽부터 count개)에 점을 찍어 어디까지 이어졌는지 보이게
+            if (now >= 0)
+            {
+                for (let i = 0; i < h.count; i++)
+                {
+                    g.fillStyle(0x000000).fillCircle(pts[i][0], pts[i][1], 8);
+                    g.fillStyle(LINE_COLORS[j % LINE_COLORS.length]).fillCircle(pts[i][0], pts[i][1], 6);
+                }
+            }
+        });
+    }
+
+    // 깜빡이던 칸을 원래 색으로
+    resetHitCells ()
     {
         for (const cell of this.hits)
         {
@@ -995,7 +1052,14 @@ export class Game extends Scene
         }
 
         this.hits = [];
+    }
+
+    clearHits ()
+    {
+        if (this.lineTimer) { this.lineTimer.remove(); this.lineTimer = null; }
+        this.resetHitCells();
         this.linesG.clear();
+        if (this.lineLabel) this.lineLabel.setVisible(false);
     }
 
     // ---------- 돌리기 ----------
@@ -1139,7 +1203,7 @@ export class Game extends Scene
         this.time.delayedCall(1100, () =>
         {
             if (this.S !== S || S.fs <= 0 || S.over) return;
-            if (this.busy || S.pending || S.hunt || this.modal || S.paused) { this.autoNext(); return; }
+            if (this.busy || S.pending || S.hunt || this.modal || S.paused || this.lineTimer) { this.autoNext(); return; }
             this.pull();
         });
     }
@@ -1355,24 +1419,51 @@ export class Game extends Scene
         this.gNight.clear();
         this.gTop.clear();
 
-        // 배치할 수 있는 빈 칸 깜빡임 (칸이 꽉 찼으면 교체할 수 있는 기존 딜러 칸을 분홍으로)
-        if (S.pending)
+        // 딜러 칸 (3×3). 평소에도 빈 칸은 옅은 바탕 + 테두리로 보이고,
+        // 새 딜러를 들고 있으면 놓을 수 있는 칸(꽉 찼으면 교체할 수 있는 기존 딜러 칸)이 반짝인다.
+        // 놓을 수 없는 곳을 누르면 칸들이 잠깐 흔들린다(missFx).
+        this.lastT = t;
+        const miss = this.missFx && t - this.missFx.t < MISS_SEC ? this.missFx : null;
+        const full = this.battle.full();
+        const glow = 0.5 + 0.5 * Math.sin(t * 7); // 0~1 숨 쉬듯
+        const shakeX = miss && miss.shake ? Math.round(Math.sin((t - miss.t) * 70) * 1.5 * (1 - (t - miss.t) / MISS_SEC)) : 0;
+        const a2 = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0');
+
+        for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++)
         {
-            const full = this.battle.full();
-            const c0 = Math.floor(t * 4) % 2 ? (full ? '#ff4f8b' : '#ffc04a') : '#ffffff';
-
-            for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++)
+            const occ = this.battle.occ(c, r);
+            const x = COLX[c] - 10 + shakeX;
+            const y = LANE[r] - 16;
+            const box = (g, fill, edge) =>
             {
-                if (!full && this.battle.occ(c, r)) continue;
+                if (fill) R(g, fill, x + 1, y + 1, 18, 17);
+                R(g, edge, x, y, 20, 1); R(g, edge, x, y + 18, 20, 1);
+                R(g, edge, x, y + 1, 1, 17); R(g, edge, x + 19, y + 1, 1, 17);
+            };
 
-                const x = COLX[c] - 10;
-                const y = LANE[r] - 16;
+            if (S.pending && (!occ || full))
+            {
+                const col = full ? '#ff4f8b' : '#ffc04a';
 
-                for (const [ a, b, w, h ] of [ [ 0, 0, 4, 1 ], [ 0, 0, 1, 4 ], [ 16, 0, 4, 1 ], [ 19, 0, 1, 4 ], [ 0, 18, 4, 1 ], [ 0, 15, 1, 4 ], [ 16, 18, 4, 1 ], [ 19, 15, 1, 4 ] ])
-                {
-                    R(gu, c0, x + a, y + b, w, h);
-                }
+                box(occ ? go : gu, col + a2(0.12 + 0.28 * glow), Math.floor(t * 4) % 2 ? col : '#ffffff');
             }
+            else if (!occ)
+            {
+                box(gu, '#ffffff12', '#ffffff40');
+            }
+        }
+
+        // 헛클릭 자리: 빨간 네모가 퍼지며 사라짐
+        if (miss)
+        {
+            const k = (t - miss.t) / MISS_SEC;
+            const half = Math.round(4 + 6 * k);
+            const col = '#ff3b3b' + a2(1 - k);
+
+            R(go, col, miss.x - half, miss.y - half, half * 2, 1);
+            R(go, col, miss.x - half, miss.y + half, half * 2 + 1, 1);
+            R(go, col, miss.x - half, miss.y - half, 1, half * 2);
+            R(go, col, miss.x + half, miss.y - half, 1, half * 2);
         }
 
         // 거북 보호막
@@ -1608,6 +1699,16 @@ export class Game extends Scene
         }
     }
 
+    // 상단 슈퍼푸드 숫자 옆에 잠깐 떠올랐다 사라지는 글자 (+1, -1, 무료)
+    popSf (str, color)
+    {
+        const t = this.sfText;
+        const x = t.x + Math.max(t.width, 10) + 6;
+        const p = this.text(this.ui, x, t.y, str, 16, color, { shadow: 0 }).setOrigin(0, 0.5).setStroke('#000000', 4);
+
+        this.tweens.add({ targets: p, y: t.y - 14, alpha: 0, delay: 500, duration: 700, onComplete: () => p.destroy() });
+    }
+
     // ---------- 숫자·버튼 갱신 (v4 hud) ----------
     hud ()
     {
@@ -1621,6 +1722,16 @@ export class Game extends Scene
         this.nestText.setColor(S.nest <= BATTLE.nestLowWarn ? '#ff5a4a' : C.amb);
         set(this.dlText, `${S.dl.length}/${DEALERS.maxDealers}`);
         set(this.sfText, S.sf);
+
+        // 슈퍼푸드가 늘거나 줄면 숫자 옆에 +N / -N을 띄운다 (새 판 첫 화면은 빼고)
+        if (this.sfShown !== undefined && this.sfShown !== null && this.sfShown !== S.sf)
+        {
+            const d = S.sf - this.sfShown;
+
+            this.popSf(d > 0 ? `+${d}` : `${d}`, d > 0 ? '#ff8fc0' : '#ff5a4a');
+        }
+
+        this.sfShown = S.sf;
         set(this.waveText, `${S.wave}/${WAVES.totalWaves}`);
 
         // 크레 레벨·경험치
@@ -1852,18 +1963,22 @@ export class Game extends Scene
         const c = COLX.findIndex((x) => Math.abs(lx - x) <= 10);
         const r = LANE.findIndex((y) => ly >= y - 14 && ly <= y + 3);
 
+        // 헛클릭 표시: 누른 자리에 빨간 네모. shake = 배치해야 하는데 잘못 눌렀으면 칸들도 흔들림
+        const missAt = (shake) => { this.missFx = { x: lx, y: ly, t: this.lastT || 0, shake }; };
+
         if (c >= 0 && r >= 0)
         {
             if (S.pending)
             {
                 if (!B.occ(c, r)) { B.place(c, r); this.autoNext(); }
                 else if (B.full()) this.openSwapDealer(c, r);
-                else { this.showBanner('이미 자리가 찼어요'); sfx.no(); }
+                else { this.showBanner('이미 자리가 찼어요'); sfx.no(); missAt(true); }
 
                 return;
             }
 
             S.sel = B.occ(c, r) || null;
+            if (!S.sel) missAt(false);
 
             return;
         }
@@ -1871,11 +1986,14 @@ export class Game extends Scene
         if (S.pending)
         {
             this.showBanner(B.full() ? '기존 딜러를 눌러 교체하거나, 먹이로 바꾸세요' : '빛나는 칸을 눌러 배치해요');
+            sfx.no();
+            missAt(true);
 
             return;
         }
 
         S.sel = Math.abs(lx - HXC) < 20 && ly > LANE[1] - 26 && ly < LANE[1] + 3 ? 'hero' : null;
+        if (!S.sel) missAt(false);
     }
 
     // ---------- 팝업 창 ----------
@@ -1902,6 +2020,19 @@ export class Game extends Scene
         if (this.modal) this.modal.destroy();
         this.modal = null;
         this.autoNext();
+
+        // 미뤄 둔 대각성 무료 카드 (그새 다른 창이 또 열리면 다음 닫힐 때로)
+        const S = this.S;
+
+        if (S.freeCardWait > 0)
+        {
+            this.time.delayedCall(300, () =>
+            {
+                if (this.S !== S || S.over || this.modal || !(S.freeCardWait > 0)) return;
+                S.freeCardWait--;
+                this.openCards(true);
+            });
+        }
     }
 
     // 스킬 카드 3장 중 하나 고르기 (v4 openCards). free = 대각성 보상(슈퍼푸드 안 씀)
@@ -1910,7 +2041,15 @@ export class Game extends Scene
         const S = this.S;
 
         initSound(this);
-        if (S.over || this.modal) return;
+        if (S.over) return;
+
+        // 대각성 무료 카드가 다른 창과 겹치면 버리지 않고 미뤄 뒀다가 창이 닫히면 띄운다
+        if (this.modal)
+        {
+            if (free) S.freeCardWait = (S.freeCardWait || 0) + 1;
+
+            return;
+        }
 
         const buffFree = !free && S.freeCards > 0; // 먹이 버프: 첫 스킬 카드 무료
 
@@ -1941,6 +2080,8 @@ export class Game extends Scene
             {
                 if (buffFree) S.freeCards--;
                 else if (!free) S.sf -= SKILLS.cardCost;
+                // 무료 카드는 슈퍼푸드가 줄지 않으니, 왜 그대로인지 숫자 옆에 알려 줌
+                if (free || buffFree) this.popSf('무료', '#9be36b');
                 S.paused = was;
                 this.closeModal();
                 this.showBanner(this.battle.giveSkill(k, 1));

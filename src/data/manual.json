@@ -2,7 +2,7 @@
   "_설명": "설명서 창의 문구. 숫자는 직접 쓰지 않고 {자리표시}로 적는다. {slot.spinCost.base}처럼 쓰면 그 JSON의 값, {pct:dealers.synergy.family2}는 배수를 +%로(1.15 → 15), {down:dealers.synergy.asSkillCooldown}는 줄어드는 %로(0.8 → 20), {per:slot.stackChance}는 0~1을 %로(0.55 → 55). 쓸 수 있는 이름: slot, battle, dealers, morphs, skills, waves, nest, collection, feed",
 
   "title": "설명서",
-  "tabs": ["기본 규칙", "슬롯 심볼", "딜러·시너지", "성장·모프", "확률 정보", "먹이주기"],
+  "tabs": ["기본 규칙", "슬롯 심볼", "당첨 줄", "딜러·시너지", "성장·모프", "확률 정보", "먹이주기"],
 
   "basic": {
     "flow": [
@@ -35,6 +35,24 @@
     "wd": "무엇이든 대신함 (1·5번 릴에는 안 나옴). 2·4번 릴이 가득 차면 각성 {battle.awake.seconds}초(공격 ×{battle.awake.mult}), 2·3·4번 릴이면 대각성 + 무료 스킬 카드",
     "eg": "알 {slot.eggBonusMin}개 → 사냥 보너스 후 무료 스핀 {slot.freeSpinsByEggs.3}회 · 4개 {slot.freeSpinsByEggs.4}회 · 5개 {slot.freeSpinsByEggs.5}회 (릴마다 최대 {slot.maxEggsPerReel}개)",
     "note": "소환에 쓰이지 않은 계열 당첨은 골드·먹이로 바뀌어요. 한 번 돌릴 때마다 가격이 조금씩 올라요({slot.spinCost.addEvery}번마다 +{slot.spinCost.add})."
+  },
+
+  "_lines": "당첨 줄 탭. examples의 grid = 위·가운데·아래 줄의 심볼(1~5번 릴 순서), line = 보여 줄 당첨 줄 번호(1부터), count = 왼쪽부터 이어진 칸 수, win = 당첨인지",
+  "lines": {
+    "intro": "릴 5개 × 3줄 위에 정해진 당첨 줄 {slot.lines.length}개가 있어요. 줄을 따라 1번 릴(맨 왼쪽)부터 같은 심볼이 3개 이상 끊기지 않고 이어져야 당첨이에요. 크레 와일드는 무엇이든 대신해요(1·5번 릴에는 안 나와요).",
+    "listTitle": "당첨 줄 모음 · 색칠한 칸을 따라 왼쪽 → 오른쪽으로 읽어요",
+    "examples": [
+      { "title": "당첨!", "win": true, "line": 1, "count": 3,
+        "grid": [["lz", "sn", "f1", "tu", "eg"], ["gk", "gk", "wd", "sn", "lz"], ["f2", "eg", "ch", "f3", "f3"]],
+        "text": "1번 줄: 1·2번 릴 게코 + 3번 릴 와일드 → 게코 3연속!" },
+      { "title": "꽝 · 시작이 1번 릴이 아님", "win": false, "line": 1, "count": 0,
+        "grid": [["sn", "f1", "lz", "eg", "tu"], ["lz", "gk", "gk", "gk", "sn"], ["f2", "ch", "f3", "lz", "f1"]],
+        "text": "게코 3개가 나란히 있어도 2번 릴부터 시작하면 꽝이에요." },
+      { "title": "꽝 · 중간에 끊김", "win": false, "line": 1, "count": 2,
+        "grid": [["tu", "lz", "f1", "eg", "ch"], ["gk", "gk", "sn", "gk", "gk"], ["f3", "eg", "lz", "f2", "sn"]],
+        "text": "게코 2개 뒤에 뱀이 끼어 끊겼어요. 3개가 이어져야 해요." }
+    ],
+    "tip": "당첨되면 릴 위에 당첨 줄이 한 줄씩 그어지고 \"N번 줄 · 3연속\"이 떠요. 그 번호를 위 모음에서 찾아보세요."
   },
 
   "synergy": {
