@@ -12,6 +12,7 @@ import { upgradeOpen, slotLv } from '../slot/upgradeLogic';
 import { openFeed, buffChipRow } from './feedScreen';
 import { feedOpen, MAX_BUFFS, buffList } from '../feed/feedLogic';
 import { UI_KIT, C, H, along } from './uiKit';
+import { endlessOpen, endlessBest, endlessBestList } from '../battle/endlessLogic';
 import BATTLE from '../../data/battle.json';
 import STAGES from '../../data/stages.json';
 import NEST from '../../data/nest.json';
@@ -189,6 +190,16 @@ export class Nest extends Scene
 
         this.text(this.ui, x, y, `${bonus}최고 기록 ${SV.best}웨이브  ·  ${SV.runs}판째`, 15, C.mut, { shadow: 0, wrap: barW });
 
+        // 무한 모드 최고 기록 (열린 스테이지만, 기획서 10.9)
+        const eb = endlessBestList();
+
+        if (eb.length)
+        {
+            const t2 = eb.map((e) => `${e.name} ${e.wave ? e.wave + '웨이브' : '아직 없음'}`).join('  ·  ');
+
+            this.text(this.ui, x, y + 26, `무한 모드 최고  ${t2}`, 17, C.amb, { shadow: 0, wrap: barW });
+        }
+
         // 다음 판 먹이 버프 (판 아래쪽에 고정)
         if (feedOpen())
         {
@@ -285,7 +296,9 @@ export class Nest extends Scene
 
             if (st.open)
             {
-                this.text(c, x + CW / 2, y + 130, `최고 기록 ${SV.best}웨이브`, 14, C.ink, { shadow: 0 }).setOrigin(0.5, 0);
+                this.text(c, x + CW / 2, y + 126, `최고 기록 ${SV.best}웨이브`, 14, C.ink, { shadow: 0 }).setOrigin(0.5, 0);
+                this.text(c, x + CW / 2, y + 150, !endlessOpen(st.id) ? '깨면 무한 모드가 열려요' : endlessBest(st.id) ? `무한 최고 ${endlessBest(st.id)}웨이브` : '무한 모드 열림 · 기록 없음', 14,
+                    endlessOpen(st.id) ? '#ffe14a' : C.cream, { shadow: 0 }).setOrigin(0.5, 0);
                 this.button(x + 20, y + CH - 84, CW - 40, 64, '출발!', () => this.depart(st), {
                     parent: c, size: 22, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ]
                 });

@@ -13,6 +13,7 @@ import { SV, saveSV, addExp, stageName } from '../save';
 import { grantAdultGift, recordBest } from '../morph/morphLogic';
 import { totals as colTotals, claimFor, pctStr } from '../morph/collection';
 import NEST from '../../data/nest.json';
+import { endlessOpen, endlessBest, endlessHpMult, endlessSf, recordEndless } from './endlessLogic';
 import { buffTotals, rollStar2Dealer, STAR2_STAR, MIN_SKILL_CD } from '../feed/feedLogic';
 import { dealerOpts, skillOpts, skillOpen, maxSkillSlots, GOLD_LEVELS, RAINBOW_LEVELS } from '../slot/upgradeLogic';
 
@@ -169,7 +170,8 @@ export const cy = (e) => e.y - e.h / 2;
 export class Battle
 {
     // hooks: banner(t), flash(color, alpha), shake(field), jackpot(label), combo(label) 시너지 완성 연출, openReplace(k, lv),
-    //        onEnd(result), size(bugKey) → {w, h}, bugColor(bugKey), autoCast(i) 스킬 i를 자동으로 썼을 때
+    //        onEnd(result), size(bugKey) → {w, h}, bugColor(bugKey), autoCast(i) 스킬 i를 자동으로 썼을 때,
+    //        endlessChoice() 마지막 웨이브를 깼고 무한 모드가 열려 있을 때 "정산하기 / 계속 버티기" 창
     constructor (hooks)
     {
         this.h = hooks;
@@ -181,7 +183,8 @@ export class Battle
     // ---------- 판 시작 ----------
     // 새 판. prep = 출발 준비로 산 것 { gold, nest, sf } (더해 줄 양, 없으면 0)
     // buffs = 먹이주기 버프 id 목록 (이번 판에만, feed/feedLogic.js). 합계는 S.buff에 두고 전투 곳곳에서 읽는다
-    newRun (prep = {}, buffs = [])
+    // stage = 이번 판 스테이지 id (무한 모드 해금·기록에 씀)
+    newRun (prep = {}, buffs = [], stage = 'forest')
     {
         const old = this.S;
         const B = buffTotals(buffs);
@@ -196,7 +199,8 @@ export class Battle
             speed: old ? old.speed : BATTLE.speeds[0], paused: false, over: false, frog: false, pending: null, sel: null,
             heroCd: 0, fx: [], fl: [], spins: 0, t: 0, sq: 0, jump: null, decoy: 0, chewT: 0, awakeT: 0,
             maxSk: maxSkillSlots(), // 스킬 칸 수 (스킬 슬롯 Lv10이면 +1)
-            fs: B.freeSpins + UD.startFreeSpins, fsMult: 1, fsGold: 0, hunt: null, nc4: false
+            fs: B.freeSpins + UD.startFreeSpins, fsMult: 1, fsGold: 0, hunt: null, nc4: false,
+            stage, endless: false, choosing: false // 무한 모드 중인지, "정산하기 / 계속 버티기"를 고르는 중인지
         };
 
         // 먹이 버프: 판 시작 때 랜덤 ★2 딜러를 빈 칸에 놓는다
@@ -298,8 +302,9 @@ export class Battle
     buildWave (w)
     {
         const q = [];
-        const m = 1 + WAVES.hpPerWave * (w - 1);
-        const bm = 1 + WAVES.bossHpPerWave * (w - 1); // 보스 체력 배수 (잡몹과 따로)
+        const em = endlessHpMult(w); // 무한 모드: 웨이브마다 곱으로 더 늘어남 (마지막 웨이브까지는 1)
+        const m = (1 + WAVES.hpPerWave * (w - 1)) * em;
+        const bm = (1 + WAVES.bossHpPerWave * (w - 1)) * em; // 보스 체력 배수 (잡몹과 따로)
         const boss = w % WAVES.boss.every === 0;
         const n = Math.ceil(WAVES.baseCount + w * WAVES.perWave);
         const count = boss ? Math.floor(n * WAVES.bossWaveFactor) : n;
@@ -349,14 +354,14 @@ export class Battle
     {
         const S = this.S;
 
-        if (S.active || S.over) return;
+        if (S.active || S.over || S.choosing) return;
         S.wave++;
         S.queue = this.buildWave(S.wave);
         S.active = true;
         S.spawnT = 0;
         S.breakT = -1;
         S.barrier = this.wallMax();
-        this.h.banner(this.isNight() ? `밤 · 웨이브 ${S.wave}` : `웨이브 ${S.wave}`);
+        this.h.banner((S.endless ? '무한 · ' : '') + (this.isNight() ? `밤 · 웨이브 ${S.wave}` : `웨이브 ${S.wave}`));
     }
 
     waveDone ()
@@ -366,7 +371,20 @@ export class Battle
 
         S.active = false;
         S.gold += b;
-        if (S.wave >= WAVES.totalWaves) return this.endRun(true);
+        if (S.wave === WAVES.totalWaves && !S.endless)
+        {
+            // 첫 클리어 기록은 그 자리에서 저장 (무한 모드 해금)
+            SV.cleared[S.stage] = true;
+            saveSV();
+            if (!endlessOpen(S.stage)) return this.endRun(true);
+
+            // 무한 모드: "정산하기 / 계속 버티기"를 고를 때까지 멈춤
+            S.choosing = true;
+            this.h.endlessChoice();
+
+            return;
+        }
+
         S.breakT = WAVES.breakSeconds;
         this.h.waveClear(S.wave, b);
     }
@@ -1124,6 +1142,19 @@ export class Battle
         }
     }
 
+    // ---------- 무한 모드 ----------
+    // "계속 버티기": 다음 웨이브부터 끝없이. 쉬는 시간부터 다시 흐른다
+    goEndless ()
+    {
+        const S = this.S;
+
+        if (!S.choosing || S.over) return;
+        S.choosing = false;
+        S.endless = true;
+        S.breakT = WAVES.breakSeconds;
+        this.h.banner('무한 모드 시작!');
+    }
+
     // ---------- 판 끝 ----------
     endRun (win)
     {
@@ -1136,7 +1167,10 @@ export class Battle
         S.fs = 0;
 
         const R = BATTLE.reward;
-        const cleared = win ? WAVES.totalWaves : S.active ? S.wave - 1 : S.wave;
+        // 무한 모드: 승리 보상은 계속 버티기를 고른 순간 확정 (둥지가 무너져도 승리로 정산)
+        if (S.endless) win = true;
+        S.choosing = false;
+        const cleared = S.endless ? (S.active ? S.wave - 1 : S.wave) : win ? WAVES.totalWaves : S.active ? S.wave - 1 : S.wave;
         const bf = S.dl.reduce((a, d) => a + this.foodOf(d), 0);
         const kf = S.sk.reduce((a, s) => a + s.lv * SKILLS.foodPerLevel, 0);
         const rows = [
@@ -1171,7 +1205,8 @@ export class Battle
 
         addExp(tot);
         SV.runs++;
-        SV.best = Math.max(SV.best, cleared);
+        SV.best = Math.max(SV.best, Math.min(cleared, WAVES.totalWaves)); // 일반 최고 기록은 마지막 웨이브까지만 (무한은 따로)
+        if (win) SV.cleared[S.stage] = true;
         recordBest();
 
         // 모프 수집 보너스: 이 모프가 새 성장 단계에 처음 도달했으면 도장(영구 보너스)
@@ -1184,6 +1219,18 @@ export class Battle
             gold: Math.round((cleared * NR.goldPerWave + S.bossKills * NR.goldPerBoss + (win ? NR.goldWin : 0)) * mult),
             sf: S.bossKills * NR.sfPerBoss + (win ? NR.sfWin : 0)
         };
+
+        // 무한 모드: 무한 구간 10웨이브마다 둥지 슈퍼푸드 + 스테이지별 최고 웨이브
+        let endless = null;
+
+        if (S.endless)
+        {
+            const prev = endlessBest(S.stage);
+            const isNew = recordEndless(S.stage, cleared);
+
+            endless = { wave: cleared, best: endlessBest(S.stage), prev, isNew, sf: endlessSf(cleared) };
+            nest.sf += endless.sf;
+        }
 
         SV.nestGold += nest.gold;
         SV.nestSf += nest.sf;
@@ -1202,6 +1249,6 @@ export class Battle
 
         saveSV();
 
-        this.h.onEnd({ win, lost: S.nest <= 0, rows, tot, before, after: SV.lv, grew: stageName(SV.lv) !== beforeStage, nest, gift, prepOpened: opened, feedOpened, col });
+        this.h.onEnd({ win, lost: S.nest <= 0, rows, tot, before, after: SV.lv, grew: stageName(SV.lv) !== beforeStage, nest, gift, prepOpened: opened, feedOpened, col, endless });
     }
 }
