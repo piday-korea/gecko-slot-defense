@@ -1,0 +1,16 @@
+{
+  "_설명": "모프 수집 보너스 (기획서 10.3). 모프마다 성장 단계에 처음 도달하면 계정 전체에 영구 보너스. 모두 임시값이라 해 보면서 조절한다.",
+
+  "_steps": "도장 3칸. stage = 처음 도달하면 도장을 받는 성장 단계(battle.json stages의 이름과 같아야 함). key = 어떤 보너스인지(labels 참고), value = 기본 보너스(0.02 = +2%). 실제로 받는 양 = value × 그 모프 등급의 gradeMult",
+  "steps": [
+    { "stage": "아성체", "short": "아", "key": "atk",    "value": 0.02 },
+    { "stage": "준성체", "short": "준", "key": "dealer", "value": 0.02 },
+    { "stage": "성체",   "short": "성", "key": "exp",    "value": 0.05 }
+  ],
+
+  "_labels": "보너스 이름(화면 글자). atk = 크레 공격력, dealer = 보조 딜러 피해, exp = 판이 끝날 때 받는 크레 경험치",
+  "labels": { "atk": "크레 공격", "dealer": "딜러 피해", "exp": "크레 경험치" },
+
+  "_gradeMult": "모프 등급별 보너스 배수 (morphs.json grades의 id)",
+  "gradeMult": { "common": 1, "rare": 1.2, "epic": 1.5, "unique": 2, "legendary": 2.5, "mythic": 3 }
+}

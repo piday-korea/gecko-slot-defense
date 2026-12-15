@@ -1,5 +1,5 @@
 // 모프 가챠(모프 슬롯)와 모프 교체 규칙. 화면 그리기는 하지 않는다.
-// 숫자(확률·가격·슈퍼푸드·보너스)는 전부 src/data/morphs.json에서 읽는다. 모프 슬롯은 둥지 슈퍼푸드(SV.nestSf)로 돌린다.
+// 숫자(확률·가격·슈퍼푸드)는 전부 src/data/morphs.json에서 읽는다. 모프 슬롯은 둥지 슈퍼푸드(SV.nestSf)로 돌린다.
 import MORPHS from '../../data/morphs.json';
 import BATTLE from '../../data/battle.json';
 import { SV, saveSV } from '../save';
@@ -111,24 +111,40 @@ export function spinMorph (rng = Math.random)
     return { ok: true, result, faces: reelFaces(result, rng), isNew, refund };
 }
 
-// 교체하면 얼마의 보너스가 붙는지 (성체일 때만)
-export const carryGain = (lv = SV.lv) => (isAdult(lv) ? lv * MORPHS.carryPerLevel : 0);
+// 이 모프로 바꾸면 몇 레벨부터 키우는지: 예전에 멈춰 둔 레벨(lv), 없으면 최고 레벨(best), 처음 얻은 모프는 Lv.1 (기획서 10.13-6)
+// 예전 저장에는 lv가 없지만, 예전 규칙은 바꿀 때마다 Lv.1로 돌아갔으므로 마지막 레벨 = 최고 레벨이다
+export function targetLevel (id)
+{
+    const d = SV.dex[id];
 
-// 모프 교체: 누적 보너스를 더하고 베이비(Lv1)부터 다시. 이전 모프는 도감에 그대로 남는다.
+    if (!d) return 1;
+
+    return Math.max(1, d.lv || d.best || 1);
+}
+
+// 모프 교체: 지금 모프의 레벨·경험치를 도감에 멈춰 두고, 고른 모프가 멈춰 있던 레벨·경험치로 이어서 키운다.
+// 예전 규칙의 공격력 누적 보너스(SV.bonus)는 더 늘지 않는다(모프 수집 보너스로 대체, 기획서 10.3). 이전 모프는 도감에 그대로 남는다.
 export function swapMorph (id)
 {
-    if (!SV.dex[id] || id === SV.morph) return 0;
+    if (!SV.dex[id] || id === SV.morph) return false;
 
-    const gain = carryGain();
+    recordBest();
 
-    SV.bonus = Math.round((SV.bonus + gain) * 10000) / 10000;
+    const cur = SV.dex[SV.morph];
+
+    cur.lv = SV.lv;
+    cur.exp = SV.exp;
+
+    const d = SV.dex[id];
+    const lv = targetLevel(id);
+
     SV.morph = id;
-    SV.lv = 1;
-    SV.exp = 0;
+    SV.lv = lv;
+    SV.exp = d.lv === lv ? (d.exp || 0) : 0;
     recordBest();
     saveSV();
 
-    return gain;
+    return true;
 }
 
 // 지금 모프로 찍은 최고 레벨을 도감에 적기

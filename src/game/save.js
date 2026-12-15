@@ -16,12 +16,13 @@ export const need = (l) => Math.round(L.base + l * L.perLevel + l * l * L.perLev
 // 예전 공식 (예전 저장을 옮길 때만)
 const oldNeed = (l) => BATTLE.oldLevels.base + l * BATTLE.oldLevels.perLevel;
 
-// dex = 도감: { 모프id: { n: 얻은 횟수, best: 그 모프로 찍은 최고 레벨 } }
-// bonus = 모프 교체로 쌓인 크레 공격력 보너스(0.213 = +21.3%), unlocked = 성체 선물을 받았는지
+// dex = 도감: { 모프id: { n: 얻은 횟수, best: 그 모프로 찍은 최고 레벨, lv·exp: 다른 모프로 바꿀 때 멈춰 둔 레벨·경험치 } }
+// bonus = 예전 규칙(모프 교체)으로 쌓인 크레 공격력 보너스(0.213 = +21.3%). 이제 늘지 않고 그대로 남는다(기획서 10.3)
+// stamps = 모프 수집 보너스 도장: { 모프id: 받은 도장 수(0~3) } (morph/collection.js), unlocked = 성체 선물을 받았는지
 // seenDl = 딜러 도감: { 딜러id: 슬롯에서 뽑은 횟수 }, autoSkill = 스킬 자동 사용 켜짐/꺼짐
 // nestGold·nestSf = 둥지 골드·둥지 슈퍼푸드(판이 끝나도 쌓임), prepOpen = 출발 준비가 열렸는지, v = 저장 형식 번호
 export const SV = {
-    lv: 1, exp: 0, runs: 0, best: 0, morph: MORPHS.startMorph, dex: {}, bonus: 0, unlocked: false, seenDl: {}, autoSkill: false,
+    lv: 1, exp: 0, runs: 0, best: 0, morph: MORPHS.startMorph, dex: {}, stamps: {}, bonus: 0, unlocked: false, seenDl: {}, autoSkill: false,
     nestGold: 0, nestSf: 0, prepOpen: false, v: VERSION
 };
 

@@ -1,5 +1,5 @@
 {
-  "_설명": "설명서 창의 문구. 숫자는 직접 쓰지 않고 {자리표시}로 적는다. {slot.spinCost.base}처럼 쓰면 그 JSON의 값, {pct:dealers.synergy.family2}는 배수를 +%로(1.15 → 15), {down:dealers.synergy.asSkillCooldown}는 줄어드는 %로(0.8 → 20), {per:slot.stackChance}는 0~1을 %로(0.55 → 55). 쓸 수 있는 이름: slot, battle, dealers, morphs, skills, waves",
+  "_설명": "설명서 창의 문구. 숫자는 직접 쓰지 않고 {자리표시}로 적는다. {slot.spinCost.base}처럼 쓰면 그 JSON의 값, {pct:dealers.synergy.family2}는 배수를 +%로(1.15 → 15), {down:dealers.synergy.asSkillCooldown}는 줄어드는 %로(0.8 → 20), {per:slot.stackChance}는 0~1을 %로(0.55 → 55). 쓸 수 있는 이름: slot, battle, dealers, morphs, skills, waves, nest, collection",
 
   "title": "설명서",
   "tabs": ["기본 규칙", "슬롯 심볼", "딜러·시너지", "성장·모프", "확률 정보"],
@@ -61,8 +61,8 @@
       "{morphs.unlockStage}가 되면 둥지에서 모프 슬롯(모프 가챠)이 열려요. 한 번에 둥지 슈퍼푸드 {morphs.spinCost}개, 같은 모프 3개가 맞으면 획득!",
       "둥지 지갑: 판이 끝나면 둥지 골드(버틴 웨이브×{nest.reward.goldPerWave} + 보스×{nest.reward.goldPerBoss} + 승리 {nest.reward.goldWin})와 둥지 슈퍼푸드(보스마다 {nest.reward.sfPerBoss}개, 승리 {nest.reward.sfWin}개)가 쌓여요. 판 안에서 남긴 골드·슈퍼푸드는 옮겨지지 않아요.",
       "둥지 슈퍼푸드: 성체 첫 달성 선물 {morphs.superfood.unlockGift}개, 이미 있는 모프가 나오면 {morphs.superfood.dupRefund}개 돌려받음. 웨이브 {nest.prep.unlockWave}에 도달하면 출격 전 \"출발 준비\"에서 둥지 골드로 준비물을 살 수 있어요.",
-      "새 모프로 바꾸면 크레는 베이비(Lv.1)로 돌아가요. 대신 성체일 때 바꾸면 (레벨 × {per:morphs.carryPerLevel}%)만큼 공격력 누적 보너스가 계속 남아요.",
-      "얻은 모프는 도감에 남고, 둥지의 도감에서 언제든 다시 고를 수 있어요."
+      "모프 수집 보너스: 모프마다 {collection.steps.0.stage}·{collection.steps.1.stage}·{collection.steps.2.stage}에 처음 도달하면 도장 1칸 = 영구 보너스(크레 공격 +{per:collection.steps.0.value}% · 딜러 피해 +{per:collection.steps.1.value}% · 크레 경험치 +{per:collection.steps.2.value}%). 등급이 높을수록 커져요(레어 ×{collection.gradeMult.rare} · 에픽 ×{collection.gradeMult.epic} · 유니크 ×{collection.gradeMult.unique} · 전설 ×{collection.gradeMult.legendary} · 신화 ×{collection.gradeMult.mythic}). 모프를 바꿔도 사라지지 않아요.",
+      "얻은 모프는 도감에 남고, 둥지의 도감에서 언제든 다시 고를 수 있어요. 처음 얻은 모프는 베이비(Lv.1)부터, 예전에 키우던 모프는 멈춰 둔 레벨부터 이어서 자라요."
     ]
   },
 
