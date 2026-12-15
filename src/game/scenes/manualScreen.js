@@ -1,4 +1,4 @@
-// 설명서 창: 기본 규칙 / 슬롯 심볼 / 당첨 줄 / 딜러·시너지 / 성장·모프 / 확률 정보.
+// 설명서 창: 기본 규칙 / 슬롯 심볼 / 당첨 줄 / 딜러·시너지 / 성장·모프 / 확률 정보 / 먹이주기 / 벌레.
 // 확률 정보는 지금 슬롯 강화 레벨 기준으로 계산한다(기획서 10.2, slot/upgradeLogic.js).
 // 문구는 src/data/manual.json, 숫자는 각 JSON(slot·battle·dealers·morphs·skills·waves)을 직접 읽어 채운다.
 // Game 씬의 팝업 도구(openModal·button·text)를 빌려 쓴다. 열려 있는 동안 전투는 멈춘다.
@@ -13,8 +13,9 @@ import ENEMIES from '../../data/enemies.json';
 import NEST from '../../data/nest.json';
 import COLLECTION from '../../data/collection.json';
 import FEED from '../../data/feed.json';
+import STAGES from '../../data/stages.json';
 import { SV } from '../save';
-import { DL, speciesName } from '../battle/battle';
+import { DL, EN, BUG_IDS, speciesName } from '../battle/battle';
 import { heroIconKey } from '../art/morphArt';
 import { oddsTable } from '../morph/morphLogic';
 import { feedOdds, buffDesc, BUFF } from '../feed/feedLogic';
@@ -31,7 +32,7 @@ const MW = 1180;
 const MH = 700;
 const TOP_Y = 112; // 탭 아래 내용이 시작하는 곳 (창 위에서부터)
 
-const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST, collection: COLLECTION, feed: FEED };
+const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST, collection: COLLECTION, feed: FEED, enemies: ENEMIES };
 
 // 소수 둘째 자리까지, 끝의 0은 지움 (0.15 → 15, 0.003 → 0.3)
 const tidy = (v) => String(+v.toFixed(2));
@@ -144,7 +145,7 @@ export function openManual (scene, st = {})
 
     const ctx = { scene, c, x: m.x + 28, y: m.y + TOP_Y + 10, w: MW - 56, h: MH - TOP_Y - 30, was, tab, sub: st.sub || 0 };
 
-    [ basicTab, symbolTab, linesTab, synergyTab, growthTab, oddsTab, feedTab ][tab](ctx);
+    [ basicTab, symbolTab, linesTab, synergyTab, growthTab, oddsTab, feedTab, bugTab ][tab](ctx);
 }
 
 // ---------- 기본 규칙 ----------
@@ -644,4 +645,40 @@ function feedTab ({ scene, c, x, y, w })
     scene.text(c, rx, y, T.buffsTitle, 17, AMB, { shadow: 0 });
     scene.text(c, rx, y + 30, fill(MANUAL.odds.feedNote), 13, MUT, { shadow: 0, wrap: w - LW - 30 });
     feedTable(scene, c, rx, y + 92, 30);
+}
+
+// ---------- 벌레 ----------
+// 스테이지(숲·사막·동굴)마다 한 칸: 그림 + 이름 + 체력·속도·골드 + 특징. 숫자는 enemies.json
+function bugTab ({ scene, c, x, y, w })
+{
+    const B = MANUAL.bugs;
+    const intro = scene.text(c, x, y, fill(B.intro), 13, MUT, { shadow: 0, wrap: w }).setLineSpacing(2);
+    const top = y + intro.height + 12;
+    const GAP = 12;
+    const cw = Math.floor((w - GAP * (STAGES.stages.length - 1)) / STAGES.stages.length);
+
+    STAGES.stages.forEach((st, i) =>
+    {
+        const bx = x + i * (cw + GAP);
+        const ids = BUG_IDS.filter((k) => EN[k].stage === st.id);
+
+        box(scene, c, bx, top, cw, MH - TOP_Y - 30 - (top - y) - 4);
+        scene.text(c, bx + 14, top + 10, st.name, 17, st.color === '#3f7a3a' ? GRN : AMB, { shadow: 0 });
+        scene.text(c, bx + 70, top + 14, B.stageNote[st.id] || '', 12, MUT, { shadow: 0 });
+
+        let ry = top + 40;
+
+        for (const k of ids)
+        {
+            const T = EN[k];
+
+            icon(scene, c, 'bugd-' + k, bx + 38, ry + 18, 52, 32);
+            const nm = scene.text(c, bx + 72, ry, `${T.name}${T.boss ? ' (보스)' : ''}`, 14, T.boss ? '#ff9a7a' : AMB, { shadow: 0 });
+
+            scene.text(c, nm.x + nm.width + 8, ry + 2, `체력 ${T.hp} · 속도 ${T.speed} · 골드 ${T.gold}`, 11, MUT, { shadow: 0 });
+            const tt = scene.text(c, bx + 72, ry + 19, fill((B.text && B.text[k]) || T.desc), 12, INK, { shadow: 0, wrap: cw - 84 }).setLineSpacing(1);
+
+            ry += Math.max(44, tt.height + 26);
+        }
+    });
 }

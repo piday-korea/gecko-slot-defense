@@ -9,11 +9,12 @@ import SKILLS from '../../data/skills.json';
 import BATTLE from '../../data/battle.json';
 import { SLOT } from '../slot/slotLogic';
 import { sfx } from '../audio/sfx';
-import { SV, saveSV, addExp, stageName } from '../save';
+import { SV, saveSV, addExp, stageName, TEST } from '../save';
 import { grantAdultGift, recordBest } from '../morph/morphLogic';
 import { totals as colTotals, claimFor, pctStr } from '../morph/collection';
 import NEST from '../../data/nest.json';
 import { endlessOpen, endlessBest, endlessHpMult, endlessSf, recordEndless } from './endlessLogic';
+import { buildQueue } from './waveLogic';
 import { buffTotals, rollStar2Dealer, STAR2_STAR, MIN_SKILL_CD } from '../feed/feedLogic';
 import { dealerOpts, skillOpts, skillOpen, maxSkillSlots, GOLD_LEVELS, RAINBOW_LEVELS } from '../slot/upgradeLogic';
 
@@ -29,6 +30,9 @@ const SPAWNX = 218;
 export const DL = DEALERS.dealers;
 export const SK = SKILLS.skills;
 export const EN = ENEMIES;
+const ER = ENEMIES.rules;
+// 벌레 키 목록 (설명·규칙 항목은 빼고, 적어 둔 순서대로)
+export const BUG_IDS = Object.keys(ENEMIES).filter((k) => ENEMIES[k] && ENEMIES[k].hp);
 const SYN = DEALERS.synergy;
 const HUNT = BATTLE.hunt;
 
@@ -301,48 +305,53 @@ export class Battle
     // ---------- 웨이브 ----------
     buildWave (w)
     {
-        const q = [];
-        const em = endlessHpMult(w); // 무한 모드: 웨이브마다 곱으로 더 늘어남 (마지막 웨이브까지는 1)
-        const m = (1 + WAVES.hpPerWave * (w - 1)) * em;
-        const bm = (1 + WAVES.bossHpPerWave * (w - 1)) * em; // 보스 체력 배수 (잡몹과 따로)
-        const boss = w % WAVES.boss.every === 0;
-        const n = Math.ceil(WAVES.baseCount + w * WAVES.perWave);
-        const count = boss ? Math.floor(n * WAVES.bossWaveFactor) : n;
-
-        for (let i = 0; i < count; i++)
-        {
-            const r = Math.random();
-            const mix = WAVES.mix.find((x) => w >= x.fromWave && r < x.below);
-
-            q.push(mix ? mix.bug : WAVES.defaultBug);
-        }
-
-        const gb = WAVES.goldBug;
-
-        if (w >= gb.fromWave && Math.random() < gb.chance) q.splice(Math.floor(q.length / 2), 0, gb.bug);
-        const q2 = q.map((t) => ({ t, m }));
-
-        if (boss) q2.push({ t: w % WAVES.boss.bigEvery === 0 ? WAVES.boss.bigBoss : WAVES.boss.boss, m: bm });
-
-        return q2;
+        // 무한 모드: 웨이브마다 곱으로 더 늘어남 (마지막 웨이브까지는 1). ?test=bugs면 새 벌레를 섞음(waves.json testBugs)
+        return buildQueue(w, WAVES, EN, { em: endlessHpMult(w), test: TEST.bugs });
     }
 
+    // 웨이브 줄에서 하나 꺼내 내보내기. 떼(swarm)로 오는 벌레는 같은 줄에 여러 마리
     spawn (o)
     {
-        const S = this.S;
         const T = EN[o.t];
-        const sz = this.h.size(o.t);
         const lane = T.boss ? 1 : Math.floor(Math.random() * 3);
+        const n = T.swarm || 1;
 
-        S.en.push({
-            t: o.t, hp: T.hp * o.m, max: T.hp * o.m, x: SPAWNX - sz.w / 2, w: sz.w, h: sz.h, y: LANE[lane] + (T.boss ? 2 : 0),
-            spd: T.speed * (0.9 + Math.random() * 0.2), slowT: 0, stunT: 0, grabT: 0, grabMax: 0, grabImmune: 0, grabBy: null, poi: null,
-            g: T.gold + Math.floor(S.wave / WAVES.killGoldEvery), drop: T.drop || 0, boss: !!T.boss, chew: T.chew || 0,
-            wob: Math.random() * 6, stopX: FRONT + Math.random() * 8
-        });
+        for (let i = 0; i < n; i++) this.spawnAt(o.t, o.m, o.mm || o.m, SPAWNX + i * 6, lane);
 
         if (T.boss) this.h.banner('보스 ' + T.name + ' 등장!');
         else if (T.runsAway) this.h.banner(T.name + '!');
+    }
+
+    // 벌레 한 마리 만들기. x = 가운데 위치, m = 체력 배수, mm = 그 웨이브 잡몹 체력 배수(보스가 부르는 벌레에 씀)
+    // o.child = 갈라져 나온 쪽(슈퍼푸드·보스 처치 수 없음, 다시 안 갈라짐), o.hp = 처음 체력(없으면 최대)
+    spawnAt (t, m, mm, x, lane, o = {})
+    {
+        const S = this.S;
+        const T = EN[t];
+        const sz = this.h.size(t);
+        const max = T.hp * m;
+        const e = {
+            t, hp: o.hp || max, max, m, mm, lane, x: Math.min(SPAWNX, x) - sz.w / 2, w: sz.w, h: sz.h, y: LANE[lane] + (T.boss ? 2 : 0) + (o.dy || 0),
+            spd: T.speed * (0.9 + Math.random() * 0.2), slowT: 0, stunT: 0, grabT: 0, grabMax: 0, grabImmune: 0, grabBy: null, poi: null,
+            g: T.gold + Math.floor(S.wave / WAVES.killGoldEvery), drop: o.child ? 0 : T.drop || 0, boss: !!T.boss, child: !!o.child, chew: T.chew || 0,
+            wob: Math.random() * 6, stopX: FRONT + Math.random() * 8,
+            // 특수 능력 타이머: 점프(hopT 다음 점프까지, air 공중에 남은 시간), 돌진, 소환, 거미줄
+            hopT: T.hop ? T.hop.every * (0.6 + Math.random() * 0.4) : 0, air: 0, airT: 0,
+            chargeT: 0, charged: false, split: !!o.child, revived: false,
+            sumT: T.summon ? T.summon.every : 0, webT: T.web ? T.web.every : 0
+        };
+
+        S.en.push(e);
+
+        // 벌레 도감: 처음 만난 벌레면 기록하고 화면 위에 안내 한 번
+        if (!(t in SV.seenBug))
+        {
+            SV.seenBug[t] = 0;
+            saveSV();
+            if (this.h.newBug) this.h.newBug(t);
+        }
+
+        return e;
     }
 
     wallMax ()
@@ -395,28 +404,91 @@ export class Battle
         return this.S.en.reduce((b, e) => (!e.dead && (!b || e.x < b.x) ? e : b), null);
     }
 
-    target (x, r)
+    // 사거리 안 가장 앞 적. noFly = 근접 딜러라 날아다니는 벌레(말벌 등)는 못 때림
+    target (x, r, noFly)
     {
         let b = null;
 
-        for (const e of this.S.en) if (!e.dead && e.x - x <= r && (!b || e.x < b.x)) b = e;
+        for (const e of this.S.en) if (!e.dead && e.x - x <= r && !(noFly && EN[e.t].fly) && (!b || e.x < b.x)) b = e;
 
         return b;
     }
 
+    // o.goldX = 처치 골드 배수, o.pierce = 갑옷 무시(토케이)
     hit (e, dmg, o)
     {
         const S = this.S;
+        const T = EN[e.t];
 
+        o = o || {};
         if (e.dead) return;
+
+        // 꼽등이: 점프 중 무적
+        if (e.air > 0 && T.hop && T.hop.invuln)
+        {
+            if (S.fl.length < 40 && Math.random() < 0.3) S.fl.push({ x: cx(e), y: e.y - e.h - 4, txt: '휙!', c: '#cfe8ff', t: 0.5 });
+
+            return;
+        }
+
+        // 갑옷: 한 방마다 피해를 줄임 (적어도 armorMin)
+        if (T.armor && !o.pierce) dmg = Math.max(Math.min(dmg, ER.armorMin), dmg - T.armor);
+
         e.hp -= dmg;
         e.hurt = 0.08;
-        if (dmg >= 8 && S.fl.length < 40) S.fl.push({ x: cx(e), y: e.y - e.h, txt: Math.round(dmg), c: '#ffffff', t: 0.6 });
-        if (e.hp <= 0)
+        if (dmg >= 8 && S.fl.length < 40) S.fl.push({ x: cx(e), y: e.y - e.h, txt: Math.round(dmg), c: T.armor && !o.pierce ? '#c8ccd6' : '#ffffff', t: 0.6 });
+        if (e.hp <= 0) return this.die(e, o);
+
+        this.hurtSpecial(e);
+    }
+
+    // 체력이 줄었을 때 특수 능력: 장수풍뎅이 돌진, 대왕 지네 분열
+    hurtSpecial (e)
+    {
+        const S = this.S;
+        const T = EN[e.t];
+
+        if (T.charge && !e.charged && e.hp <= e.max * T.charge.below)
         {
-            e.dead = 1;
-            this.kill(e, o || {});
+            e.charged = true;
+            e.chargeT = T.charge.seconds;
+            S.fl.push({ x: cx(e), y: e.y - e.h - 6, txt: '돌진!', c: '#ff6b5a', t: 1 });
+            this.h.banner(T.name + ' 돌진!');
+            this.h.shake(true);
         }
+
+        if (T.split && !e.split && e.hp <= e.max * T.split.at)
+        {
+            e.split = true;
+            e.hp = Math.min(e.hp, e.max * T.split.each);
+            const c = this.spawnAt(e.t, e.m, e.mm, cx(e) + e.w * 0.6, e.lane, { child: true, hp: e.max * T.split.each, dy: -3 });
+
+            c.stopX = e.stopX + 6;
+            S.fx.push({ k: 'ring', x: cx(e), y: cy(e), r: 14, c: '#ffd23f', t: 0.4, T: 0.4 });
+            S.fl.push({ x: cx(e), y: e.y - e.h - 6, txt: '갈라졌다!', c: '#ffd23f', t: 1 });
+            this.h.banner(T.name + '가 둘로 갈라졌어요!');
+        }
+    }
+
+    // 체력이 0이 됨: 바퀴벌레는 한 번 확률로 되살아남, 아니면 처치
+    die (e, o)
+    {
+        const S = this.S;
+        const T = EN[e.t];
+
+        if (T.revive && !e.revived && Math.random() < T.revive.chance)
+        {
+            e.revived = true;
+            e.hp = e.max * T.revive.hp;
+            e.poi = null;
+            S.fl.push({ x: cx(e), y: e.y - e.h - 4, txt: '되살아남!', c: '#ff8fc0', t: 0.9 });
+            S.fx.push({ k: 'ring', x: cx(e), y: cy(e), r: 8, c: '#ff8fc0', t: 0.3, T: 0.3 });
+
+            return;
+        }
+
+        e.dead = 1;
+        this.kill(e, o || {});
     }
 
     kill (e, o)
@@ -426,7 +498,8 @@ export class Battle
 
         S.gold += g;
         S.kills++;
-        if (e.boss) S.bossKills++;
+        if (e.boss && !e.child) S.bossKills++;
+        SV.seenBug[e.t] = (SV.seenBug[e.t] || 0) + 1; // 벌레 도감: 잡은 수 (판이 끝날 때 저장)
         S.fl.push({ x: cx(e) + 4, y: e.y - 4, txt: '+' + g, c: '#ffc02e', t: 0.8 });
         sfx.coin();
 
@@ -455,10 +528,74 @@ export class Battle
         if (p.splash)
         {
             S.fx.push({ k: 'ring', x: cx(e), y: cy(e), r: p.splash, c: p.c || '#ffffff', t: 0.3, T: 0.3 });
-            for (const o of S.en) if (o !== e && Math.abs(cx(o) - cx(e)) < p.splash) this.hit(o, p.dmg * DEALERS.splashDamageRatio);
+            for (const o of S.en) if (o !== e && Math.abs(cx(o) - cx(e)) < p.splash) this.hit(o, p.dmg * DEALERS.splashDamageRatio, { pierce: p.pierce });
         }
 
-        this.hit(e, p.dmg);
+        this.hit(e, p.dmg, { pierce: p.pierce });
+    }
+
+    // 벌레 특수 능력 타이머 (멈춤·붙잡힘이 아닐 때만): 점프, 돌진 시간, 소환, 거미줄
+    bugSpecial (e, dt)
+    {
+        const S = this.S;
+        const T = EN[e.t];
+
+        if (e.chargeT > 0) e.chargeT -= dt;
+
+        if (T.hop && e.air <= 0 && e.x > e.stopX + 4)
+        {
+            e.hopT -= dt;
+            if (e.hopT <= 0)
+            {
+                e.hopT = T.hop.every;
+                e.air = e.airT = T.hop.air;
+            }
+        }
+
+        if (T.summon)
+        {
+            e.sumT -= dt;
+            if (e.sumT <= 0)
+            {
+                const U = T.summon;
+
+                e.sumT = U.every;
+                for (let i = 0; i < U.count; i++) this.spawnAt(U.bug, e.mm, e.mm, cx(e) + 4 + i * 5, i % 3);
+                S.fx.push({ k: 'ring', x: cx(e), y: cy(e), r: 18, c: '#ffb13b', t: 0.4, T: 0.4 });
+                this.h.banner(`${T.name}가 ${EN[U.bug].name}을 불렀어요!`);
+            }
+        }
+
+        if (T.web)
+        {
+            e.webT -= dt;
+            if (e.webT <= 0)
+            {
+                const W = T.web;
+                let near = null;
+                let nd = Infinity;
+
+                e.webT = W.every;
+                for (const d of S.dl)
+                {
+                    if (DL[d.t].wall) continue;
+
+                    const dd = Math.hypot(COLX[d.c] - cx(e), LANE[d.r] - cy(e));
+
+                    if (dd < nd) { nd = dd; near = d; }
+                }
+
+                if (near)
+                {
+                    near.webT = near.webMax = W.seconds;
+                    S.fx.push({ k: 'line', x1: cx(e), y1: cy(e), x2: COLX[near.c], y2: LANE[near.r] - 6, c: '#f2f2f2', w: 1, t: 0.5, T: 0.5 });
+                    S.fl.push({ x: COLX[near.c], y: LANE[near.r] - 18, txt: '거미줄!', c: '#f2f2f2', t: 1 });
+                }
+
+                for (let i = 0; i < W.count; i++) this.spawnAt(W.spawn, e.mm, e.mm, cx(e) + 4 + i * 6, i % 3);
+                this.h.banner(`${T.name}의 거미줄!`);
+            }
+        }
     }
 
     // 한 틱 진행 (dt초)
@@ -504,14 +641,10 @@ export class Battle
             if (e.poi)
             {
                 e.poi.t -= dt;
-                e.hp -= e.poi.dps * dt;
-                if (e.hp <= 0 && !e.dead)
-                {
-                    e.dead = 1;
-                    this.kill(e, {});
-                }
-
-                if (e.poi.t <= 0) e.poi = null;
+                e.hp -= e.poi.dps * dt; // 독은 갑옷을 무시
+                if (e.poi && e.poi.t <= 0) e.poi = null;
+                if (e.hp <= 0 && !e.dead) this.die(e, {});
+                else if (!e.dead) this.hurtSpecial(e);
             }
 
             if (e.dead) continue;
@@ -538,9 +671,19 @@ export class Battle
                 continue;
             }
 
-            if (e.x > e.stopX)
+            this.bugSpecial(e, dt);
+
+            if (e.air > 0)
             {
-                e.x -= e.spd * (e.slowT > 0 ? DEALERS.slowFactor : 1) * dt;
+                // 점프 중: 앞으로 휙 (둥지 앞에서 멈춤)
+                const J = EN[e.t].hop;
+
+                e.air -= dt;
+                e.x = Math.max(e.stopX, e.x - J.dist / J.air * dt);
+            }
+            else if (e.x > e.stopX)
+            {
+                e.x -= e.spd * (e.slowT > 0 ? DEALERS.slowFactor : 1) * (e.chargeT > 0 ? EN[e.t].charge.mult : 1) * dt;
                 if (e.slowT > 0) e.slowT -= dt;
             }
             else if (EN[e.t].runsAway)
@@ -602,6 +745,13 @@ export class Battle
 
             if (D.wall) continue;
 
+            // 왕거미 거미줄에 묶임: 공격·붙잡기 멈춤
+            if (d.webT > 0)
+            {
+                d.webT -= dt;
+                continue;
+            }
+
             const x = COLX[d.c];
             const y = LANE[d.r] - 6;
 
@@ -630,7 +780,7 @@ export class Battle
 
             if (d.cd > 0) continue;
 
-            const tg = D.snipe ? S.en.reduce((b, e) => (!e.dead && (!b || e.hp > b.hp) ? e : b), null) : this.target(x, D.range);
+            const tg = D.snipe ? S.en.reduce((b, e) => (!e.dead && (!b || e.hp > b.hp) ? e : b), null) : this.target(x, D.range, D.melee);
 
             if (!tg) continue;
 
@@ -647,7 +797,7 @@ export class Battle
             d.sq = 0.12;
             const star = DEALERS.starMult[d.star - 1];
             const dmg = st.dmg * (tg.boss && D.bossMult ? D.bossMult : 1);
-            const P = { dmg, slow: D.slow, poison: D.poison ? D.poison * star : 0, stun: D.stun, splash: D.splash, c: D.shotColor };
+            const P = { dmg, slow: D.slow, poison: D.poison ? D.poison * star : 0, stun: D.stun, splash: D.splash, c: D.shotColor, pierce: !!D.armorPierce };
 
             if (D.snipe)
             {
