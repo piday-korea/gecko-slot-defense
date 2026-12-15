@@ -198,8 +198,9 @@ export function resolveSpin (grid, rng = Math.random, opts = {})
     return { ...r, free, mult, best, summon, gold, food, freeSpins, jackpot, messages };
 }
 
-// 지금 한 번 돌리는 가격
-export const spinCost = (spins) => SLOT.spinCost.base + Math.floor(spins / SLOT.spinCost.addEvery) * SLOT.spinCost.add;
+// 지금 한 번 돌리는 가격: 돌린 횟수와 지금 웨이브에 따라 오른다
+export const spinCost = (spins, wave = 1) => SLOT.spinCost.base + Math.floor(spins / SLOT.spinCost.addEvery) * SLOT.spinCost.add
+    + Math.floor(Math.max(0, wave - 1) * (SLOT.spinCost.perWave || 0));
 
 // 릴에 표시할 이름
 export const symbolLabel = (k) => SLOT.symbols[k].short || SLOT.symbols[k].name;

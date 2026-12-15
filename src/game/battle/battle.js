@@ -179,8 +179,9 @@ export class Battle
     {
         const q = [];
         const m = 1 + WAVES.hpPerWave * (w - 1);
+        const bm = 1 + WAVES.bossHpPerWave * (w - 1); // 보스 체력 배수 (잡몹과 따로)
         const boss = w % WAVES.boss.every === 0;
-        const n = WAVES.baseCount + w * WAVES.perWave;
+        const n = Math.ceil(WAVES.baseCount + w * WAVES.perWave);
         const count = boss ? Math.floor(n * WAVES.bossWaveFactor) : n;
 
         for (let i = 0; i < count; i++)
@@ -194,9 +195,11 @@ export class Battle
         const gb = WAVES.goldBug;
 
         if (w >= gb.fromWave && Math.random() < gb.chance) q.splice(Math.floor(q.length / 2), 0, gb.bug);
-        if (boss) q.push(w % WAVES.boss.bigEvery === 0 ? WAVES.boss.bigBoss : WAVES.boss.boss);
+        const q2 = q.map((t) => ({ t, m }));
 
-        return q.map((t) => ({ t, m }));
+        if (boss) q2.push({ t: w % WAVES.boss.bigEvery === 0 ? WAVES.boss.bigBoss : WAVES.boss.boss, m: bm });
+
+        return q2;
     }
 
     spawn (o)
@@ -239,7 +242,7 @@ export class Battle
     waveDone ()
     {
         const S = this.S;
-        const b = WAVES.clearGoldBase + S.wave;
+        const b = Math.round(WAVES.clearGoldBase + S.wave * WAVES.clearGoldPerWave);
 
         S.active = false;
         S.gold += b;
