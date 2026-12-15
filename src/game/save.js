@@ -5,6 +5,7 @@ import BATTLE from '../data/battle.json';
 import MORPHS from '../data/morphs.json';
 import NEST from '../data/nest.json';
 import FEED from '../data/feed.json';
+import WAVES from '../data/waves.json';
 
 const KEY = 'gecko-slot-defense-v1';
 const VERSION = 2; // 2 = 새 경험치 공식 + 둥지 지갑(모프 코인 → 둥지 슈퍼푸드)
@@ -23,10 +24,11 @@ const oldNeed = (l) => BATTLE.oldLevels.base + l * BATTLE.oldLevels.perLevel;
 // seenDl = 딜러 도감: { 딜러id: 슬롯에서 뽑은 횟수 }, autoSkill = 스킬 자동 사용 켜짐/꺼짐
 // nestGold·nestSf = 둥지 골드·둥지 슈퍼푸드(판이 끝나도 쌓임), prepOpen = 출발 준비가 열렸는지, v = 저장 형식 번호
 // feedOpen = 먹이주기가 열렸는지(보스 첫 처치), buffs = 먹이주기로 받은 다음 판 버프 id 목록(판이 시작되면 비움, feed/feedLogic.js)
+// cleared = 처음 깬 스테이지 { 스테이지id: true }, endless = 무한 모드 스테이지별 최고 웨이브 { 스테이지id: 웨이브 } (기획서 10.9)
 // slotLv = 슬롯 강화 레벨 { dealer, skill } (1~10, slot/upgradeLogic.js). 예전 저장도 둘 다 Lv1에서 시작
 export const SV = {
     lv: 1, exp: 0, runs: 0, best: 0, morph: MORPHS.startMorph, dex: {}, stamps: {}, bonus: 0, unlocked: false, seenDl: {}, autoSkill: false,
-    nestGold: 0, nestSf: 0, prepOpen: false, feedOpen: false, buffs: [], slotLv: { dealer: 1, skill: 1 }, v: VERSION
+    nestGold: 0, nestSf: 0, prepOpen: false, feedOpen: false, buffs: [], slotLv: { dealer: 1, skill: 1 }, cleared: {}, endless: {}, v: VERSION
 };
 
 try
@@ -74,6 +76,10 @@ if (!SV.seenDl || typeof SV.seenDl !== 'object') SV.seenDl = {};
 if (!Array.isArray(SV.buffs)) SV.buffs = [];
 if (!SV.slotLv || typeof SV.slotLv !== 'object') SV.slotLv = {};
 for (const k of [ 'dealer', 'skill' ]) if (!(SV.slotLv[k] >= 1)) SV.slotLv[k] = 1;
+if (!SV.cleared || typeof SV.cleared !== 'object') SV.cleared = {};
+if (!SV.endless || typeof SV.endless !== 'object') SV.endless = {};
+// 무한 모드가 생기기 전 저장: 그때는 숲뿐이었으니 최고 기록이 마지막 웨이브면 숲을 깬 것으로 본다
+if (SV.best >= WAVES.totalWaves) SV.cleared.forest = true;
 
 // 크레 경험치를 더하고 레벨업 (최고 레벨이면 경험치 0). 저장은 부른 쪽이 한다
 export function addExp (n)
@@ -94,10 +100,23 @@ export function saveSV ()
     catch (e) { /* 저장 못 해도 게임은 계속 */ }
 }
 
+// 확인용 표시 (저장하지 않음). endless = 다음 판을 무한 모드 확인용 웨이브에서 시작 (battle.js newRun이 한 번 쓰고 끔)
+export const TEST = { endless: false };
+
 // 확인용: 주소 뒤에 ?test=adult → 성체 레벨 + 둥지 슈퍼푸드
+//         ?test=endless → 숲을 깬 것으로 + 다음 판을 waves.json endless.testStartWave 웨이브 직후에서 시작
 try
 {
     const url = new URL(window.location.href);
+
+    if (url.searchParams.get('test') === 'endless')
+    {
+        url.searchParams.delete('test');
+        window.history.replaceState(null, '', url);
+        SV.cleared.forest = true;
+        TEST.endless = true;
+        saveSV();
+    }
 
     if (url.searchParams.get('test') === 'adult')
     {

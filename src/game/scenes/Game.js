@@ -4,7 +4,8 @@ import { initSound, isMuted, setMuted, sfx, startTick, stopTick } from '../audio
 import { SLOT, genGrid, resolveSpin, spinCost, symbolLabel, randomSymbol } from '../slot/slotLogic';
 import { Battle, DL, SK, EN, FW, FH, LANE, COLX, HXC, FRONT, cx, speciesName } from '../battle/battle';
 import { bugColor } from '../art/pixelArt';
-import { SV, saveSV, need, stageName, stageIndex } from '../save';
+import { SV, saveSV, need, stageName, stageIndex, TEST } from '../save';
+import { ENDLESS, endlessBest } from '../battle/endlessLogic';
 import { heroKey, heroIconKey } from '../art/morphArt';
 import { morphName, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
 import { openDex } from './morphScreens';
@@ -35,6 +36,8 @@ const SLOT_K = 0.75;
 const LEFT = { x: 6, y: 58, w: Math.round(500 * SLOT_K), h: 656 };
 const BAR_H = 66;
 const AUTO_W = 100; // 자동 스킬 버튼 폭
+const QUIT_W = 190; // 무한 모드 [그만하기 · 정산] 버튼 (손가락으로 누르기 쉽게)
+const QUIT_H = 56;
 
 const S = Math.round(96 * SLOT_K); // 심볼 한 칸 높이
 const SYM_H = S; // (전투 상태도 S라고 부르는 곳에서 쓰는 같은 값)
@@ -194,6 +197,7 @@ export class Game extends Scene
             openReplace: (k, lv) => this.openReplace(k, lv),
             onEnd: (r) => this.showEnd(r),
             autoCast: (i) => this.flashSkill(i),
+            endlessChoice: () => this.openEndlessChoice(),
             size: (t) => { const img = this.textures.get(`bug-${t}-0`).getSourceImage(); return { w: img.width, h: img.height }; },
             bugColor: (t) => bugColor(t)
         });
@@ -266,7 +270,17 @@ export class Game extends Scene
         const buffs = takeBuffs();
 
         this.battle.rewardMult = (STAGES.stages.find((st) => st.id === this.stageId) || STAGES.stages[0]).rewardMult;
-        this.S = this.battle.newRun(prep, buffs);
+        this.S = this.battle.newRun(prep, buffs, this.stageId);
+
+        // 확인용 ?test=endless: 무한 모드 직전 웨이브에서 시작 (한 번만, waves.json endless)
+        if (TEST.endless)
+        {
+            TEST.endless = false;
+            this.S.wave = ENDLESS.testStartWave;
+            this.S.gold = ENDLESS.testGold;
+            this.time.delayedCall(400, () => this.showBanner(`확인용: 웨이브 ${ENDLESS.testStartWave + 1}부터`));
+        }
+
         this.sfShown = null; // 새 판 시작 숫자에는 +N을 띄우지 않음
         this.renderBuffs();
         if (buffs.length) this.time.delayedCall(400, () => this.showBanner(`먹이 버프 ${buffs.length}개 적용!`));
@@ -618,6 +632,13 @@ export class Game extends Scene
         this.over.add(this.bossG);
         this.huntText = this.text(this.over, this.L.SX + this.L.SW / 2, this.L.SY + this.L.SH * 0.14, '', 18, C.cream, { align: 'center' }).setOrigin(0.5, 0);
 
+        // 무한 모드: 쉬는 시간에만 보이는 [그만하기 · 정산] (전장 오른쪽 아래, 손가락 크기)
+        this.quitBtn = this.button(0, 0, QUIT_W, QUIT_H, '그만하기 · 정산', () => this.quitEndless(), {
+            parent: this.over, size: 16, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ]
+        });
+        this.quitBtn.c.setVisible(false);
+        this.placeEndless();
+
         // 시너지 칩 줄 (전장 아래): 켜진 시너지는 밝게, 하나만 더 놓으면 켜지는 시너지는 흐리게. 누르면 설명
         this.synRow = this.add.container(this.L.SX, this.L.SY + this.L.SH + 6);
         this.ui.add(this.synRow);
@@ -781,6 +802,14 @@ export class Game extends Scene
         if (this.buffBox) this.buffBox.setPosition(this.L.SX + this.L.SW - 8, this.L.SY + 8);
     }
 
+    // 무한 모드 [그만하기] 자리 (전장 오른쪽 아래, 가로가 바뀌면 다시 부름)
+    placeEndless ()
+    {
+        const L = this.L;
+
+        this.quitBtn.c.setPosition(L.SX + L.SW - 10 - QUIT_W, L.SY + L.SH - 10 - QUIT_H);
+    }
+
     // 화면 가로가 바뀌었을 때: 판·릴·전투 상태는 그대로 두고, 가로에 따라 달라지는 것만 옮긴다
     relayout (W)
     {
@@ -801,6 +830,7 @@ export class Game extends Scene
         this.wvText.setPosition(L.SX + 10, L.SY + 8);
         this.bossName.setPosition(L.SX + 10, L.SY + 30);
         this.huntText.setPosition(L.SX + L.SW / 2, L.SY + L.SH * 0.14);
+        this.placeEndless();
         this.synRow.setPosition(L.SX, L.SY + L.SH + 6);
         this.synSig = null;
         this.banner.setPosition(L.SX + L.SW / 2, L.SY + L.SH * 0.4);
@@ -1769,7 +1799,7 @@ export class Game extends Scene
         }
 
         this.sfShown = S.sf;
-        set(this.waveText, `${S.wave}/${WAVES.totalWaves}`);
+        set(this.waveText, S.endless ? `무한 ${S.wave}` : `${S.wave}/${WAVES.totalWaves}`);
 
         // 크레 레벨·경험치
         set(this.profText, `${S.frog ? '프로그버트' : '크레'} Lv.${SV.lv} · ${stageName(SV.lv)}`);
@@ -1787,7 +1817,10 @@ export class Game extends Scene
         // 전장 위 글자
         const left = S.queue.length + S.en.length;
 
-        set(this.wvText, S.wave ? `${B.isNight() ? '밤' : '낮'} · 웨이브 ${S.wave}${S.active ? ' · 남은 곤충 ' + left : ''}${S.awakeT > 0 ? ' · 크레 각성 ' + Math.ceil(S.awakeT) + '초' : ''}` : '');
+        const eb = S.endless ? endlessBest(S.stage) : 0;
+        const endlessTag = S.endless ? `무한 모드${eb ? ` (최고 ${eb})` : ' (첫 도전)'} · ` : '';
+
+        set(this.wvText, S.wave ? `${endlessTag}${B.isNight() ? '밤' : '낮'} · 웨이브 ${S.wave}${S.active ? ' · 남은 곤충 ' + left : ''}${S.awakeT > 0 ? ' · 크레 각성 ' + Math.ceil(S.awakeT) + '초' : ''}` : '');
 
         const bs = S.en.find((e) => e.boss);
 
@@ -1807,9 +1840,13 @@ export class Game extends Scene
 
         set(this.huntText, !h ? '' : h.res ? h.res.txt : `곤충이 동그라미에 들어올 때 탭! 남은 기회 ${h.tries}`);
 
+        // 무한 모드: 글자 색·[그만하기](쉬는 시간에만)
+        this.wvText.setColor(S.endless ? C.amb : C.ink);
+        this.quitBtn.c.setVisible(S.endless && !S.active && !S.over && !this.modal);
+
         // 아래 막대 버튼
-        this.waveBtn.setEnabled(!S.active && !S.over);
-        this.waveBtn.setLabel(S.over ? '종료' : S.active ? '전투 중' : S.wave === 0 ? '첫 웨이브' : `다음 · ${Math.ceil(Math.max(0, S.breakT))}초`);
+        this.waveBtn.setEnabled(!S.active && !S.over && !S.choosing);
+        this.waveBtn.setLabel(S.over ? '종료' : S.active ? '전투 중' : S.choosing ? '고르는 중' : S.wave === 0 ? '첫 웨이브' : `다음 · ${Math.ceil(Math.max(0, S.breakT))}초`);
         // 먹이 버프 "첫 스킬 카드 무료"가 남아 있으면 슈퍼푸드 없이도 열 수 있음
         this.cardBtn.setLabel(S.freeCards > 0 ? `스킬 카드 무료 ${S.freeCards}` : `스킬 카드 ${S.sf}`);
         this.cardBtn.setEnabled((S.sf >= SKILLS.cardCost || S.freeCards > 0) && !S.over);
@@ -2443,6 +2480,59 @@ export class Game extends Scene
         });
     }
 
+    // ---------- 무한 모드 (기획서 10.9) ----------
+    // 마지막 웨이브를 깼을 때: "정산하기 / 계속 버티기"
+    openEndlessChoice ()
+    {
+        if (this.modal) { this.modal.destroy(); this.modal = null; }
+        sfx.lvl();
+
+        const S = this.S;
+        const MW = 600;
+        const MH = 380;
+        const m = this.openModal(MW, MH);
+        const x0 = m.x + 32;
+        const best = endlessBest(S.stage);
+        let y = m.y + 26;
+
+        this.text(m.c, x0, y, `${WAVES.totalWaves}웨이브 클리어!`, 28, C.amb, { big: true });
+        y += 52;
+        this.text(m.c, x0, y, '둥지를 지켰어요. 여기서 정산할까요, 아니면 무한 모드로 계속 버틸까요?', 15, C.ink, { shadow: 0, wrap: MW - 64 });
+        y += 48;
+        this.text(m.c, x0, y, `· 계속 버티면 승리 보상은 지금 확정돼요 (둥지가 무너져도 받아요).\n· 곤충 체력이 웨이브마다 ×${ENDLESS.hpGrowth}씩 더 늘어요.\n· 쉬는 시간에 [그만하기]로 언제든 정산할 수 있어요.\n· ${ENDLESS.sfEvery}웨이브 더 버틸 때마다 둥지 슈퍼푸드 +${ENDLESS.sfAmount}`, 14, C.cream, { shadow: 0, wrap: MW - 64 });
+        y += 100;
+        this.text(m.c, x0, y, best ? `무한 최고 기록 ${best}웨이브` : '무한 최고 기록 없음 · 첫 도전!', 15, '#9be36b', { shadow: 0 });
+
+        const bw = (MW - 64 - 16) / 2;
+        const by = m.y + MH - 32 - 68;
+
+        this.button(x0, by, bw, 68, '정산하기', () => { this.closeModal(); this.battle.endRun(true); }, { parent: m.c, size: 20 });
+        this.button(x0 + bw + 16, by, bw, 68, '계속 버티기', () => { this.closeModal(); this.battle.goEndless(); }, {
+            parent: m.c, size: 22, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ]
+        });
+    }
+
+    // 무한 모드 쉬는 시간의 [그만하기 · 정산]: 한 번 더 눌러 확인
+    quitEndless ()
+    {
+        const S = this.S;
+
+        if (!S.endless || S.active || S.over || this.modal) return;
+
+        if (!this.quitArm)
+        {
+            this.quitArm = true;
+            this.quitBtn.setLabel('정말 정산할까요?');
+            this.time.delayedCall(3000, () => { this.quitArm = false; this.quitBtn.setLabel('그만하기 · 정산'); });
+
+            return;
+        }
+
+        this.quitArm = false;
+        this.quitBtn.setLabel('그만하기 · 정산');
+        this.battle.endRun(true);
+    }
+
     // 판 끝 정산 화면 (v4 endRun): 게임오버 / 승리 / 판 종료
     // 모프 슬롯·도감에서 돌아올 때도 다시 부른다(again = true면 소리 없이)
     showEnd (r, again)
@@ -2452,15 +2542,37 @@ export class Game extends Scene
 
         const open = slotOpen();
         const colN = r.col && r.col.length ? r.col.length + 2 : 0; // 제목 + 받은 도장들 + 합계
-        const mh = 382 + r.rows.length * 24 + (r.grew ? 26 : 0) + (r.gift ? 22 : 0) + (r.prepOpened ? 22 : 0) + (r.feedOpened ? 22 : 0) + colN * 22;
+        const en = r.endless; // 무한 모드 결과 { wave, best, prev, isNew, sf } (아니면 null)
+        const mh = 382 + r.rows.length * 24 + (en ? 30 : 0) + (r.grew ? 26 : 0) + (r.gift ? 22 : 0) + (r.prepOpened ? 22 : 0) + (r.feedOpened ? 22 : 0) + colN * 22;
         const m = this.openModal(560, mh);
         const x0 = m.x + 28;
         const x1 = m.x + 380;
         const x2 = m.x + 532;
         let y = m.y + 22;
 
-        this.text(m.c, x0, y, r.win ? '둥지를 지켰어요!' : r.lost ? '둥지가 무너졌어요' : '판 종료', 23, C.amb, { big: true });
+        const title = en ? `무한 모드 · ${en.wave}웨이브${r.lost ? ' · 둥지가 무너졌어요' : ''}` : r.win ? '둥지를 지켰어요!' : r.lost ? '둥지가 무너졌어요' : '판 종료';
+
+        this.text(m.c, x0, y, title, 23, C.amb, { big: true });
         y += 46;
+
+        // 무한 모드: 최고 기록 (새 기록이면 오른쪽 위에 "최고 기록!"이 반짝)
+        if (en)
+        {
+            const line = en.isNew
+                ? `무한 최고 기록 ${en.best}웨이브${en.prev ? ` (전 기록 ${en.prev}웨이브)` : ''}`
+                : `무한 최고 기록 ${en.best}웨이브 · 이번 ${en.wave}웨이브`;
+
+            this.text(m.c, x0, y - 6, line, 15, en.isNew ? '#9be36b' : C.cream, { shadow: 0 });
+            y += 30;
+
+            if (en.isNew)
+            {
+                const badge = this.text(m.c, x2, m.y + 20, '최고 기록!', 26, '#ffe14a', { big: true, shadow: 3 }).setOrigin(1, 0);
+
+                this.tweens.add({ targets: badge, scale: 1.12, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+                if (!again) this.time.delayedCall(150, () => this.jackpot('최고 기록!'));
+            }
+        }
 
         const row = (a, b, c, color) =>
         {
@@ -2519,7 +2631,9 @@ export class Game extends Scene
         y += 22;
         this.text(m.c, x0 + 16, y, formula, 12, C.mut, { shadow: 0 });
         y += 20;
-        this.text(m.c, x0, y, `둥지 슈퍼푸드 +${n.sf}  → 보유 ${SV.nestSf}   (보스 ${NR.sfPerBoss}개씩${n.win ? ` + 승리 ${NR.sfWin}개` : ''})`, 13, '#ff8fc0', { shadow: 0 });
+        const sfNote = `보스 ${NR.sfPerBoss}개씩${n.win ? ` + 승리 ${NR.sfWin}개` : ''}${en ? ` + 무한 ${en.sf}개` : ''}`;
+
+        this.text(m.c, x0, y, `둥지 슈퍼푸드 +${n.sf}  → 보유 ${SV.nestSf}   (${sfNote})`, 13, '#ff8fc0', { shadow: 0 });
         y += 22;
         this.text(m.c, x0, y, '판 안에서 남긴 골드·슈퍼푸드는 둥지로 가져가지 않아요.', 12, C.mut, { shadow: 0 });
         y += 22;

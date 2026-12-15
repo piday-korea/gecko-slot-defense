@@ -32,5 +32,8 @@
   "clearGoldBase": 5,
   "clearGoldPerWave": 0.5,
   "_killGoldEvery": "처치 골드에 floor(웨이브 / killGoldEvery) 만큼 더함",
-  "killGoldEvery": 10
+  "killGoldEvery": 10,
+
+  "_endless": "무한 모드(기획서 10.9). 그 스테이지를 처음 깨면 20웨이브 뒤에 '정산하기 / 계속 버티기'를 고른다. fromWave 웨이브부터 곤충·보스 체력에 hpGrowth^(웨이브 - (fromWave - 1))을 더 곱한다(기존 웨이브당 증가에 더해). 정산 때 (버틴 웨이브 - totalWaves)의 sfEvery웨이브마다 둥지 슈퍼푸드 sfAmount. testStartWave·testGold = 주소 뒤 ?test=endless 로 확인할 때 이 웨이브 직후·이 골드로 시작",
+  "endless": { "fromWave": 21, "hpGrowth": 1.08, "sfEvery": 10, "sfAmount": 2, "testStartWave": 18, "testGold": 1000 }
 }
