@@ -6,6 +6,7 @@ import SLOT from '../../data/slot.json';
 import { SV, saveSV, addExp, stageName } from '../save';
 import { recordBest, grantAdultGift } from '../morph/morphLogic';
 import { claimFor } from '../morph/collection';
+import { symbolWeights, summonTable } from '../slot/upgradeLogic';
 
 export const KINDS = FEED.kinds;
 export const MAX_BUFFS = FEED.maxBuffs;
@@ -139,9 +140,11 @@ export function takeBuffs ()
 }
 
 // ★2 딜러 버프: 슬롯 심볼 비중으로 계열(전설 등 제외) → 그 계열 소환 비중으로 딜러 id
+// 소환 비중은 딜러 슬롯 레벨을 따른다(아직 안 열린 리키에너스 등은 안 나옴)
 export function rollStar2Dealer (rng = Math.random)
 {
-    const fams = Object.keys(SLOT.summon).filter((f) => !FEED.star2.excludeFamilies.includes(f) && SLOT.symbols[f]);
+    const W = symbolWeights();
+    const fams = Object.keys(SLOT.summon).filter((f) => !FEED.star2.excludeFamilies.includes(f) && W[f] && W[f].weight > 0);
     const pick = (list, w) =>
     {
         const tot = list.reduce((a, x) => a + w(x), 0);
@@ -155,9 +158,9 @@ export function rollStar2Dealer (rng = Math.random)
 
         return list[list.length - 1];
     };
-    const f = pick(fams, (k) => SLOT.symbols[k].weight);
+    const f = pick(fams, (k) => W[k].weight);
 
-    return pick(SLOT.summon[f], (s) => s.weight).id;
+    return pick(summonTable(f).filter((s) => s.weight > 0), (s) => s.weight).id;
 }
 
 export const STAR2_STAR = FEED.star2.star;

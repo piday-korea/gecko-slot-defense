@@ -1,4 +1,5 @@
 // 설명서 창: 기본 규칙 / 슬롯 심볼 / 당첨 줄 / 딜러·시너지 / 성장·모프 / 확률 정보.
+// 확률 정보는 지금 슬롯 강화 레벨 기준으로 계산한다(기획서 10.2, slot/upgradeLogic.js).
 // 문구는 src/data/manual.json, 숫자는 각 JSON(slot·battle·dealers·morphs·skills·waves)을 직접 읽어 채운다.
 // Game 씬의 팝업 도구(openModal·button·text)를 빌려 쓴다. 열려 있는 동안 전투는 멈춘다.
 import MANUAL from '../../data/manual.json';
@@ -17,6 +18,7 @@ import { DL, speciesName } from '../battle/battle';
 import { heroIconKey } from '../art/morphArt';
 import { oddsTable } from '../morph/morphLogic';
 import { feedOdds, buffDesc, BUFF } from '../feed/feedLogic';
+import { slotLv, symbolWeights, summonTable, skillOpts, skillUnlockLv, speciesUnlockLv, GOLD_LEVELS, RAINBOW_LEVELS } from '../slot/upgradeLogic';
 
 const INK = '#f7eddb';
 const MUT = '#b9a68a';
@@ -424,24 +426,28 @@ function oddsTab (ctx)
 
     const at = { ...ctx, y: y + 50 };
 
-    [ oddsSymbols, oddsHunt, oddsSummon, oddsMorph, oddsFeed ][sub](at);
+    [ oddsSymbols, oddsHunt, oddsSummon, oddsSkill, oddsMorph, oddsFeed ][sub](at);
 }
 
-// 슬롯 심볼: 가중치 / 합계. 와일드가 안 나오는 릴은 와일드를 빼고 다시 나눈다
+// 슬롯 심볼: 가중치 / 합계. 와일드가 안 나오는 릴은 와일드를 빼고 다시 나눈다. 전설 심볼 비중은 지금 딜러 슬롯 레벨 기준
 export function symbolOdds ()
 {
-    const keys = Object.keys(SLOT.symbols);
-    const all = keys.reduce((a, k) => a + SLOT.symbols[k].weight, 0);
-    const noWild = all - SLOT.symbols[SLOT.wildSymbol].weight;
+    const W = symbolWeights();
+    const keys = Object.keys(W);
+    const all = keys.reduce((a, k) => a + W[k].weight, 0);
+    const noWild = all - W[SLOT.wildSymbol].weight;
 
     return keys.map((k) => ({
         k,
-        name: SLOT.symbols[k].name,
-        weight: SLOT.symbols[k].weight,
-        mid: SLOT.symbols[k].weight / all * 100,
-        edge: k === SLOT.wildSymbol ? 0 : SLOT.symbols[k].weight / noWild * 100
+        name: W[k].name,
+        weight: W[k].weight,
+        mid: W[k].weight / all * 100,
+        edge: k === SLOT.wildSymbol ? 0 : W[k].weight / noWild * 100
     }));
 }
+
+// 확률 표 위에 붙는 "지금 슬롯 레벨 기준" 문구
+const lvNote = (kind) => fill(MANUAL.odds.levelNote).replace('{kind}', kind === 'dealer' ? '딜러' : '스킬').replace('{lv}', slotLv(kind));
 
 function oddsSymbols ({ scene, c, x, y, w })
 {
@@ -451,7 +457,7 @@ function oddsSymbols ({ scene, c, x, y, w })
 
     for (let i = 0; i < SLOT.reels; i++) (SLOT.wildBlockedReels.includes(i) ? reelsWithout : reelsWith).push(i + 1);
 
-    scene.text(c, x, y, fill(MANUAL.odds.symbolNote), 13, MUT, { shadow: 0, wrap: w });
+    scene.text(c, x, y, `${lvNote('dealer')} ${fill(MANUAL.odds.symbolNote)}`, 13, MUT, { shadow: 0, wrap: w });
 
     const cols = [ { x: 0, w: 160 }, { x: 170, w: 90, align: 'right' }, { x: 280, w: 160, align: 'right' }, { x: 460, w: 160, align: 'right' } ];
     const ty = y + 50;
@@ -484,14 +490,19 @@ function oddsHunt ({ scene, c, x, y, w })
         [ '합계', rows.reduce((a, r) => a + r.weight, 0), p2(rows.reduce((a, r) => a + r.chance, 0)), '' ], 30);
 }
 
+// 계열 안 소환 확률 (지금 딜러 슬롯 레벨의 등급 배수·잠금 적용)
 export function summonOdds ()
 {
     return Object.keys(SLOT.summon).map((f) =>
     {
-        const list = SLOT.summon[f];
+        const list = summonTable(f);
         const tot = list.reduce((a, s) => a + s.weight, 0);
 
-        return { f, name: DEALERS.families[f], rows: list.map((s) => ({ id: s.id, name: s.name, weight: s.weight, chance: s.weight / tot * 100 })) };
+        return {
+            f,
+            name: DEALERS.families[f],
+            rows: list.map((s) => ({ id: s.id, name: s.name, locked: s.locked, weight: s.weight, chance: tot ? s.weight / tot * 100 : 0 }))
+        };
     });
 }
 
@@ -500,7 +511,7 @@ function oddsSummon ({ scene, c, x, y, w })
     const fams = summonOdds();
     const half = Math.ceil(fams.length / 2);
 
-    scene.text(c, x, y, fill(MANUAL.odds.summonNote), 13, MUT, { shadow: 0, wrap: w });
+    scene.text(c, x, y, `${lvNote('dealer')} ${fill(MANUAL.odds.summonNote)}`, 13, MUT, { shadow: 0, wrap: w });
 
     // 두 줄로 나눠 그리되, 각 계열 줄 수가 비슷하게 (게코가 길어서 왼쪽에 게코 + 짧은 계열)
     const left = [ fams[0], ...fams.slice(half + 1) ];
@@ -517,10 +528,53 @@ function oddsSummon ({ scene, c, x, y, w })
             scene.text(c, gx, ty, `${F.name} 계열`, 15, AMB, { shadow: 0 });
             ty += 24;
             ty = table(scene, c, gx, ty, cols, [ '딜러', '비중', '확률' ],
-                F.rows.map((r) => [ r.name, r.weight, p2(r.chance) ]),
-                [ '합계', F.rows.reduce((a, r) => a + r.weight, 0), p2(F.rows.reduce((a, r) => a + r.chance, 0)) ], 22) + 8;
+                F.rows.map((r) => [ r.locked ? fill(MANUAL.odds.lockedName).replace('{name}', r.name).replace('{lv}', speciesUnlockLv(r.id)) : r.name, tidy(r.weight), p2(r.chance) ]),
+                [ '합계', tidy(F.rows.reduce((a, r) => a + r.weight, 0)), p2(F.rows.reduce((a, r) => a + r.chance, 0)) ], 22) + 8;
         }
     });
+}
+
+// 스킬 카드: 지금 스킬 슬롯 레벨에서 카드 한 장에 각 스킬이 나올 확률(처음 뽑는 장 기준) + 금·무지개 카드 확률
+export function skillCardOdds ()
+{
+    const o = skillOpts();
+    const open = Object.keys(SKILLS.skills).filter((k) => slotLv('skill') >= skillUnlockLv(k));
+    const tot = open.reduce((a, k) => a + SKILLS.skills[k].weight, 0);
+    const notRainbow = 1 - o.rainbowChance;
+
+    return {
+        o,
+        rows: Object.keys(SKILLS.skills).map((k) =>
+        {
+            const S = SKILLS.skills[k];
+            const on = open.includes(k);
+            const ch = on ? S.weight / tot * notRainbow : 0;
+            const gold = on && !S.ult ? ch * o.goldChance : 0;
+
+            return { k, name: S.name, locked: !on, weight: on ? S.weight : 0, normal: (ch - gold) * 100, gold: gold * 100 };
+        }),
+        rainbow: o.rainbowChance * 100
+    };
+}
+
+function oddsSkill ({ scene, c, x, y, w })
+{
+    const T = skillCardOdds();
+    const note = fill(MANUAL.odds.skillNote)
+        .replace('{choices}', T.o.choices).replace('{gold}', tidy(T.o.goldChance * 100)).replace('{rainbow}', tidy(T.o.rainbowChance * 100))
+        .replace('{goldLv}', GOLD_LEVELS).replace('{rainbowLv}', RAINBOW_LEVELS);
+
+    scene.text(c, x, y, `${lvNote('skill')} ${note}`, 13, MUT, { shadow: 0, wrap: w });
+
+    const cols = [ { x: 0, w: 240 }, { x: 250, w: 70, align: 'right' }, { x: 340, w: 130, align: 'right' }, { x: 490, w: 130, align: 'right' } ];
+    const rows = T.rows.map((r) => [
+        r.locked ? fill(MANUAL.odds.lockedName).replace('{name}', r.name).replace('{lv}', skillUnlockLv(r.k)) : r.name,
+        r.weight, p2(r.normal), p2(r.gold)
+    ]);
+
+    rows.push([ '무지개 카드 (원하는 스킬)', '', p2(T.rainbow), '' ]);
+    table(scene, c, x, y + 60, cols, [ '카드', '비중', '보통 카드', '금 카드' ], rows,
+        [ '합계', '', p2(T.rows.reduce((a, r) => a + r.normal + r.gold, 0) + T.rainbow), '' ], 30);
 }
 
 function oddsMorph ({ scene, c, x, y, w })

@@ -14,6 +14,7 @@ import { grantAdultGift, recordBest } from '../morph/morphLogic';
 import { totals as colTotals, claimFor, pctStr } from '../morph/collection';
 import NEST from '../../data/nest.json';
 import { buffTotals, rollStar2Dealer, STAR2_STAR, MIN_SKILL_CD } from '../feed/feedLogic';
+import { dealerOpts, skillOpts, skillOpen, maxSkillSlots, GOLD_LEVELS, RAINBOW_LEVELS } from '../slot/upgradeLogic';
 
 // 전장 좌표 (v4와 같음): 전장 크기, 땅 높이, 줄 3개, 배치 칸 3열, 크레 위치, 둥지 앞, 곤충 나오는 곳
 export const FW = 224;
@@ -184,15 +185,18 @@ export class Battle
     {
         const old = this.S;
         const B = buffTotals(buffs);
+        const UD = dealerOpts(); // 슬롯 강화: 딜러 슬롯 레벨 (시작 무료 스핀)
+        const US = skillOpts(); // 슬롯 강화: 스킬 슬롯 레벨 (시작 슈퍼푸드)
 
         this.S = {
-            gold: SLOT.startGold + (prep.gold || 0) + B.startGold, sf: BATTLE.startSuperfood + (prep.sf || 0), nest: BATTLE.nestHp + (prep.nest || 0) + B.nestHp,
+            gold: SLOT.startGold + (prep.gold || 0) + B.startGold, sf: BATTLE.startSuperfood + (prep.sf || 0) + US.startSf, nest: BATTLE.nestHp + (prep.nest || 0) + B.nestHp,
             buff: B, buffIds: buffs.slice(), freeCards: B.freeCard,
             barrier: 0, wave: 0, active: false,
             queue: [], spawnT: 0, breakT: -1, en: [], dl: [], sk: [], pr: [], kills: 0, bossKills: 0, food: 0,
             speed: old ? old.speed : BATTLE.speeds[0], paused: false, over: false, frog: false, pending: null, sel: null,
             heroCd: 0, fx: [], fl: [], spins: 0, t: 0, sq: 0, jump: null, decoy: 0, chewT: 0, awakeT: 0,
-            fs: B.freeSpins, fsMult: 1, fsGold: 0, hunt: null, nc4: false
+            maxSk: maxSkillSlots(), // 스킬 칸 수 (스킬 슬롯 Lv10이면 +1)
+            fs: B.freeSpins + UD.startFreeSpins, fsMult: 1, fsGold: 0, hunt: null, nc4: false
         };
 
         // 먹이 버프: 판 시작 때 랜덤 ★2 딜러를 빈 칸에 놓는다
@@ -839,7 +843,7 @@ export class Battle
         return live.length >= A.min;
     }
 
-    // 스킬 얻기: 있으면 레벨업, 칸이 있으면 추가, 꽉 차면 교체 창
+    // 스킬 얻기: 있으면 n레벨 업, 칸이 있으면 Lv n으로 추가, 꽉 차면 교체 창 (n = 1, 금 카드 2, 무지개 카드 3)
     giveSkill (k, n)
     {
         const S = this.S;
@@ -865,14 +869,16 @@ export class Battle
             return `${K.name} Lv.${ex.lv}`;
         }
 
-        if (S.sk.length < SKILLS.maxSlots)
-        {
-            S.sk.push({ k, lv: 1, cdT: 0 });
+        const lv = K.ult ? 1 : Math.min(SKILLS.maxLevel, n);
 
-            return `${K.name} 획득!`;
+        if (S.sk.length < S.maxSk)
+        {
+            S.sk.push({ k, lv, cdT: 0 });
+
+            return lv > 1 ? `${K.name} Lv.${lv} 획득!` : `${K.name} 획득!`;
         }
 
-        this.h.openReplace(k, 1);
+        this.h.openReplace(k, lv);
 
         return `${K.name} · 교체할 칸을 고르세요`;
     }
@@ -889,21 +895,37 @@ export class Battle
         }
     }
 
-    // 스킬 카드 후보 뽑기 (이미 가진 궁극기는 빼고)
-    cardChoices ()
+    // 카드에 나올 수 있는 스킬 (이미 가진 궁극기, 스킬 슬롯 레벨로 아직 안 열린 스킬은 빼고)
+    cardPool ()
     {
         const S = this.S;
         const pool = {};
 
-        for (const k in SK) if (!(SK[k].ult && S.sk.some((s) => s.k === k))) pool[k] = SK[k];
+        for (const k in SK) if (skillOpen(k) && !(SK[k].ult && S.sk.some((s) => s.k === k))) pool[k] = SK[k];
 
+        return pool;
+    }
+
+    // 스킬 카드 후보 뽑기: [ { k, kind, n } ]. kind = 'normal' / 'gold'(+2레벨) / 'rainbow'(원하는 스킬 +3레벨, k 없음)
+    // 선택지 장수와 금·무지개 확률은 스킬 슬롯 레벨에 따름. 한 장마다 무지개를 먼저 굴리고, 아니면 금. 궁극기는 금이 되지 않음
+    cardChoices ()
+    {
+        const US = skillOpts();
+        const pool = this.cardPool();
         const ch = [];
 
-        while (ch.length < SKILLS.cardChoices && Object.keys(pool).length)
+        while (ch.length < US.choices && Object.keys(pool).length)
         {
-            const pk = wpick(pool);
+            if (Math.random() < US.rainbowChance)
+            {
+                ch.push({ k: null, kind: 'rainbow', n: RAINBOW_LEVELS });
+                continue;
+            }
 
-            ch.push(pk);
+            const pk = wpick(pool);
+            const gold = !SK[pk].ult && Math.random() < US.goldChance;
+
+            ch.push({ k: pk, kind: gold ? 'gold' : 'normal', n: gold ? GOLD_LEVELS : 1 });
             delete pool[pk];
         }
 

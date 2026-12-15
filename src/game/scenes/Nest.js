@@ -7,6 +7,8 @@ import { openMorphSlot, openDex } from './morphScreens';
 import { pendingRetro, clearRetro, totals, totalsLine, gainLine } from '../morph/collection';
 import { openManual } from './manualScreen';
 import { openPrep } from './prepScreen';
+import { openUpgrade } from './upgradeScreen';
+import { upgradeOpen, slotLv } from '../slot/upgradeLogic';
 import { openFeed, buffChipRow } from './feedScreen';
 import { feedOpen, MAX_BUFFS, buffList } from '../feed/feedLogic';
 import { UI_KIT, C, H, along } from './uiKit';
@@ -19,7 +21,8 @@ import NEST from '../../data/nest.json';
 // 위 바 오른쪽에 둥지 지갑(둥지 골드·둥지 슈퍼푸드).
 // [출격]은 스테이지 고르기 → (열렸으면) 출발 준비 → 게임, [도감]·[모프 슬롯]·[설명서]는 기존 창을 그대로 띄운다.
 // [먹이주기]는 보스를 처음 잡으면 열리고 먹이주기 창(feedScreen.js)을 띄운다. 받은 버프는 크레 정보 아래에 보인다.
-// [슬롯 강화]·[일일]은 아직 자리만 있고 누르면 "준비 중" 알림.
+// [슬롯 강화]는 출발 준비와 같은 조건(웨이브 5 도달)에 열리고 슬롯 강화 창(upgradeScreen.js)을 띄운다.
+// [일일]은 아직 자리만 있고 누르면 "준비 중" 알림.
 // 높이는 늘 720, 가로는 1280~1680. 가로가 바뀌면 바탕 화면을 다시 그린다.
 
 const PAD = 6;
@@ -232,7 +235,13 @@ export class Nest extends Scene
             else { sfx.no(); this.toast(`성체(Lv.${UNLOCK_LV})가 되면 열려요`); }
         }, open ? { bg: 0x7a2e5a, color: '#ffffff' } : dim, open ? null : '성체에 열림');
         btn(unit, '설명서', () => openManual(this), { bg: 0x2f4a3a });
-        btn(unit, '슬롯 강화', soon, dim, '준비 중');
+        const uOpen = upgradeOpen();
+
+        btn(unit, '슬롯 강화', () =>
+        {
+            if (upgradeOpen()) openUpgrade(this);
+            else { sfx.no(); this.toast(`아무 판에서나 웨이브 ${NEST.prep.unlockWave}에 도달하면 열려요`); }
+        }, uOpen ? { bg: 0x2e4a7a, color: '#ffffff' } : dim, uOpen ? `딜러 Lv${slotLv('dealer')} · 스킬 Lv${slotLv('skill')}` : `웨이브 ${NEST.prep.unlockWave}에 열림`);
         const fOpen = feedOpen();
 
         btn(unit, '먹이주기', () =>
