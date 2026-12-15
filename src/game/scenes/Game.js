@@ -69,7 +69,7 @@ function computeLayout (W)
     const rx = LEFT.x + LEFT.w + 6;
     const RIGHT = { x: rx, y: 58, w: W - 6 - rx, h: 656 };
     const FIELD_H = RIGHT.h - BAR_H - 6;
-    const SYN_H = 22; // 전장 아래 시너지 한 줄 자리
+    const SYN_H = 46; // 전장 아래 시너지 칩 한 줄 자리
     const SW = Math.min(RIGHT.w - 24, Math.round((FIELD_H - 24 - SYN_H) * 16 / 9));
     const SH = Math.round(SW * FH / FW);
 
@@ -188,6 +188,7 @@ export class Game extends Scene
             flash: (c, a) => this.flash(c, a),
             shake: (fieldOnly) => (fieldOnly ? this.fieldCam.shake(400, 0.006) : this.shake()),
             jackpot: (t) => this.jackpot(t),
+            combo: (t) => this.jackpot(t, { x: this.L.SX + this.L.SW / 2, y: this.L.SY + this.L.SH / 2 }),
             coins: (n) => this.coins(n),
             openReplace: (k, lv) => this.openReplace(k, lv),
             onEnd: (r) => this.showEnd(r),
@@ -616,8 +617,10 @@ export class Game extends Scene
         this.over.add(this.bossG);
         this.huntText = this.text(this.over, this.L.SX + this.L.SW / 2, this.L.SY + this.L.SH * 0.14, '', 18, C.cream, { align: 'center' }).setOrigin(0.5, 0);
 
-        // 시너지 한 줄 (전장 아래)
-        this.synText = this.text(this.ui, this.L.SX, this.L.SY + this.L.SH + 10, '', 12, C.mut, { shadow: 0, wrap: this.L.SW });
+        // 시너지 칩 줄 (전장 아래): 켜진 시너지는 밝게, 하나만 더 놓으면 켜지는 시너지는 흐리게. 누르면 설명
+        this.synRow = this.add.container(this.L.SX, this.L.SY + this.L.SH + 6);
+        this.ui.add(this.synRow);
+        this.synSig = null;
 
         // 정보 패널 (v4 .info): 소환 대기 / 고른 딜러 / 크레
         this.info = null;
@@ -796,7 +799,8 @@ export class Game extends Scene
         this.wvText.setPosition(L.SX + 10, L.SY + 8);
         this.bossName.setPosition(L.SX + 10, L.SY + 30);
         this.huntText.setPosition(L.SX + L.SW / 2, L.SY + L.SH * 0.14);
-        this.synText.setPosition(L.SX, L.SY + L.SH + 10).setWordWrapWidth(L.SW, true);
+        this.synRow.setPosition(L.SX, L.SY + L.SH + 6);
+        this.synSig = null;
         this.banner.setPosition(L.SX + L.SW / 2, L.SY + L.SH * 0.4);
         this.placeBuffs();
         this.infoSig = null; // 정보 카드는 다음 갱신 때 새 자리에 다시 만든다
@@ -1498,10 +1502,11 @@ export class Game extends Scene
         // 곤충
         for (const e of S.en)
         {
-            const key = `bug-${e.t}-${e.stunT > 0 ? 0 : Math.floor(e.wob) % 2}`;
+            const held = e.stunT > 0 || e.grabT > 0;
+            const key = `bug-${e.t}-${held ? 0 : Math.floor(e.wob) % 2}`;
             const sz = this.texSize(key);
-            const x = Math.round(e.x);
-            const y = Math.round(e.y - sz.h + 1 - (e.x <= e.stopX && e.stunT <= 0 ? Math.floor(e.wob * 1.5) % 2 : 0));
+            const x = Math.round(e.x) + (e.grabT > 0 ? Math.floor(t * 20) % 2 : 0); // 붙잡히면 버둥버둥
+            const y = Math.round(e.y - sz.h + 1 - (e.x <= e.stopX && !held ? Math.floor(e.wob * 1.5) % 2 : 0));
 
             this.spr(key, x, y, 10 + e.y, e.hurt > 0 ? 0.5 : 1);
 
@@ -1515,6 +1520,37 @@ export class Game extends Scene
 
                 R(go, '#000000', x + 1, y - 4, bw + 2, 3);
                 R(go, EN[e.t].runsAway ? '#ffd23f' : e.poi ? '#b6ff6a' : '#9be36b', x + 2, y - 3, Math.ceil(bw * p), 1);
+            }
+
+            // 가고일에게 붙잡힘: 양옆 갈색 손 + 머리 위 남은 시간 막대 + 가고일과 잇는 점선
+            if (e.grabT > 0)
+            {
+                const ex = Math.round(e.x);
+                const hy = y + Math.round(sz.h / 2);
+
+                R(go, '#000000', ex - 3, hy - 3, 3, 6);
+                R(go, '#f0a070', ex - 2, hy - 2, 2, 4);
+                R(go, '#000000', ex + sz.w, hy - 3, 3, 6);
+                R(go, '#f0a070', ex + sz.w, hy - 2, 2, 4);
+
+                const bw = Math.max(8, sz.w);
+                const p = Math.max(0, e.grabT / (e.grabMax || 1));
+
+                R(go, '#000000', ex - 1, y - 8, bw + 2, 3);
+                R(go, '#f0a070', ex, y - 7, Math.ceil(bw * p), 1);
+
+                const d = e.grabBy;
+
+                if (d && S.dl.includes(d))
+                {
+                    const x1 = COLX[d.c] + 6;
+                    const y1 = LANE[d.r] - 6;
+                    const x2 = ex;
+                    const y2 = hy;
+                    const n = Math.max(1, Math.floor(Math.hypot(x2 - x1, y2 - y1) / 4));
+
+                    for (let i = 1; i < n; i += 2) R(go, '#f0a07099', Math.round(x1 + (x2 - x1) * i / n), Math.round(y1 + (y2 - y1) * i / n), 1, 1);
+                }
             }
 
             if (e.stunT > 0)
@@ -1714,7 +1750,6 @@ export class Game extends Scene
     {
         const S = this.S;
         const B = this.battle;
-        const SY2 = B.SY;
         const set = (t, v) => { v = String(v); if (t.text !== v) t.setText(v); };
 
         set(this.goldText, S.gold);
@@ -1777,32 +1812,148 @@ export class Game extends Scene
         this.cardBtn.setLabel(S.freeCards > 0 ? `스킬 카드 무료 ${S.freeCards}` : `스킬 카드 ${S.sf}`);
         this.cardBtn.setEnabled((S.sf >= SKILLS.cardCost || S.freeCards > 0) && !S.over);
 
-        // 시너지
-        const SYN = DEALERS.synergy;
-        const pct = (m) => Math.round((m - 1) * 100);
-        const on = [];
-
-        if (SY2.nc >= 2) on.push(`뉴칼레도니아 ${SY2.nc}: 크레 +${pct(SY2.nc >= 3 ? SYN.ncHero3 : SYN.ncHero2)}%`);
-        if (SY2.au) on.push(`호주: 공격 속도 +${pct(SYN.auAttackSpeed)}%`);
-        if (SY2.af) on.push(`아프리카: 피해 +${pct(SYN.afDamage)}%`);
-        if (SY2.am) on.push(`아메리카: 처치 골드 +${SYN.amKillGold}`);
-        if (SY2.as) on.push(`아시아: 스킬 대기 -${Math.round((1 - SYN.asSkillCooldown) * 100)}%`);
-
-        for (const f in DEALERS.families)
-        {
-            const k = SY2.fam[f] || 0;
-
-            if (k >= 2) on.push(`${DEALERS.families[f]} ${k}: +${pct(k >= 4 ? SYN.family4 : SYN.family2)}%`);
-        }
-
-        if (SY2.guard > 0) on.push(`둥지 피해 -${Math.round(SY2.guard * 100)}%`);
-
-        set(this.synText, on.length ? '시너지 · ' + on.join(' · ') : '시너지 없음 · 같은 계열 2마리, 같은 출신지 2종(뉴칼레도니아는 크레 포함)을 모으면 발동');
-        this.synText.setColor(on.length ? '#9be36b' : C.mut);
+        // 시너지 칩
+        this.renderSynergy();
 
         this.refreshHud();
         this.renderSkills();
         this.renderInfo();
+    }
+
+    // 시너지 칩 줄: 아이콘 + 이름·숫자(지금/다음 단계) + 효과. 켜짐 = 밝게·초록 테두리, 하나만 더 = 흐리게.
+    // 가로가 모자라면 효과 줄을 빼고, 그래도 넘치면 남은 개수만 "+N"으로. 바뀐 게 있을 때만 다시 만든다
+    renderSynergy ()
+    {
+        const list = this.battle.synergyList();
+        const sig = list.map((x) => `${x.id}${x.count}${x.on ? 1 : 0}${x.near ? 1 : 0}`).join() + '|' + this.L.SW;
+
+        if (sig === this.synSig) return;
+        this.synSig = sig;
+
+        const row = this.synRow;
+
+        row.removeAll(true);
+
+        const CH = 36;
+        const GAP = 6;
+        const maxW = this.L.SW;
+        const label = (x) => `${x.label} ${x.pct ? x.count + '%' : x.on && x.count >= x.need ? x.count : x.count + '/' + x.need}`;
+        const effect = (x) => (x.on ? x.text : '+1이면 ' + x.next);
+
+        if (!list.length)
+        {
+            row.add(this.add.text(0, 10, '시너지 없음 · 같은 계열 2마리, 같은 출신지 2종(뉴칼레도니아는 크레 포함)을 모으면 켜져요', { fontFamily: FONT, fontSize: '12px', color: C.mut }));
+
+            return;
+        }
+
+        // 칩 하나 크기 재기 (compact = 효과 줄 없이)
+        // 가로가 모자라면 먼저 흐린 칩(하나만 더)부터 효과 줄을 빼고, 켜진 칩만으로도 모자라면 모두 뺀다
+        const measure = (x, compact) =>
+        {
+            const t1 = this.add.text(0, 0, label(x), { fontFamily: FONT, fontSize: '12px' });
+            const w1 = t1.width;
+
+            t1.destroy();
+            if (compact) return 34 + w1 + 8;
+
+            const t2 = this.add.text(0, 0, effect(x), { fontFamily: FONT, fontSize: '10px' });
+            const w2 = t2.width;
+
+            t2.destroy();
+
+            return 34 + Math.max(w1, w2) + 8;
+        };
+
+        const total = (ws) => ws.reduce((a, b) => a + b + GAP, 0) - GAP;
+        let compact = list.map(() => false);
+        let widths = list.map((x) => measure(x, false));
+
+        if (total(widths) > maxW)
+        {
+            compact = list.map((x) => !x.on);
+            widths = list.map((x, i) => measure(x, compact[i]));
+        }
+
+        // 켜진 칩만으로도 넘치면 모두 효과 줄을 뺀다 (흐린 칩이 넘치는 건 "+N"으로 묶음)
+        if (total(widths.filter((w, i) => list[i].on)) + 46 > maxW)
+        {
+            compact = list.map(() => true);
+            widths = list.map((x) => measure(x, true));
+        }
+
+        // 몇 개까지 들어가는지 (못 들어가면 마지막에 "+N" 칩 자리 40을 남긴다)
+        const MORE_W = 40;
+        let k = 0;
+        let used = 0;
+
+        while (k < list.length && used + widths[k] <= maxW) used += widths[k++] + GAP;
+        if (k < list.length) while (k > 0 && used + MORE_W > maxW) used -= widths[--k] + GAP;
+
+        let x0 = 0;
+
+        list.slice(0, k).forEach((x, i) =>
+        {
+            const w = widths[i];
+            const c = this.add.container(x0, 0);
+            const g = this.add.graphics();
+
+            g.fillStyle(x.on ? 0x9be36b : C.edge).fillRect(0, 0, w, CH);
+            g.fillStyle(x.on ? 0x2f3d22 : 0x2a2019).fillRect(2, 2, w - 4, CH - 4);
+            c.add(g);
+
+            const im = this.add.image(17, CH / 2, x.icon);
+
+            im.setScale(Math.min(26 / im.width, 26 / im.height));
+            c.add(im);
+            c.add(this.add.text(34, compact[i] ? CH / 2 - 8 : 3, label(x), { fontFamily: FONT, fontSize: '12px', color: x.on ? '#ffffff' : C.mut }));
+            if (!compact[i]) c.add(this.add.text(34, 19, effect(x), { fontFamily: FONT, fontSize: '10px', color: x.on ? '#9be36b' : C.mut }));
+            c.setAlpha(x.on ? 1 : 0.45);
+
+            const z = this.add.zone(0, 0, w, CH).setOrigin(0).setInteractive();
+
+            z.on('pointerdown', () => this.showSynergyTip(`${label(x)}\n${x.on ? x.text + (x.next ? '\n하나 더 모으면: ' + x.next : '') : '하나만 더 모으면: ' + x.next}`));
+            c.add(z);
+            row.add(c);
+            x0 += w + GAP;
+        });
+
+        if (k < list.length)
+        {
+            const rest = list.slice(k);
+            const g = this.add.graphics();
+
+            g.fillStyle(C.edge).fillRect(x0, 0, MORE_W, CH);
+            g.fillStyle(0x3b2c20).fillRect(x0 + 2, 2, MORE_W - 4, CH - 4);
+            row.add(g);
+            row.add(this.add.text(x0 + MORE_W / 2, CH / 2, '+' + rest.length, { fontFamily: FONT, fontSize: '13px', color: C.ink }).setOrigin(0.5));
+
+            const z = this.add.zone(x0, 0, MORE_W, CH).setOrigin(0).setInteractive();
+
+            z.on('pointerdown', () => this.showSynergyTip(rest.map((r) => `${label(r)}: ${effect(r)}`).join('\n')));
+            row.add(z);
+        }
+    }
+
+    // 시너지 칩을 눌렀을 때: 전장 아래쪽에 설명 말풍선 잠깐
+    showSynergyTip (str)
+    {
+        if (this.synTip) this.synTip.destroy();
+
+        const L = this.L;
+        const t = this.add.text(0, 0, str, { fontFamily: FONT, fontSize: '13px', color: C.ink, lineSpacing: 4, wordWrap: { width: Math.min(520, L.SW - 40), useAdvancedWrap: true } });
+        const w = t.width + 24;
+        const h = t.height + 18;
+        const c = this.add.container(L.SX + 6, L.SY + L.SH - h - 6);
+        const g = this.add.graphics();
+
+        g.fillStyle(C.edge, 0.92).fillRect(0, 0, w, h);
+        g.lineStyle(2, 0x9be36b).strokeRect(1, 1, w - 2, h - 2);
+        t.setPosition(12, 9);
+        c.add([ g, t ]);
+        this.over.add(c);
+        this.synTip = c;
+        this.tweens.add({ targets: c, alpha: 0, delay: 2600, duration: 400, onComplete: () => { c.destroy(); if (this.synTip === c) this.synTip = null; } });
     }
 
     // 스킬 4칸: 쿨타임 가림막, 쓸 수 있으면 테두리
@@ -1862,6 +2013,31 @@ export class Game extends Scene
         });
     }
 
+    // 딜러 정보 글: 계열·출신지 / 공격력·공격 속도·사거리 / 특수 능력 / 이 딜러가 들어가는 시너지
+    dealerDesc (d)
+    {
+        const D = DL[d.t];
+        const st = this.battle.dealerStats(d);
+        const lines = [ `${DEALERS.families[D.family]} · ${DEALERS.origins[D.origin]} · ${D.tip}` ];
+
+        if (!D.wall)
+        {
+            const range = D.range >= 999 ? '전체' : D.range;
+
+            lines.push(`공격력 ${st.dmg.toFixed(st.dmg < 10 ? 1 : 0)} · ${st.rate.toFixed(2)}초마다 (초당 ${(1 / st.rate).toFixed(1)}번) · 사거리 ${range}`);
+        }
+
+        if (st.special.length) lines.push('특수: ' + st.special.join(' · '));
+
+        const syn = this.battle.synergyList().filter((x) => x.id === D.family || x.id === D.origin);
+
+        lines.push('시너지: ' + (syn.length
+            ? syn.map((x) => `${x.label} ${x.count}/${x.on && !x.near ? x.count : x.need}${x.on ? ' 켜짐(' + x.text + ')' : ' 꺼짐'}`).join(' · ')
+            : '없음'));
+
+        return lines.join('\n');
+    }
+
     // 정보 패널 (v4 renderInfo): 바뀐 게 있을 때만 다시 만든다
     renderInfo ()
     {
@@ -1872,6 +2048,7 @@ export class Game extends Scene
         let name = '';
         let desc = '';
         let btns = [];
+        let grade = null;
 
         if (S.pending)
         {
@@ -1880,7 +2057,8 @@ export class Game extends Scene
             sig = 'p' + S.pending.t + S.pending.star;
             icon = 'rep-' + S.pending.t;
             name = `${speciesName(S.pending.t)} ${'★'.repeat(S.pending.star)}`;
-            desc = `${DEALERS.families[D.family]} · ${DEALERS.origins[D.origin]} · ${D.tip}\n` +
+            grade = DEALERS.grades[D.grade];
+            desc = this.dealerDesc(S.pending) + '\n' +
                 (B.full() ? '칸이 꽉 찼어요 · 기존 딜러를 눌러 교체하거나, 먹이로 바꾸세요' : `전장 왼쪽 빛나는 칸을 눌러 배치${D.melee ? ' (근접은 오른쪽 칸 추천)' : ''}`);
             sig += B.full() ? 'f' : '';
             btns = [ [ `먹이로 · +${D.food * DEALERS.foodMult[S.pending.star - 1]}`, () => { B.feedPending(); this.autoNext(); } ] ];
@@ -1897,15 +2075,15 @@ export class Game extends Scene
         {
             const d = S.sel;
             const D = DL[d.t];
-            const st = DEALERS.starMult[d.star - 1];
 
             if (!S.dl.includes(d)) S.sel = null; // 합체로 사라진 딜러
             else
             {
-                sig = 'd' + S.dl.indexOf(d) + d.t + d.star;
                 icon = 'rep-' + d.t;
                 name = `${speciesName(d.t)} ${'★'.repeat(d.star)}`;
-                desc = `${DEALERS.families[D.family]} · ${DEALERS.origins[D.origin]} · ${D.tip}${D.dmg ? ' · 공격력 ' + (D.dmg * st).toFixed(0) : ' · 보호막 ' + (DEALERS.wallPerStar * st).toFixed(0)}`;
+                grade = DEALERS.grades[D.grade];
+                desc = this.dealerDesc(d);
+                sig = 'd' + S.dl.indexOf(d) + d.t + d.star + desc;
                 btns = [ [ `먹이로 · +${B.foodOf(d)}`, () => B.feedSelected() ], [ '닫기', () => { S.sel = null; } ] ];
             }
         }
@@ -1916,7 +2094,8 @@ export class Game extends Scene
         if (this.info) { this.info.destroy(); this.info = null; }
         if (!sig) return;
 
-        const w = 380;
+        // 전장 안 오른쪽 위. 좁은 화면에서도 전장 밖으로 넘치지 않게 폭·높이를 전장에 맞춘다
+        const w = Math.min(400, this.L.SW - 12);
         const c = this.add.container(this.L.SX + this.L.SW - w - 6, this.L.SY + 6);
         const g = this.add.graphics();
         const im = this.add.image(46, 46, icon);
@@ -1924,13 +2103,34 @@ export class Game extends Scene
         im.setScale(Math.min(66 / im.width, 60 / im.height));
 
         const nt = this.add.text(92, 16, name, { fontFamily: FONT, fontSize: '15px', color: C.amb });
-        const dt = this.add.text(92, 40, desc, {
-            fontFamily: FONT, fontSize: '12px', color: C.ink, lineSpacing: 4, wordWrap: { width: w - 110, useAdvancedWrap: true }
-        });
-        const by = Math.max(84, 40 + dt.height + 8);
-        const h = by + 36 + 12;
+        const parts = [ g, im, nt ];
 
-        c.add([ g, im, nt, dt ]);
+        // 등급 딱지
+        if (grade)
+        {
+            const gt = this.add.text(92 + nt.width + 10, 17, grade.name, { fontFamily: FONT, fontSize: '11px', color: '#1a120c', backgroundColor: grade.color, padding: { x: 5, y: 1 } });
+
+            parts.push(gt);
+        }
+
+        const dt = this.add.text(92, 40, desc, {
+            fontFamily: FONT, fontSize: '12px', color: C.ink, lineSpacing: 3, wordWrap: { width: w - 110, useAdvancedWrap: true }
+        });
+        const maxH = this.L.SH - 12;
+        let by = Math.max(84, 40 + dt.height + 8);
+
+        // 글이 너무 길면(좁은 화면) 글자를 조금 줄인다
+        if (by + 48 > maxH)
+        {
+            dt.setFontSize(10).setLineSpacing(1);
+            by = Math.max(84, 40 + dt.height + 8);
+        }
+
+        const h = Math.min(maxH, by + 36 + 12);
+
+        by = h - 48;
+        parts.push(dt);
+        c.add(parts);
         this.panel(g, 0, 0, w, h);
         this.over.add(c);
 

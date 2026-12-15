@@ -303,40 +303,73 @@ function linesTab ({ scene, c, x, y, w })
 }
 
 // ---------- 딜러·시너지 ----------
+// 왼쪽: 계열·출신지 시너지 / 오른쪽: 딜러 역할·등급·둥지 보호·★ 배수. 글 높이에 맞춰 아래로 쌓는다
 function synergyTab ({ scene, c, x, y, w })
 {
     const T = MANUAL.synergy;
     const famMembers = (f) => Object.keys(DL).filter((k) => DL[k].family === f).map(speciesName).join(', ');
     const orgMembers = (o) => Object.keys(DL).filter((k) => DL[k].origin === o).map(speciesName).join(', ');
+    const GAP = 24;
+    const lw = Math.floor((w - GAP) * 0.55);
+    const rw = w - GAP - lw;
+    const rx = x + lw + GAP;
+    let ly = y;
+    let ry = y;
 
-    scene.text(c, x, y, T.familyTitle, 17, AMB, { shadow: 0 });
-    y += 28;
-    scene.text(c, x, y, fill(T.family), 14, GRN, { shadow: 0 });
-    y += 26;
+    // 왼쪽: 계열
+    scene.text(c, x, ly, T.familyTitle, 17, AMB, { shadow: 0 });
+    ly += 26;
+    ly += scene.text(c, x, ly, fill(T.family), 13, GRN, { shadow: 0, wrap: lw }).height + 6;
 
     for (const f in DEALERS.families)
     {
-        scene.text(c, x + 10, y, DEALERS.families[f], 13, INK, { shadow: 0 });
-        scene.text(c, x + 90, y, famMembers(f), 13, MUT, { shadow: 0, wrap: w - 100 });
-        y += 21;
+        scene.text(c, x + 10, ly, DEALERS.families[f], 13, INK, { shadow: 0 });
+        ly += Math.max(19, scene.text(c, x + 90, ly, famMembers(f), 12, MUT, { shadow: 0, wrap: lw - 90 }).height + 3);
     }
 
-    y += 14;
-    scene.text(c, x, y, fill(T.originTitle), 17, AMB, { shadow: 0 });
-    y += 30;
+    // 왼쪽: 출신지
+    ly += 10;
+    scene.text(c, x, ly, fill(T.originTitle), 17, AMB, { shadow: 0 });
+    ly += 28;
 
     for (const o in DEALERS.origins)
     {
-        scene.text(c, x + 10, y, DEALERS.origins[o], 14, INK, { shadow: 0 });
-        scene.text(c, x + 130, y, fill(T.origins[o] || ''), 14, GRN, { shadow: 0, wrap: w - 140 });
-        scene.text(c, x + 130, y + 20, orgMembers(o) + (o === 'nc' ? ', 크레' : ''), 12, MUT, { shadow: 0, wrap: w - 140 });
-        y += 44;
+        scene.text(c, x + 10, ly, DEALERS.origins[o], 13, INK, { shadow: 0 });
+
+        const t1 = scene.text(c, x + 120, ly, fill(T.origins[o] || ''), 13, GRN, { shadow: 0, wrap: lw - 120 });
+        const t2 = scene.text(c, x + 120, ly + t1.height + 2, orgMembers(o) + (o === 'nc' ? ', 크레' : ''), 12, MUT, { shadow: 0, wrap: lw - 120 });
+
+        ly += t1.height + t2.height + 10;
     }
 
-    y += 6;
-    scene.text(c, x, y, fill(T.guard), 14, INK, { shadow: 0 });
-    y += 24;
-    scene.text(c, x, y, fill(T.star), 14, INK, { shadow: 0 });
+    // 오른쪽: 딜러 역할
+    scene.text(c, rx, ry, T.rolesTitle, 17, AMB, { shadow: 0 });
+    ry += 28;
+
+    for (const r of T.roles)
+    {
+        scene.text(c, rx + 10, ry, speciesName(r.id), 13, INK, { shadow: 0 });
+        ry += scene.text(c, rx + 120, ry, fill(r.text), 13, GRN, { shadow: 0, wrap: rw - 120 }).height + 8;
+    }
+
+    // 오른쪽: 등급
+    ry += 8;
+    scene.text(c, rx, ry, T.gradesTitle, 17, AMB, { shadow: 0 });
+    ry += 28;
+
+    for (const gid in DEALERS.grades)
+    {
+        const G = DEALERS.grades[gid];
+
+        scene.text(c, rx + 10, ry, G.name, 13, G.color, { shadow: 0 });
+        ry += Math.max(19, scene.text(c, rx + 70, ry, Object.keys(DL).filter((k) => DL[k].grade === gid).map(speciesName).join(', '), 12, MUT, { shadow: 0, wrap: rw - 70 }).height + 4);
+    }
+
+    // 오른쪽: 둥지 보호·★ 배수·화면 안내
+    ry += 12;
+    ry += scene.text(c, rx, ry, fill(T.guard), 13, INK, { shadow: 0, wrap: rw }).height + 8;
+    ry += scene.text(c, rx, ry, fill(T.star), 13, INK, { shadow: 0, wrap: rw }).height + 8;
+    scene.text(c, rx, ry, fill(T.tapTip), 12, MUT, { shadow: 0, wrap: rw });
 }
 
 // ---------- 성장·모프 ----------

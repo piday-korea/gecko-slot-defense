@@ -61,12 +61,113 @@ function wpick (table)
     return Object.keys(table)[0];
 }
 
+// 뉴칼레도니아 시너지 배수 (종류 수 n, 크레 포함)
+export const ncHeroMult = (n) => (n >= 4 ? SYN.ncHero4 : n >= 3 ? SYN.ncHero3 : n >= 2 ? SYN.ncHero2 : 1);
+export const ncDealerMult = (n) => (n >= 4 ? SYN.ncDealer4 : n >= 3 ? SYN.ncDealer3 : 1);
+
+// 가고일 붙잡기 대기시간 (★에 따라)
+export const grabCooldown = (D, star) => D.grab.cooldown + D.grab.cooldownPerStar * (star - 1);
+
+const pctOf = (m) => Math.round((m - 1) * 100);
+const fix = (v) => (Math.round(v * 10) / 10).toString();
+
+// 딜러 한 마리의 능력치. SY = 지금 시너지(없으면 시너지 없이 = 도감), dealerSpd = 먹이 버프, colDealer = 수집 보너스
+export function dealerStats (d, SY, dealerSpd = 0, colDealer = 0)
+{
+    const D = DL[d.t];
+    const star = DEALERS.starMult[d.star - 1];
+    let dmg = D.dmg * star * (1 + colDealer);
+    let rate = D.rate / (1 + dealerSpd);
+
+    if (SY)
+    {
+        dmg *= SY.famM(D.family) * (D.origin === 'nc' ? ncDealerMult(SY.nc) : 1) * (SY.af ? SYN.afDamage : 1);
+        if (SY.au) rate /= SYN.auAttackSpeed;
+    }
+
+    if (D.ramp) rate /= 1 + (d.ramp || 0);
+
+    const sp = [];
+
+    if (D.wall) sp.push(`웨이브마다 둥지 보호막 ${Math.round(DEALERS.wallPerStar * star)}`);
+    if (D.grab) sp.push(`붙잡기: ${grabCooldown(D, d.star)}초마다 가까운 적을 ${D.grab.seconds}초 멈춤`);
+    if (D.guardPerStar) sp.push(`둥지 피해 -${Math.round(D.guardPerStar * d.star * 100)}% (★마다 -${Math.round(D.guardPerStar * 100)}%)`);
+    if (D.family === 'lz') sp.push(`둥지 피해 -${Math.round(SYN.lizardGuardPerStar * d.star * 100)}% (★마다 -${Math.round(SYN.lizardGuardPerStar * 100)}%)`);
+    if (D.bossMult) sp.push(`보스에게 피해 +${pctOf(D.bossMult)}%`);
+    if (D.armorPierce) sp.push('갑옷 무시');
+    if (D.ramp) sp.push(`같은 적을 계속 쏘면 공격 속도 최대 +${Math.round(D.ramp.max * 100)}%${d.ramp ? ` (지금 +${Math.round(d.ramp * 100)}%)` : ''}`);
+    if (D.melee) sp.push('근접 공격');
+    if (D.snipe) sp.push('체력이 가장 많은 적 저격');
+    if (D.poison) sp.push(`독 초당 ${fix(D.poison * star)} (${DEALERS.poisonSeconds}초)`);
+    if (D.splash) sp.push('주변 범위 피해');
+    if (D.stun) sp.push(`기절 ${D.stun}초`);
+    if (D.slow) sp.push('맞은 적 느리게');
+
+    return { dmg, rate, range: D.range, special: sp };
+}
+
+// 화면용 시너지 목록. 켜진 것(on)과 하나만 더 있으면 켜지는 것(near)만.
+// { id, icon(텍스처), label, count, need, on, near, text(효과), next(하나 더 놓으면 효과) }
+export function synergyList (SY)
+{
+    const out = [];
+    const pct = pctOf;
+
+    if (!SY) return out;
+
+    // 뉴칼레도니아 (크레 포함 종류 수)
+    const nc = SY.nc;
+    const ncText = (n) => (n >= 4
+        ? `크레 +${pct(SYN.ncHero4)}% · 딜러 +${pct(SYN.ncDealer4)}% · 스킬 대기 -${Math.round((1 - SYN.ncSkillCooldown4) * 100)}%`
+        : n >= 3 ? `크레 +${pct(SYN.ncHero3)}% · 딜러 +${pct(SYN.ncDealer3)}%` : `크레 +${pct(SYN.ncHero2)}%`);
+
+    if (nc >= 2) out.push({ id: 'nc', icon: 'rep-gar', label: '뉴칼레도니아', count: nc, need: Math.min(4, nc + 1), on: true, near: nc < 4, text: ncText(nc), next: nc < 4 ? ncText(nc + 1) : '' });
+    else out.push({ id: 'nc', icon: 'rep-gar', label: '뉴칼레도니아', count: nc, need: 2, on: false, near: true, text: '', next: ncText(2) });
+
+    // 다른 출신지 (서로 다른 종류 수)
+    const ORG = {
+        au: `딜러 공격 속도 +${pct(SYN.auAttackSpeed)}%`,
+        af: `딜러 피해 +${pct(SYN.afDamage)}%`,
+        am: `처치 골드 +${SYN.amKillGold}`,
+        as: `스킬 대기 -${Math.round((1 - SYN.asSkillCooldown) * 100)}%`
+    };
+    const need = SYN.originNeeded;
+
+    for (const o in ORG)
+    {
+        const n = SY.org[o] || 0;
+        const icon = 'rep-' + (Object.keys(DL).find((k) => DL[k].origin === o));
+
+        if (n >= need) out.push({ id: o, icon, label: DEALERS.origins[o], count: n, need, on: true, near: false, text: ORG[o], next: '' });
+        else if (n === need - 1) out.push({ id: o, icon, label: DEALERS.origins[o], count: n, need, on: false, near: true, text: '', next: ORG[o] });
+    }
+
+    // 계열 (같은 계열 마리 수): 2마리 / 4마리
+    for (const f in DEALERS.families)
+    {
+        const n = SY.fam[f] || 0;
+        const icon = 'sym-' + f;
+        const t2 = `${DEALERS.families[f]} 피해 +${pct(SYN.family2)}%`;
+        const t4 = `${DEALERS.families[f]} 피해 +${pct(SYN.family4)}%`;
+
+        if (n >= 4) out.push({ id: f, icon, label: DEALERS.families[f], count: n, need: 4, on: true, near: false, text: t4, next: '' });
+        else if (n >= 2) out.push({ id: f, icon, label: DEALERS.families[f], count: n, need: 4, on: true, near: n === 3, text: t2, next: n === 3 ? t4 : '' });
+        else if (n === 1) out.push({ id: f, icon, label: DEALERS.families[f], count: n, need: 2, on: false, near: true, text: '', next: t2 });
+    }
+
+    // 둥지 보호 (도마뱀·가고일)
+    if (SY.guard > 0) out.push({ id: 'guard', icon: 'rep-bea', label: '둥지 보호', count: Math.round(SY.guard * 100), need: Math.round(SYN.maxGuard * 100), on: true, near: false, text: `둥지 피해 -${Math.round(SY.guard * 100)}%`, next: '', pct: true });
+
+    // 켜진 것 먼저
+    return out.filter((x) => x.on || x.near).sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0));
+}
+
 export const cx = (e) => e.x + e.w / 2;
 export const cy = (e) => e.y - e.h / 2;
 
 export class Battle
 {
-    // hooks: banner(t), flash(color, alpha), shake(field), jackpot(label), openReplace(k, lv),
+    // hooks: banner(t), flash(color, alpha), shake(field), jackpot(label), combo(label) 시너지 완성 연출, openReplace(k, lv),
     //        onEnd(result), size(bugKey) → {w, h}, bugColor(bugKey), autoCast(i) 스킬 i를 자동으로 썼을 때
     constructor (hooks)
     {
@@ -91,7 +192,7 @@ export class Battle
             queue: [], spawnT: 0, breakT: -1, en: [], dl: [], sk: [], pr: [], kills: 0, bossKills: 0, food: 0,
             speed: old ? old.speed : BATTLE.speeds[0], paused: false, over: false, frog: false, pending: null, sel: null,
             heroCd: 0, fx: [], fl: [], spins: 0, t: 0, sq: 0, jump: null, decoy: 0, chewT: 0, awakeT: 0,
-            fs: B.freeSpins, fsMult: 1, fsGold: 0, hunt: null
+            fs: B.freeSpins, fsMult: 1, fsGold: 0, hunt: null, nc4: false
         };
 
         // 먹이 버프: 판 시작 때 랜덤 ★2 딜러를 빈 칸에 놓는다
@@ -123,7 +224,7 @@ export class Battle
         return this.S.wave > 0 && this.S.wave % WAVES.nightEvery === 0;
     }
 
-    // 시너지 계산 (계열 수, 출신지 종류 수, 도마뱀 둥지 보호)
+    // 시너지 계산 (계열 수, 출신지 종류 수, 둥지 보호: 도마뱀 ★마다 + 가고일 ★마다)
     synergy ()
     {
         const fam = {};
@@ -137,6 +238,7 @@ export class Battle
             fam[D.family] = (fam[D.family] || 0) + 1;
             (org[D.origin] = org[D.origin] || new Set()).add(d.t);
             if (D.family === 'lz') guard += SYN.lizardGuardPerStar * d.star;
+            if (D.guardPerStar) guard += D.guardPerStar * d.star;
         }
 
         const oc = (o) => (org[o] ? org[o].size : 0) + (o === 'nc' ? 1 : 0);
@@ -144,6 +246,7 @@ export class Battle
 
         return {
             fam,
+            org: { nc: oc('nc'), au: oc('au'), af: oc('af'), am: oc('am'), as: oc('as') },
             nc: oc('nc'),
             au: oc('au') >= need2,
             af: oc('af') >= need2,
@@ -159,7 +262,7 @@ export class Battle
     {
         const S = this.S;
         const SY = this.SY;
-        let m = (1 + SV.lv * BATTLE.hero.perLevel) * (1 + (SV.bonus || 0) + this.col.atk) * (SY.nc >= 3 ? SYN.ncHero3 : SY.nc >= 2 ? SYN.ncHero2 : 1);
+        let m = (1 + SV.lv * BATTLE.hero.perLevel) * (1 + (SV.bonus || 0) + this.col.atk) * ncHeroMult(SY.nc);
         const n = S.sk.find((s) => s.k === 'night');
 
         if (n && this.isNight()) m *= 1 + SK.night.bonusPerLevel * n.lv;
@@ -167,6 +270,19 @@ export class Battle
         m *= 1 + S.buff.heroAtk; // 먹이 버프
 
         return m;
+    }
+
+    // 딜러 한 마리의 지금 능력치 (정보 창·도감이 같이 씀). d = { t, star } (+ 보드 위면 ramp)
+    // 반환: { dmg 한 방 피해(★·시너지·수집 보너스 포함), rate 공격 간격(초), range, special: [특수 능력 글자] }
+    dealerStats (d)
+    {
+        return dealerStats(d, this.S ? this.SY : null, this.S ? this.S.buff.dealerSpd : 0, this.col.dealer);
+    }
+
+    // 화면용 시너지 목록 (켜진 것 + 하나만 더 있으면 켜지는 것)
+    synergyList ()
+    {
+        return synergyList(this.SY);
     }
 
     foodOf (d)
@@ -211,7 +327,7 @@ export class Battle
 
         S.en.push({
             t: o.t, hp: T.hp * o.m, max: T.hp * o.m, x: SPAWNX - sz.w / 2, w: sz.w, h: sz.h, y: LANE[lane] + (T.boss ? 2 : 0),
-            spd: T.speed * (0.9 + Math.random() * 0.2), slowT: 0, stunT: 0, poi: null,
+            spd: T.speed * (0.9 + Math.random() * 0.2), slowT: 0, stunT: 0, grabT: 0, grabMax: 0, grabImmune: 0, grabBy: null, poi: null,
             g: T.gold + Math.floor(S.wave / WAVES.killGoldEvery), drop: T.drop || 0, boss: !!T.boss, chew: T.chew || 0,
             wob: Math.random() * 6, stopX: FRONT + Math.random() * 8
         });
@@ -378,9 +494,25 @@ export class Battle
 
             if (e.dead) continue;
 
+            if (e.grabImmune > 0) e.grabImmune -= dt;
+
             if (e.stunT > 0)
             {
                 e.stunT -= dt;
+                if (e.grabT > 0) e.grabT -= dt;
+                continue;
+            }
+
+            // 가고일에게 붙잡힘: 그 자리에서 멈춤(갉기도 못 함). 풀리면 잠깐 다시 안 잡힘
+            if (e.grabT > 0)
+            {
+                e.grabT -= dt;
+                if (e.grabT <= 0)
+                {
+                    e.grabImmune = e.grabBy ? DL[e.grabBy.t].grab.immune : 0;
+                    e.grabBy = null;
+                }
+
                 continue;
             }
 
@@ -429,29 +561,70 @@ export class Battle
             }
         }
 
-        // 보조 딜러 공격
-        const ncB = SY.nc >= 3 ? SYN.ncDealer3 : 1;
-        const afB = SY.af ? SYN.afDamage : 1;
-        const auB = SY.au ? 1 / SYN.auAttackSpeed : 1;
+        // 뉴칼레도니아 4종 완성: 켜지는 순간 연출 (꺼졌다 다시 켜지면 다시)
+        const nc4 = SY.nc >= 4;
 
+        if (nc4 && !S.nc4)
+        {
+            this.h.combo('뉴칼레도니아 완성!');
+        }
+
+        S.nc4 = nc4;
+
+        // 보조 딜러 공격
         for (const d of S.dl)
         {
             d.cd -= dt;
             d.sq = Math.max(0, d.sq - dt);
             const D = DL[d.t];
 
-            if (D.wall || d.cd > 0) continue;
+            if (D.wall) continue;
 
             const x = COLX[d.c];
             const y = LANE[d.r] - 6;
+
+            // 가고일 붙잡기: 공격과 따로 대기시간. 사거리 안 가장 앞 적(지금 안 잡혀 있고 방금 풀리지 않은 적)
+            if (D.grab)
+            {
+                d.grabCd = (d.grabCd || 0) - dt;
+                if (d.grabCd <= 0)
+                {
+                    const G = D.grab;
+                    let gt = null;
+
+                    for (const e of S.en) if (!e.dead && e.grabT <= 0 && e.grabImmune <= 0 && e.x - x <= G.range && (!gt || e.x < gt.x)) gt = e;
+
+                    if (gt)
+                    {
+                        gt.grabT = gt.grabMax = G.seconds;
+                        gt.grabBy = d;
+                        d.grabCd = grabCooldown(D, d.star);
+                        d.sq = 0.2;
+                        S.fx.push({ k: 'line', x1: x + 6, y1: y, x2: cx(gt), y2: cy(gt), c: '#f0a070', w: 2, t: 0.25, T: 0.25 });
+                        S.fl.push({ x: cx(gt), y: gt.y - gt.h - 6, txt: '붙잡음!', c: '#f0a070', t: 0.7 });
+                    }
+                }
+            }
+
+            if (d.cd > 0) continue;
+
             const tg = D.snipe ? S.en.reduce((b, e) => (!e.dead && (!b || e.hp > b.hp) ? e : b), null) : this.target(x, D.range);
 
             if (!tg) continue;
 
-            d.cd = D.rate * auB / (1 + S.buff.dealerSpd); // 먹이 버프: 공격 속도
+            // 데이 게코 연사: 같은 적을 계속 쏘면 빨라짐
+            if (D.ramp)
+            {
+                d.ramp = d.lastTg === tg ? Math.min(D.ramp.max, (d.ramp || 0) + D.ramp.perHit) : 0;
+                d.lastTg = tg;
+            }
+
+            const st = this.dealerStats(d);
+
+            d.cd = st.rate;
             d.sq = 0.12;
             const star = DEALERS.starMult[d.star - 1];
-            const dmg = D.dmg * star * SY.famM(D.family) * (D.origin === 'nc' ? ncB : 1) * afB * (1 + this.col.dealer);
+            const dmg = st.dmg * (tg.boss && D.bossMult ? D.bossMult : 1);
             const P = { dmg, slow: D.slow, poison: D.poison ? D.poison * star : 0, stun: D.stun, splash: D.splash, c: D.shotColor };
 
             if (D.snipe)
@@ -620,7 +793,7 @@ export class Battle
             this.h.banner('꼬리 자르기! 프로그버트로 변신');
         }
 
-        s.cdT = (K.cd || 0) * (this.SY.as ? SYN.asSkillCooldown : 1) * Math.max(MIN_SKILL_CD, 1 - S.buff.skillCd); // 먹이 버프: 대기시간
+        s.cdT = (K.cd || 0) * (this.SY.as ? SYN.asSkillCooldown : 1) * (this.SY.nc >= 4 ? SYN.ncSkillCooldown4 : 1) * Math.max(MIN_SKILL_CD, 1 - S.buff.skillCd); // 먹이 버프: 대기시간
     }
 
     // 스킬 자동 사용: 쿨타임이 찬 스킬 중 조건이 맞는 것 하나를 쓴다(한 틱에 하나만, 연출이 겹치지 않게).
@@ -746,7 +919,7 @@ export class Battle
     place (c, r)
     {
         const S = this.S;
-        const d = { t: S.pending.t, star: S.pending.star, c, r, cd: 0, sq: 0 };
+        const d = { t: S.pending.t, star: S.pending.star, c, r, cd: 0, sq: 0, grabCd: 0 };
 
         S.dl.push(d);
         S.pending = null;

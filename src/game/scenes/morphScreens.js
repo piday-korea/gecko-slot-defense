@@ -5,7 +5,7 @@ import { FONT } from '../fonts';
 import { sfx, startTick, stopTick } from '../audio/sfx';
 import { SV, stageName } from '../save';
 import { morphKey, morphSilKey } from '../art/morphArt';
-import { DL, speciesName } from '../battle/battle';
+import { DL, speciesName, dealerStats } from '../battle/battle';
 import DEALERS from '../../data/dealers.json';
 import {
     GRADES, GRADE, MORPH, SPIN_COST, morphName, gradeOf, morphsOfGrade, randomFace,
@@ -480,14 +480,23 @@ function dexDealers (scene, m, MW)
             return;
         }
 
+        // ★1·시너지 없는 기본 능력치 (게임 안 정보 창과 같은 계산)
+        const st = dealerStats({ t: id, star: 1 }, null);
+        const G = DEALERS.grades[D.grade];
         const stat = D.wall
             ? `보호막 ${DEALERS.wallPerStar} (웨이브마다)`
             : `공격 ${D.dmg} · ${D.rate}초마다 · 사거리 ${D.range >= 999 ? '전체' : D.range}`;
+        const special = st.special.filter((t) => !t.startsWith('웨이브마다'));
 
         scene.text(c, x + 92, y + 10, speciesName(id), 15, AMB, { shadow: 0 });
         scene.text(c, x + 92, y + 32, `${DEALERS.families[D.family]} · ${DEALERS.origins[D.origin]}`, 12, '#9be36b', { shadow: 0 });
-        scene.text(c, x + 92, y + 50, `${n}번 뽑음`, 11, MUT, { shadow: 0 });
-        scene.text(c, x + 10, y + 76, `${D.tip}\n${stat}`, 12, INK, { shadow: 0, wrap: CW - 20 }).setLineSpacing(2);
+
+        const gt = scene.add.text(x + 92, y + 50, G.name, { fontFamily: FONT, fontSize: '11px', color: '#1a120c', backgroundColor: G.color, padding: { x: 4, y: 1 } });
+
+        c.add(gt);
+        scene.text(c, x + 92 + gt.width + 6, y + 51, `${n}번 뽑음`, 11, MUT, { shadow: 0 });
+        scene.text(c, x + 10, y + 74, stat, 12, INK, { shadow: 0, wrap: CW - 20 });
+        scene.text(c, x + 10, y + 92, special.length ? special.join(' · ') : D.tip, 11, special.length ? '#ffd9a0' : MUT, { shadow: 0, wrap: CW - 20 }).setLineSpacing(1);
     });
 }
 
