@@ -1083,7 +1083,7 @@ export class Game extends Scene
 
         if (!free)
         {
-            const cost = spinCost(S.spins);
+            const cost = spinCost(S.spins, S.wave);
 
             if (S.gold >= cost) S.gold -= cost;
             else if (!SLOT.testFreeSpin)
@@ -1211,7 +1211,7 @@ export class Game extends Scene
     refreshHud ()
     {
         const S = this.S;
-        const cost = spinCost(S.spins);
+        const cost = spinCost(S.spins, S.wave);
         const canPay = S.gold >= cost || SLOT.testFreeSpin;
 
         this.spinBtn.setLabel(S.hunt ? '사냥 보너스 중' : S.pending ? '먼저 배치하세요' : S.fs > 0 ? `무료 스핀 ${S.fs}회 · ×${S.fsMult}` : `돌리기 · ${cost} 골드`);

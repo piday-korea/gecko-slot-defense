@@ -34,7 +34,7 @@
     "f3": "먹이 · 3/4/5개 이어지면 골드·먹이 {slot.symbols.f3.gold.0}/{slot.symbols.f3.gold.1}/{slot.symbols.f3.gold.2}",
     "wd": "무엇이든 대신함 (1·5번 릴에는 안 나옴). 2·4번 릴이 가득 차면 각성 {battle.awake.seconds}초(공격 ×{battle.awake.mult}), 2·3·4번 릴이면 대각성 + 무료 스킬 카드",
     "eg": "알 {slot.eggBonusMin}개 → 사냥 보너스 후 무료 스핀 {slot.freeSpinsByEggs.3}회 · 4개 {slot.freeSpinsByEggs.4}회 · 5개 {slot.freeSpinsByEggs.5}회 (릴마다 최대 {slot.maxEggsPerReel}개)",
-    "note": "소환에 쓰이지 않은 계열 당첨은 골드·먹이로 바뀌어요. 한 번 돌릴 때마다 가격이 조금씩 올라요({slot.spinCost.addEvery}번마다 +{slot.spinCost.add})."
+    "note": "소환에 쓰이지 않은 계열 당첨은 골드·먹이로 바뀌어요. 한 번 돌릴 때마다 가격이 조금씩 올라요({slot.spinCost.addEvery}번마다 +{slot.spinCost.add}, 웨이브마다 +{slot.spinCost.perWave})."
   },
 
   "_lines": "당첨 줄 탭. examples의 grid = 위·가운데·아래 줄의 심볼(1~5번 릴 순서), line = 보여 줄 당첨 줄 번호(1부터), count = 왼쪽부터 이어진 칸 수, win = 당첨인지",
