@@ -11,6 +11,7 @@ import { SLOT } from '../slot/slotLogic';
 import { sfx } from '../audio/sfx';
 import { SV, saveSV, need, stageName } from '../save';
 import { grantAdultGift, recordBest } from '../morph/morphLogic';
+import { totals as colTotals, claimFor, pctStr } from '../morph/collection';
 import NEST from '../../data/nest.json';
 
 // 전장 좌표 (v4와 같음): 전장 크기, 땅 높이, 줄 3개, 배치 칸 3열, 크레 위치, 둥지 앞, 곤충 나오는 곳
@@ -71,6 +72,7 @@ export class Battle
         this.h = hooks;
         this.S = null;
         this.SY = null;
+        this.col = colTotals();
     }
 
     // ---------- 판 시작 ----------
@@ -88,6 +90,7 @@ export class Battle
             fs: 0, fsMult: 1, fsGold: 0, hunt: null
         };
         this.SY = this.synergy();
+        this.col = colTotals(); // 모프 수집 보너스 합계 (판 안에서는 바뀌지 않음)
 
         return this.S;
     }
@@ -128,12 +131,12 @@ export class Battle
         };
     }
 
-    // 크레 공격 배수: 레벨, 모프 교체 누적 보너스, 뉴칼레도니아 시너지, 밤의 사냥꾼, 각성
+    // 크레 공격 배수: 레벨, 영구 보너스(예전 누적 보너스 + 모프 수집 보너스, 서로 더함), 뉴칼레도니아 시너지, 밤의 사냥꾼, 각성
     heroMult ()
     {
         const S = this.S;
         const SY = this.SY;
-        let m = (1 + SV.lv * BATTLE.hero.perLevel) * (1 + (SV.bonus || 0)) * (SY.nc >= 3 ? SYN.ncHero3 : SY.nc >= 2 ? SYN.ncHero2 : 1);
+        let m = (1 + SV.lv * BATTLE.hero.perLevel) * (1 + (SV.bonus || 0) + this.col.atk) * (SY.nc >= 3 ? SYN.ncHero3 : SY.nc >= 2 ? SYN.ncHero2 : 1);
         const n = S.sk.find((s) => s.k === 'night');
 
         if (n && this.isNight()) m *= 1 + SK.night.bonusPerLevel * n.lv;
@@ -421,7 +424,7 @@ export class Battle
             d.cd = D.rate * auB;
             d.sq = 0.12;
             const star = DEALERS.starMult[d.star - 1];
-            const dmg = D.dmg * star * SY.famM(D.family) * (D.origin === 'nc' ? ncB : 1) * afB;
+            const dmg = D.dmg * star * SY.famM(D.family) * (D.origin === 'nc' ? ncB : 1) * afB * (1 + this.col.dealer);
             const P = { dmg, slow: D.slow, poison: D.poison ? D.poison * star : 0, stun: D.stun, splash: D.splash, c: D.shotColor };
 
             if (D.snipe)
@@ -930,7 +933,12 @@ export class Battle
 
         if (mult !== 1) rows.push([ '스테이지 보상', '×' + mult, sum * (mult - 1) ]);
 
-        const tot = Math.round(sum * mult);
+        // 모프 수집 보너스: 크레 경험치 +% (스테이지 배수까지 곱한 뒤에)
+        const colExp = this.col.exp;
+
+        if (colExp > 0) rows.push([ '모프 수집 보너스', pctStr(colExp), sum * mult * colExp ]);
+
+        const tot = Math.round(sum * mult * (1 + colExp));
         const before = SV.lv;
         const beforeStage = stageName(before);
         const max = BATTLE.levels.max;
@@ -946,6 +954,9 @@ export class Battle
         SV.runs++;
         SV.best = Math.max(SV.best, cleared);
         recordBest();
+
+        // 모프 수집 보너스: 이 모프가 새 성장 단계에 처음 도달했으면 도장(영구 보너스)
+        const col = claimFor(SV.morph, SV.lv);
 
         // 둥지 지갑 (기획서 10.0-1). 판 안에서 남긴 골드·슈퍼푸드는 옮기지 않는다
         const NR = NEST.reward;
@@ -967,6 +978,6 @@ export class Battle
 
         saveSV();
 
-        this.h.onEnd({ win, lost: S.nest <= 0, rows, tot, before, after: SV.lv, grew: stageName(SV.lv) !== beforeStage, nest, gift, prepOpened: opened });
+        this.h.onEnd({ win, lost: S.nest <= 0, rows, tot, before, after: SV.lv, grew: stageName(SV.lv) !== beforeStage, nest, gift, prepOpened: opened, col });
     }
 }

@@ -4,6 +4,7 @@ import { SV, saveSV, need, stageName, stageIndex } from '../save';
 import { heroKey } from '../art/morphArt';
 import { morphName, gradeOf, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
 import { openMorphSlot, openDex } from './morphScreens';
+import { pendingRetro, clearRetro, totals, totalsLine, gainLine } from '../morph/collection';
 import { openManual } from './manualScreen';
 import { openPrep } from './prepScreen';
 import { UI_KIT, C, H, along } from './uiKit';
@@ -53,6 +54,9 @@ export class Nest extends Scene
 
         // 창을 닫으면(도감에서 모프를 바꿨을 수도 있으니) 둥지를 다시 그린다
         this.onModalClosed = () => this.draw();
+
+        // 이미 키워 둔 모프의 수집 보너스를 처음 받았으면 한 번 알려 준다 (기획서 10.3 소급 지급)
+        if (pendingRetro.length) this.openRetro();
 
         const onResize = (size) =>
         {
@@ -173,7 +177,9 @@ export class Nest extends Scene
         this.text(this.ui, x, y, nextNote, 16, C.cream, { shadow: 0 });
         y += 30;
 
-        const bonus = SV.bonus ? `누적 보너스 공격력 +${(SV.bonus * 100).toFixed(1)}%  ·  ` : '';
+        const t = totals();
+        const has = Object.values(t).some((v) => v > 0);
+        const bonus = (has ? `수집 보너스 ${totalsLine(t)}  ·  ` : '') + (SV.bonus ? `예전 누적 보너스 공격 +${(SV.bonus * 100).toFixed(1)}%  ·  ` : '');
 
         this.text(this.ui, x, y, `${bonus}최고 기록 ${SV.best}웨이브  ·  ${SV.runs}판째`, 15, C.mut, { shadow: 0, wrap: barW });
     }
@@ -291,6 +297,40 @@ export class Nest extends Scene
         g.fillStyle(0xffc04a).fillRect(cx - 17, cy + 1, 34, 24);
         g.fillStyle(0xfff3b0).fillRect(cx - 17, cy + 1, 34, 3);
         g.fillStyle(C.edge).fillRect(cx - 3, cy + 8, 6, 10);
+    }
+
+    // ---------- 수집 보너스 소급 알림 ----------
+    // 지금까지 키운 모프가 이미 도달한 성장 단계의 도장을 한 번에 받았을 때
+    openRetro ()
+    {
+        const list = pendingRetro;
+        const shown = list.slice(0, 8);
+        const more = list.length - shown.length;
+        const mh = 210 + shown.length * 26 + (more > 0 ? 26 : 0);
+        const m = this.openModal(620, mh);
+        let y = m.y + 22;
+
+        clearRetro();
+        sfx.lvl();
+        this.text(m.c, m.x + 28, y, '수집 보너스 획득!', 24, C.amb, { big: true });
+        y += 44;
+        this.text(m.c, m.x + 28, y, '지금까지 키운 모프가 도달한 성장 단계만큼 도장을 받았어요.', 13, C.mut, { shadow: 0, wrap: 564 });
+        y += 30;
+
+        for (const g of shown)
+        {
+            this.text(m.c, m.x + 44, y, gainLine(g), 15, '#9be36b', { shadow: 0 });
+            y += 26;
+        }
+
+        if (more > 0)
+        {
+            this.text(m.c, m.x + 44, y, `그 밖에 ${more}개 더`, 13, C.mut, { shadow: 0 });
+            y += 26;
+        }
+
+        this.text(m.c, m.x + 28, y + 6, `지금 합계: ${totalsLine()}`, 14, C.ink, { shadow: 0, wrap: 564 });
+        this.button(m.x + 620 - 168, m.y + mh - 64, 140, 48, '좋아요', () => this.closeModal(), { parent: m.c, size: 16, color: '#2a1700', bg: 0xffc04a });
     }
 
     // ---------- 알림 (화면 가운데에 잠깐 떴다 사라짐) ----------

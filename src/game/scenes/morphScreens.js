@@ -9,8 +9,9 @@ import { DL, speciesName } from '../battle/battle';
 import DEALERS from '../../data/dealers.json';
 import {
     GRADES, GRADE, MORPH, SPIN_COST, morphName, gradeOf, morphsOfGrade, randomFace,
-    spinMorph, swapMorph, carryGain, isAdult, oddsTable
+    spinMorph, swapMorph, targetLevel, oddsTable
 } from '../morph/morphLogic';
+import { STEPS, stampsOf, totals, totalsLine, gradeProgress, pctStr, LABEL } from '../morph/collection';
 
 const INK = '#f7eddb';
 const MUT = '#b9a68a';
@@ -260,7 +261,7 @@ export function openMorphSlot (scene, back)
             return;
         }
 
-        out.setText(`새 모프! ${morphName(res.result)} [${G.name}] · 도감에 기록했어요`);
+        out.setText(`새 모프! ${morphName(res.result)} [${G.name}] · 도감에 기록했어요. 이 모프로 ${STEPS[0].stage}가 되면 수집 보너스!`);
         scene.time.delayedCall(1300, () =>
         {
             if (!c.scene) return;
@@ -280,22 +281,20 @@ function openGot (scene, id, back)
     morphCard(scene, m.c, m.x + 28, m.y + 70, 180, 140, id, true, 2);
     scene.text(m.c, m.x + 228, m.y + 78, morphName(id), 22, INK, { big: true });
     scene.text(m.c, m.x + 228, m.y + 112, `${G.name} 등급`, 15, G.color, { shadow: 0 });
-    scene.text(m.c, m.x + 228, m.y + 142, '도감에 기록했어요. 지금 이 모프로 바꾸면 크레가 베이비(Lv.1)부터 다시 자라요.', 13, MUT, { shadow: 0, wrap: 300 });
+    scene.text(m.c, m.x + 228, m.y + 142, `도감에 기록했어요. 이 모프는 베이비(Lv.1)부터 자라요. ${STEPS.map((st) => st.stage).join('·')}에 처음 도달할 때마다 수집 보너스를 받아요.`, 13, MUT, { shadow: 0, wrap: 300 });
 
     swapButtons(scene, m, id, back, () => openMorphSlot(scene, back), '나중에');
 }
 
-// 교체 / 취소 버튼 + 보너스 안내
+// 교체 / 취소 버튼 + 이어 키울 레벨 안내
 function swapButtons (scene, m, id, back, cancel, cancelLabel)
 {
-    const gain = carryGain();
-    const info = isAdult()
-        ? `지금 Lv.${SV.lv} → Lv.1 · 누적 보너스 +${(gain * 100).toFixed(1)}% (합계 +${((SV.bonus + gain) * 100).toFixed(1)}%)`
-        : `지금 Lv.${SV.lv}(성체 전)이라 누적 보너스는 늘지 않아요`;
+    const lv = targetLevel(id);
+    const info = `지금 ${morphName(SV.morph)} Lv.${SV.lv}은(는) 이 레벨 그대로 도감에 멈춰 두고, 다시 꺼내면 이어서 키워요.`;
 
     scene.text(m.c, m.x + 28, m.y + 236, info, 13, AMB, { shadow: 0, wrap: 500 });
 
-    scene.button(m.x + 28, m.y + 300, 220, 48, '지금 교체 (Lv.1부터)', () =>
+    scene.button(m.x + 28, m.y + 300, 220, 48, `지금 교체 (Lv.${lv}부터)`, () =>
     {
         swapMorph(id);
         sfx.lvl();
@@ -315,7 +314,11 @@ function openSwapConfirm (scene, id, back, cancel)
     morphCard(scene, m.c, m.x + 28, m.y + 70, 180, 140, id, true, 2);
     scene.text(m.c, m.x + 228, m.y + 78, `${morphName(SV.morph)} → ${morphName(id)}`, 18, INK, { shadow: 0 });
     scene.text(m.c, m.x + 228, m.y + 112, `${G.name} 등급`, 15, G.color, { shadow: 0 });
-    scene.text(m.c, m.x + 228, m.y + 142, `바꾸면 베이비(Lv.1)부터 다시 자라요. ${morphName(SV.morph)}은(는) 도감에 그대로 남아요.`, 13, MUT, { shadow: 0, wrap: 300 });
+    const lv = targetLevel(id);
+
+    scene.text(m.c, m.x + 228, m.y + 142, lv > 1
+        ? `${morphName(id)}은(는) 예전에 멈춰 둔 Lv.${lv} · ${stageName(lv)}부터 이어서 자라요.`
+        : `${morphName(id)}은(는) 베이비(Lv.1)부터 자라요.`, 13, MUT, { shadow: 0, wrap: 300 });
 
     swapButtons(scene, m, id, back, cancel, '취소');
 }
@@ -367,52 +370,78 @@ export function openDex (scene, opts = {})
 
     const note = tab === 'dealer'
         ? '슬롯에서 한 번이라도 뽑은 딜러가 기록돼요.'
-        : fromRun ? '모프 교체는 둥지의 도감에서 할 수 있어요.' : '얻은 모프는 언제든 다시 고를 수 있어요(Lv.1부터).';
+        : fromRun ? '모프 교체는 둥지의 도감에서 할 수 있어요.' : '얻은 모프는 언제든 다시 고를 수 있어요(멈춰 둔 레벨부터 이어서).';
 
     scene.text(c, m.x + 28, m.y + MH - 44, note, 13, MUT, { shadow: 0 });
     scene.button(m.x + MW - 200, m.y + 18, 172, 48, fromRun ? '닫기' : '돌아가기', close, { parent: c, size: 15 });
 }
 
-// 모프 탭: 등급별 한 줄. 얻은 모프는 그림+이름, 못 얻은 모프는 실루엣+"???"
+// 모프 탭: 등급별 한 줄. 얻은 모프는 그림+이름+최고 레벨+수집 도장 3칸, 못 얻은 모프는 실루엣+"???"
+// 위쪽에 지금 받고 있는 수집 보너스 합계, 등급 이름 아래에 그 등급 진행(얻은 수/전체)
 function dexMorphs (scene, m, opts)
 {
     const c = m.c;
-    const CW = 200;
-    const CH = 76;
-    const x0 = m.x + 128;
-    let y = m.y + 112;
+    const CW = 236;
+    const CH = 74;
+    const ROW = CH + 8;
+    const x0 = m.x + 120;
+    const t = totals();
+    let y = m.y + 140;
 
-    scene.text(c, m.x + 360, m.y + 70, `지금 크레 ${morphName(SV.morph)} Lv.${SV.lv} ${stageName(SV.lv)}` +
-        (SV.bonus ? ` · 누적 보너스 +${(SV.bonus * 100).toFixed(1)}%` : ''), 13, MUT, { shadow: 0 });
+    scene.text(c, m.x + 376, m.y + 62, `지금 크레 ${morphName(SV.morph)} Lv.${SV.lv} ${stageName(SV.lv)}` +
+        (SV.bonus ? ` · 예전 누적 보너스 공격 +${(SV.bonus * 100).toFixed(1)}%` : ''), 13, MUT, { shadow: 0 });
+    scene.text(c, m.x + 376, m.y + 82, `수집 보너스 합계: ${totalsLine(t)}`, 14, '#9be36b', { shadow: 0 });
+    scene.text(c, m.x + 28, m.y + 110, `도장: 모프마다 ${STEPS.map((st) => `${st.stage}(${LABEL[st.key]} ${pctStr(st.value)})`).join(' · ')}에 처음 도달하면 1칸. 높은 등급일수록 보너스가 커요.`, 12, MUT, { shadow: 0 });
 
     for (const G of GRADES)
     {
-        scene.text(c, m.x + 28, y + CH / 2, G.name, 17, G.color, { big: true }).setOrigin(0, 0.5);
+        const gp = gradeProgress(G.id);
+
+        scene.text(c, m.x + 28, y + CH / 2 - 10, G.name, 17, G.color, { big: true }).setOrigin(0, 0.5);
+        scene.text(c, m.x + 28, y + CH / 2 + 14, `${gp.got}/${gp.all}`, 13, gp.got === gp.all ? '#9be36b' : MUT, { shadow: 0 }).setOrigin(0, 0.5);
 
         morphsOfGrade(G.id).forEach((mo, i) =>
         {
-            const x = x0 + i * (CW + 10);
+            const x = x0 + i * (CW + 8);
             const d = SV.dex[mo.id];
             const has = !!d;
 
-            morphCard(scene, c, x, y, 92, CH, mo.id, has, 1);
-            scene.text(c, x + 98, y + 6, has ? mo.name : '???', 14, has ? INK : '#6b5a48', { shadow: 0 });
+            morphCard(scene, c, x, y, 88, CH, mo.id, has, 1);
+            scene.text(c, x + 94, y + 4, has ? mo.name : '???', 14, has ? INK : '#6b5a48', { shadow: 0 });
 
-            if (has)
+            if (!has) return;
+
+            const cur = mo.id === SV.morph;
+            const lv = cur ? SV.lv : targetLevel(mo.id);
+
+            scene.text(c, x + 94, y + 22, `Lv.${lv} · 최고 ${Math.max(d.best || 0, cur ? SV.lv : 0)}`, 11, MUT, { shadow: 0 });
+
+            // 수집 도장 3칸 (받으면 등급색)
+            const n = stampsOf(mo.id);
+            const sg = scene.add.graphics();
+
+            c.add(sg);
+            STEPS.forEach((st, k) =>
             {
-                scene.text(c, x + 98, y + 26, `최고 Lv.${d.best || 0} · ${d.n}회`, 11, MUT, { shadow: 0 });
+                const sx = x + 94 + k * 24;
+                const sy = y + 40;
+                const on = k < n;
 
-                if (mo.id === SV.morph) scene.text(c, x + 98, y + 50, '지금 모프', 12, '#9be36b', { shadow: 0 });
-                else if (opts.canSwap)
-                {
-                    scene.button(x + 98, y + 44, 70, 30, '교체', () => openSwapConfirm(scene, mo.id, opts.back, () => openDex(scene, opts)), {
-                        parent: c, size: 12, color: '#2a1700', bg: 0xffc04a
-                    });
-                }
+                sg.fillStyle(EDGE).fillRect(sx, sy, 22, 22);
+                sg.fillStyle(on ? num(G.color) : 0x241b14).fillRect(sx + 2, sy + 2, 18, 18);
+                scene.text(c, sx + 11, sy + 11, st.short, 11, on ? '#2a1a0e' : '#6b5a48', { shadow: 0 }).setOrigin(0.5);
+            });
+
+            if (cur) scene.text(c, x + 170, y + 46, '지금', 12, '#9be36b', { shadow: 0 });
+            else if (opts.canSwap)
+            {
+                scene.button(x + 170, y + 38, 60, 32, '교체', () => openSwapConfirm(scene, mo.id, opts.back, () => openDex(scene, opts)), {
+                    parent: c, size: 12, color: '#2a1700', bg: 0xffc04a
+                });
             }
         });
 
-        y += CH + 10;
+        y += ROW;
     }
 }
 

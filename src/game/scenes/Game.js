@@ -8,6 +8,7 @@ import { SV, saveSV, need, stageName, stageIndex } from '../save';
 import { heroKey, heroIconKey } from '../art/morphArt';
 import { morphName, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
 import { openDex } from './morphScreens';
+import { totalsLine, gainLine } from '../morph/collection';
 import { openManual } from './manualScreen';
 import { openPrep } from './prepScreen';
 import { tryFullscreen, showA2hsGuide, isIOS, isStandalone } from '../screen';
@@ -1738,7 +1739,7 @@ export class Game extends Scene
         {
             icon = heroIconKey(SV.morph, stageIndex(SV.lv), S.frog ? 1 : 0);
             name = `${S.frog ? '프로그버트' : '크레'} Lv.${SV.lv} · ${stageName(SV.lv)}`;
-            desc = `모프 ${morphName(SV.morph)} · 공격력 ${(BATTLE.hero.damage * B.heroMult()).toFixed(1)}${SV.bonus ? ` (누적 보너스 +${(SV.bonus * 100).toFixed(1)}%)` : ''}${S.awakeT > 0 ? ' · 각성 중' : ''} · 둥지 앞 고정`;
+            desc = `모프 ${morphName(SV.morph)} · 공격력 ${(BATTLE.hero.damage * B.heroMult()).toFixed(1)}${(SV.bonus || 0) + B.col.atk ? ` (영구 보너스 +${(((SV.bonus || 0) + B.col.atk) * 100).toFixed(1)}%)` : ''}${S.awakeT > 0 ? ' · 각성 중' : ''} · 둥지 앞 고정`;
             sig = 'h' + icon + name + desc;
             btns = [ [ '도감', () => openDex(this, { canSwap: false }) ], [ '닫기', () => { S.sel = null; } ] ];
         }
@@ -1977,7 +1978,8 @@ export class Game extends Scene
         this.lastEnd = r;
 
         const open = slotOpen();
-        const mh = 382 + r.rows.length * 24 + (r.grew ? 26 : 0) + (r.gift ? 22 : 0) + (r.prepOpened ? 22 : 0);
+        const colN = r.col && r.col.length ? r.col.length + 2 : 0; // 제목 + 받은 도장들 + 합계
+        const mh = 382 + r.rows.length * 24 + (r.grew ? 26 : 0) + (r.gift ? 22 : 0) + (r.prepOpened ? 22 : 0) + colN * 22;
         const m = this.openModal(560, mh);
         const x0 = m.x + 28;
         const x1 = m.x + 380;
@@ -2010,10 +2012,26 @@ export class Game extends Scene
         }
 
         // 지금 모프·누적 보너스
-        const bonus = SV.bonus ? ` · 누적 보너스 +${(SV.bonus * 100).toFixed(1)}%` : '';
+        const bonus = SV.bonus ? ` · 예전 누적 보너스 +${(SV.bonus * 100).toFixed(1)}%` : '';
 
         this.text(m.c, x0, y, `지금 크레: ${morphName(SV.morph)} Lv.${SV.lv} · ${stageName(SV.lv)}${bonus}`, 13, C.ink, { shadow: 0 });
         y += 24;
+
+        // 모프 수집 보너스: 이번 판에 새로 받은 도장
+        if (colN)
+        {
+            this.text(m.c, x0, y, '수집 보너스 획득!', 15, '#9be36b', { shadow: 0 });
+            y += 22;
+
+            for (const g of r.col)
+            {
+                this.text(m.c, x0 + 16, y, gainLine(g), 13, '#9be36b', { shadow: 0 });
+                y += 22;
+            }
+
+            this.text(m.c, x0 + 16, y, `지금 합계: ${totalsLine()}`, 12, C.mut, { shadow: 0 });
+            y += 22;
+        }
 
         // 둥지 지갑: 이번 판에 둥지로 가져간 양 + 계산식 (판 안 골드·슈퍼푸드는 옮기지 않음)
         const n = r.nest;
