@@ -60,13 +60,23 @@
     "family": "같은 계열 2마리 이상: 그 계열 피해 +{pct:dealers.synergy.family2}% · 4마리 이상: +{pct:dealers.synergy.family4}%",
     "originTitle": "출신지 시너지 (같은 출신지의 서로 다른 종류 {dealers.synergy.originNeeded}종 이상)",
     "origins": {
-      "nc": "크레도 1종으로 셈. 2종: 크레 공격 +{pct:dealers.synergy.ncHero2}% · 3종: 크레 +{pct:dealers.synergy.ncHero3}%, 딜러 피해 +{pct:dealers.synergy.ncDealer3}%",
+      "nc": "크레도 1종으로 셈. 2종: 크레 공격 +{pct:dealers.synergy.ncHero2}% · 3종: 크레 +{pct:dealers.synergy.ncHero3}%, 딜러 피해 +{pct:dealers.synergy.ncDealer3}% · 4종 완성: 크레 +{pct:dealers.synergy.ncHero4}%, 딜러 피해 +{pct:dealers.synergy.ncDealer4}%, 스킬 대기 -{down:dealers.synergy.ncSkillCooldown4}%",
       "au": "딜러 공격 속도 +{pct:dealers.synergy.auAttackSpeed}%",
       "af": "딜러 피해 +{pct:dealers.synergy.afDamage}%",
       "am": "곤충 처치 골드 +{dealers.synergy.amKillGold}",
       "as": "크레 스킬 대기 시간 -{down:dealers.synergy.asSkillCooldown}%"
     },
-    "guard": "도마뱀 계열은 ★마다 둥지 피해 -{per:dealers.synergy.lizardGuardPerStar}% (최대 -{per:dealers.synergy.maxGuard}%)",
+    "guard": "둥지 보호: 도마뱀 계열은 ★마다 둥지 피해 -{per:dealers.synergy.lizardGuardPerStar}%, 가고일은 ★마다 -{per:dealers.dealers.gar.guardPerStar}% (모두 더해서 최대 -{per:dealers.synergy.maxGuard}%)",
+    "rolesTitle": "딜러 역할",
+    "roles": [
+      { "id": "gar", "text": "탱커 · {dealers.dealers.gar.grab.cooldown}초마다(★마다 {dealers.dealers.gar.grab.cooldownPerStar}초) 가까이 온 적을 {dealers.dealers.gar.grab.seconds}초 붙잡아 멈춤 + 둥지 피해 감소" },
+      { "id": "tok", "text": "강공 · 보스에게 피해 +{pct:dealers.dealers.tok.bossMult}%, 갑옷 무시" },
+      { "id": "day", "text": "연사 · 같은 적을 계속 쏘면 공격 속도가 한 발마다 +{per:dealers.dealers.day.ramp.perHit}%, 최대 +{per:dealers.dealers.day.ramp.max}%" },
+      { "id": "cha", "text": "균형형 · 뉴칼레도니아 시너지의 핵심" },
+      { "id": "lea", "text": "거대 게코 · 큰 범위 피해" }
+    ],
+    "gradesTitle": "딜러 등급",
+    "tapTip": "게임 화면에서 딜러를 누르면 등급·공격력·공격 속도·특수 능력·시너지를 볼 수 있어요. 전장 아래 시너지 칩: 밝으면 켜짐, 흐리면 하나만 더 모으면 켜져요(누르면 설명).",
     "star": "합체 ★1·★2·★3 공격력 배수: ×{dealers.starMult.0} · ×{dealers.starMult.1} · ×{dealers.starMult.2}"
   },
 
