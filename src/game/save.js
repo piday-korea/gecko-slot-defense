@@ -26,10 +26,11 @@ const oldNeed = (l) => BATTLE.oldLevels.base + l * BATTLE.oldLevels.perLevel;
 // feedOpen = 먹이주기가 열렸는지(보스 첫 처치), buffs = 먹이주기로 받은 다음 판 버프 id 목록(판이 시작되면 비움, feed/feedLogic.js)
 // cleared = 처음 깬 스테이지 { 스테이지id: true }, endless = 무한 모드 스테이지별 최고 웨이브 { 스테이지id: 웨이브 } (기획서 10.9)
 // slotLv = 슬롯 강화 레벨 { dealer, skill } (1~10, slot/upgradeLogic.js). 예전 저장도 둘 다 Lv1에서 시작
+// bestBy = 스테이지별 최고 웨이브 { 스테이지id: 웨이브 } (마지막 웨이브까지만, 기획서 10.5). best는 모든 스테이지 중 최고
 // seenBug = 벌레 도감: { 벌레id: 잡은 수 } (키가 있으면 만난 벌레, 처음 만나면 화면 위에 안내를 한 번 띄움)
 export const SV = {
     lv: 1, exp: 0, runs: 0, best: 0, morph: MORPHS.startMorph, dex: {}, stamps: {}, bonus: 0, unlocked: false, seenDl: {}, seenBug: undefined, autoSkill: false,
-    nestGold: 0, nestSf: 0, prepOpen: false, feedOpen: false, buffs: [], slotLv: { dealer: 1, skill: 1 }, cleared: {}, endless: {}, v: VERSION
+    nestGold: 0, nestSf: 0, prepOpen: false, feedOpen: false, buffs: [], slotLv: { dealer: 1, skill: 1 }, cleared: {}, endless: {}, bestBy: {}, v: VERSION
 };
 
 try
@@ -43,6 +44,9 @@ try
 
         // 먹이주기가 생기기 전 저장: 보스 기록이 없으니 최고 기록으로 첫 보스를 넘겼는지 본다 (feed.json unlock)
         if (o.feedOpen === undefined && SV.best >= FEED.unlock.oldSaveBestWave) SV.feedOpen = true;
+
+        // 스테이지별 최고 기록이 생기기 전 저장: 그때는 숲뿐이었으니 최고 기록을 숲 기록으로
+        if (!o.bestBy || typeof o.bestBy !== 'object') SV.bestBy = { forest: Math.min(SV.best || 0, WAVES.totalWaves) };
     }
 }
 catch (e) { /* 저장된 것이 없거나 깨졌으면 처음부터 */ }
@@ -96,6 +100,7 @@ if (!SV.cleared || typeof SV.cleared !== 'object') SV.cleared = {};
 if (!SV.endless || typeof SV.endless !== 'object') SV.endless = {};
 // 무한 모드가 생기기 전 저장: 그때는 숲뿐이었으니 최고 기록이 마지막 웨이브면 숲을 깬 것으로 본다
 if (SV.best >= WAVES.totalWaves) SV.cleared.forest = true;
+if (!SV.bestBy || typeof SV.bestBy !== 'object') SV.bestBy = {};
 
 // 크레 경험치를 더하고 레벨업 (최고 레벨이면 경험치 0). 저장은 부른 쪽이 한다
 export function addExp (n)
@@ -117,17 +122,23 @@ export function saveSV ()
 }
 
 // 확인용 표시 (저장하지 않음). endless = 다음 판을 무한 모드 확인용 웨이브에서 시작 (battle.js newRun이 한 번 쓰고 끔)
-// bugs = 새 벌레 시험(?test=bugs): 새로고침하기 전까지 모든 판의 숲 웨이브에 새 벌레를 섞음 (waves.json testBugs)
-export const TEST = { endless: false, bugs: false };
+export const TEST = { endless: false };
 
 // 확인용: 주소 뒤에 ?test=adult → 성체 레벨 + 둥지 슈퍼푸드
 //         ?test=endless → 숲을 깬 것으로 + 다음 판을 waves.json endless.testStartWave 웨이브 직후에서 시작
-//         ?test=bugs → 숲 웨이브에 사막·동굴 새 벌레를 섞어 시험 (주소에 남겨 두어 새로고침해도 계속, 저장은 그대로)
+//         ?test=stages → 숲·사막을 깬 것으로 저장 (사막·동굴과 그 무한 모드가 바로 열림)
 try
 {
     const url = new URL(window.location.href);
 
-    if (url.searchParams.get('test') === 'bugs') TEST.bugs = true;
+    if (url.searchParams.get('test') === 'stages')
+    {
+        url.searchParams.delete('test');
+        window.history.replaceState(null, '', url);
+        SV.cleared.forest = true;
+        SV.cleared.desert = true;
+        saveSV();
+    }
 
     if (url.searchParams.get('test') === 'endless')
     {

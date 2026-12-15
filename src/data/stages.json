@@ -1,8 +1,18 @@
 {
-  "_설명": "스테이지 목록(기획서 10.5). 지금은 숲만 열려 있다. open = 고를 수 있는지, recLv = 권장 레벨(0이면 표시 안 함), lock = 잠겼을 때 보여 줄 조건 문구, color = 카드 색, rewardMult = 정산 보상 배수(둥지 골드·크레 경험치에 곱함), endless = 이 스테이지를 처음 깨면 무한 모드가 열리는지(기획서 10.9)",
+  "_설명": "스테이지 목록(기획서 10.5). recLv = 권장 레벨(0이면 표시 안 함), unlock.clear = 이 스테이지를 처음 깨면 열림(없으면 처음부터), color = 카드 색, hpMult = 벌레 체력 배수(잡몹·보스 모두, 보스는 같은 자리 숲 보스 체력 기준), rewardMult = 정산 보상 배수(둥지 골드·크레 경험치에 곱함), nightEvery = 몇 웨이브마다 밤인지, endless = 이 스테이지를 처음 깨면 무한 모드가 열리는지(기획서 10.9)",
+  "_field": "전장 배경 색(코드로 그리는 임시 그림). sky = 위에서부터 띠 6줄, ground·groundTop·groundEdge = 바닥, dots = 바닥 점 4색, deco = forest(덩굴·나무)/desert(선인장·해)/cave(바위 기둥·반딧불)",
   "stages": [
-    { "id": "forest", "name": "숲",   "desc": "풀숲·나무 둥지",     "recLv": 0,  "open": true,  "lock": "",                      "color": "#3f7a3a", "rewardMult": 1, "endless": true },
-    { "id": "desert", "name": "사막", "desc": "모래·선인장, 한낮",  "recLv": 25, "open": false, "lock": "숲 첫 클리어 후 열려요",   "color": "#b8873a", "rewardMult": 1.5, "endless": true },
-    { "id": "cave",   "name": "동굴", "desc": "어두운 바위굴, 반딧불", "recLv": 45, "open": false, "lock": "사막 첫 클리어 후 열려요", "color": "#4a4470", "rewardMult": 2, "endless": true }
+    { "id": "forest", "name": "숲", "desc": "풀숲·나무 둥지", "recLv": 0, "unlock": null, "color": "#3f7a3a",
+      "hpMult": 1, "rewardMult": 1, "nightEvery": 3, "endless": true,
+      "field": { "deco": "forest", "sky": ["#14241f", "#172a22", "#1a3024", "#1d3626", "#213c28", "#25422a"],
+        "ground": "#5a3e2a", "groundTop": "#7a5638", "groundEdge": "#3d2a1c", "dots": ["#6b4a30", "#4a3322", "#7d5a3c", "#3a2818"] } },
+    { "id": "desert", "name": "사막", "desc": "모래·선인장, 한낮", "recLv": 25, "unlock": { "clear": "forest" }, "color": "#b8873a",
+      "hpMult": 1.8, "rewardMult": 1.5, "nightEvery": 3, "endless": true,
+      "field": { "deco": "desert", "sky": ["#f2c879", "#efbd6a", "#eab25e", "#e3a653", "#da9a4a", "#cf8e43"],
+        "ground": "#c99a5b", "groundTop": "#e3b878", "groundEdge": "#9c7442", "dots": ["#b8884c", "#d8ad6e", "#a87a40", "#e6c48a"] } },
+    { "id": "cave", "name": "동굴", "desc": "어두운 바위굴, 반딧불", "recLv": 45, "unlock": { "clear": "desert" }, "color": "#4a4470",
+      "hpMult": 3, "rewardMult": 2, "nightEvery": 2, "endless": true,
+      "field": { "deco": "cave", "sky": ["#0c0a16", "#100e1d", "#141224", "#18152b", "#1c1932", "#201c38"],
+        "ground": "#3a3644", "groundTop": "#555066", "groundEdge": "#24212c", "dots": ["#46424f", "#2e2b36", "#5c5868", "#26232e"] } }
   ]
 }

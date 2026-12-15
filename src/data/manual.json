@@ -1,5 +1,5 @@
 {
-  "_설명": "설명서 창의 문구. 숫자는 직접 쓰지 않고 {자리표시}로 적는다. {slot.spinCost.base}처럼 쓰면 그 JSON의 값, {pct:dealers.synergy.family2}는 배수를 +%로(1.15 → 15), {down:dealers.synergy.asSkillCooldown}는 줄어드는 %로(0.8 → 20), {per:slot.stackChance}는 0~1을 %로(0.55 → 55). 쓸 수 있는 이름: slot, battle, dealers, morphs, skills, waves, nest, collection, feed, enemies",
+  "_설명": "설명서 창의 문구. 숫자는 직접 쓰지 않고 {자리표시}로 적는다. {slot.spinCost.base}처럼 쓰면 그 JSON의 값, {pct:dealers.synergy.family2}는 배수를 +%로(1.15 → 15), {down:dealers.synergy.asSkillCooldown}는 줄어드는 %로(0.8 → 20), {per:slot.stackChance}는 0~1을 %로(0.55 → 55). 쓸 수 있는 이름: slot, battle, dealers, morphs, skills, waves, nest, collection, feed, enemies, stages (stages.stages.1.hpMult = 사막 체력 배수)",
 
   "title": "설명서",
   "tabs": ["기본 규칙", "슬롯 심볼", "당첨 줄", "딜러·시너지", "성장·모프", "확률 정보", "먹이주기", "벌레"],
@@ -19,7 +19,7 @@
       "배속 버튼 옆 [자동 스킬]을 켜면 쿨타임이 찬 스킬을 알맞은 때에 알아서 써요. 꼬리 자르기(궁극기)는 늘 직접 눌러요.",
       "둥지 체력 {battle.nestHp}이 0이 되면 판이 끝나요. {waves.totalWaves}웨이브를 버티면 승리!",
       "무한 모드: 스테이지를 처음 깨면 열려요. {waves.totalWaves}웨이브를 버티면 [정산하기]/[계속 버티기]를 골라요. 계속하면 승리 보상은 확정되고, 곤충 체력이 웨이브마다 ×{waves.endless.hpGrowth}씩 더 늘어요. 쉬는 시간에 [그만하기 · 정산]으로 끝낼 수 있고, 둥지가 무너져도 정산은 받아요. {waves.endless.sfEvery}웨이브 더 버틸 때마다 둥지 슈퍼푸드 +{waves.endless.sfAmount}. 스테이지별 최고 웨이브는 둥지·출격 화면에 남아요.",
-      "딜러와 스킬은 판마다 새로 시작하고, 크레 레벨·모프 도감은 계속 남아요."
+      "스테이지: 숲 → {stages.stages.1.name} → {stages.stages.2.name}. 앞 스테이지를 {waves.totalWaves}웨이브 버티면 다음이 열리고, 뒤로 갈수록 벌레가 튼튼한 대신 보상이 커져요([벌레] 탭). 딜러·스킬은 판마다 새로, 크레 레벨·모프 도감은 계속 남아요."
     ]
   },
 
@@ -124,10 +124,15 @@
     "buffsTitle": "버프 종류와 확률"
   },
 
-  "_bugs": "벌레 탭(기획서 4장·10.6). 스테이지별 한 칸. text = 벌레별 설명(없으면 enemies.json의 desc), 숫자는 enemies.json 자리표시. stageNote = 스테이지 이름 옆 문구",
+  "_bugs": "벌레 탭(기획서 4장·10.5·10.6). 스테이지별 한 칸. text = 벌레별 설명(없으면 enemies.json의 desc), 숫자는 enemies.json 자리표시. stageNote = 스테이지 이름 옆 문구(열렸을 때, 잠겼으면 '숲 20웨이브 클리어하면 열림'), stageText = 스테이지 이름 아래 한 줄 설명",
   "bugs": {
-    "intro": "머리 위 작은 기호가 특수 능력이에요: 방패 = 갑옷, 날개 = 비행, 초록 화살 = 점프, 분홍 하트 = 되살아남, 보라 점 = 떼, 왕관 = 소환, 노란 × = 분열, 흰 그물 = 거미줄. 처음 만난 벌레는 화면 위에 한 번 안내가 떠요.",
-    "stageNote": { "forest": "지금 나와요", "desert": "다음 스테이지에서 나와요", "cave": "다음 스테이지에서 나와요" },
+    "intro": "머리 위 작은 기호가 특수 능력이에요: 방패 = 갑옷, 날개 = 비행, 초록 화살 = 점프, 분홍 하트 = 되살아남, 보라 점 = 떼, 왕관 = 소환, 노란 × = 분열, 흰 그물 = 거미줄. 처음 만난 벌레는 화면 위에 한 번 안내가 떠요. 황금 귀뚜라미는 모든 스테이지에 나와요.",
+    "stageNote": { "forest": "처음부터 열려 있어요", "desert": "열렸어요", "cave": "열렸어요" },
+    "stageText": {
+      "forest": "풀숲·나무 둥지 · 기본 난이도 · {stages.stages.0.nightEvery}웨이브마다 밤 · 보스 사슴벌레(5·15)·사마귀(10·20)",
+      "desert": "모래·한낮 · 체력 ×{stages.stages.1.hpMult} · 보상 ×{stages.stages.1.rewardMult} · {stages.stages.1.nightEvery}웨이브마다 밤 · 권장 Lv.{stages.stages.1.recLv} · 보스 장수풍뎅이(5·15)·말벌 여왕(10·20)",
+      "cave": "어두운 바위굴 · 체력 ×{stages.stages.2.hpMult} · 보상 ×{stages.stages.2.rewardMult} · {stages.stages.2.nightEvery}웨이브마다 밤(밤의 사냥꾼!) · 권장 Lv.{stages.stages.2.recLv} · 보스 대왕 지네(5·15)·왕거미(10·20)"
+    },
     "text": {
       "hop": "{enemies.hop.hop.every}초마다 앞으로 크게 점프해요. 대응: 가고일 붙잡기, 기절",
       "meal": "갑옷: 한 방마다 피해 -{enemies.meal.armor}. 토케이(갑옷 무시)·독·한 방이 큰 딜러로",

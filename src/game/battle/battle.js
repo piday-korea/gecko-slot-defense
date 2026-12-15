@@ -9,10 +9,11 @@ import SKILLS from '../../data/skills.json';
 import BATTLE from '../../data/battle.json';
 import { SLOT } from '../slot/slotLogic';
 import { sfx } from '../audio/sfx';
-import { SV, saveSV, addExp, stageName, TEST } from '../save';
+import { SV, saveSV, addExp, stageName } from '../save';
 import { grantAdultGift, recordBest } from '../morph/morphLogic';
 import { totals as colTotals, claimFor, pctStr } from '../morph/collection';
 import NEST from '../../data/nest.json';
+import { stageById, endlessBossPool } from './stageLogic';
 import { endlessOpen, endlessBest, endlessHpMult, endlessSf, recordEndless } from './endlessLogic';
 import { buildQueue } from './waveLogic';
 import { buffTotals, rollStar2Dealer, STAR2_STAR, MIN_SKILL_CD } from '../feed/feedLogic';
@@ -187,7 +188,7 @@ export class Battle
     // ---------- 판 시작 ----------
     // 새 판. prep = 출발 준비로 산 것 { gold, nest, sf } (더해 줄 양, 없으면 0)
     // buffs = 먹이주기 버프 id 목록 (이번 판에만, feed/feedLogic.js). 합계는 S.buff에 두고 전투 곳곳에서 읽는다
-    // stage = 이번 판 스테이지 id (무한 모드 해금·기록에 씀)
+    // stage = 이번 판 스테이지 id (벌레·체력 배수·밤 주기·무한 모드 해금·기록에 씀, stages.json)
     newRun (prep = {}, buffs = [], stage = 'forest')
     {
         const old = this.S;
@@ -233,7 +234,7 @@ export class Battle
 
     isNight ()
     {
-        return this.S.wave > 0 && this.S.wave % WAVES.nightEvery === 0;
+        return this.S.wave > 0 && this.S.wave % stageById(this.S.stage).nightEvery === 0;
     }
 
     // 시너지 계산 (계열 수, 출신지 종류 수, 둥지 보호: 도마뱀 ★마다 + 가고일 ★마다)
@@ -305,8 +306,11 @@ export class Battle
     // ---------- 웨이브 ----------
     buildWave (w)
     {
-        // 무한 모드: 웨이브마다 곱으로 더 늘어남 (마지막 웨이브까지는 1). ?test=bugs면 새 벌레를 섞음(waves.json testBugs)
-        return buildQueue(w, WAVES, EN, { em: endlessHpMult(w), test: TEST.bugs });
+        // 스테이지 벌레·체력 배수(stages.json hpMult). 무한 모드: 웨이브마다 곱으로 더 늘어나고(마지막 웨이브까지는 1), 처음 깬 스테이지 보스가 섞임
+        const stage = stageById(this.S.stage);
+        const bossPool = w > WAVES.totalWaves ? endlessBossPool(stage.id) : null;
+
+        return buildQueue(w, WAVES, EN, { em: endlessHpMult(w), stage, bossPool });
     }
 
     // 웨이브 줄에서 하나 꺼내 내보내기. 떼(swarm)로 오는 벌레는 같은 줄에 여러 마리
@@ -1357,6 +1361,7 @@ export class Battle
         SV.runs++;
         SV.best = Math.max(SV.best, Math.min(cleared, WAVES.totalWaves)); // 일반 최고 기록은 마지막 웨이브까지만 (무한은 따로)
         if (win) SV.cleared[S.stage] = true;
+        SV.bestBy[S.stage] = Math.max(SV.bestBy[S.stage] || 0, Math.min(cleared, WAVES.totalWaves)); // 스테이지별 최고 기록 (기획서 10.5)
         recordBest();
 
         // 모프 수집 보너스: 이 모프가 새 성장 단계에 처음 도달했으면 도장(영구 보너스)
