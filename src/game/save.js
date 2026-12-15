@@ -4,6 +4,7 @@
 import BATTLE from '../data/battle.json';
 import MORPHS from '../data/morphs.json';
 import NEST from '../data/nest.json';
+import FEED from '../data/feed.json';
 
 const KEY = 'gecko-slot-defense-v1';
 const VERSION = 2; // 2 = 새 경험치 공식 + 둥지 지갑(모프 코인 → 둥지 슈퍼푸드)
@@ -21,9 +22,10 @@ const oldNeed = (l) => BATTLE.oldLevels.base + l * BATTLE.oldLevels.perLevel;
 // stamps = 모프 수집 보너스 도장: { 모프id: 받은 도장 수(0~3) } (morph/collection.js), unlocked = 성체 선물을 받았는지
 // seenDl = 딜러 도감: { 딜러id: 슬롯에서 뽑은 횟수 }, autoSkill = 스킬 자동 사용 켜짐/꺼짐
 // nestGold·nestSf = 둥지 골드·둥지 슈퍼푸드(판이 끝나도 쌓임), prepOpen = 출발 준비가 열렸는지, v = 저장 형식 번호
+// feedOpen = 먹이주기가 열렸는지(보스 첫 처치), buffs = 먹이주기로 받은 다음 판 버프 id 목록(판이 시작되면 비움, feed/feedLogic.js)
 export const SV = {
     lv: 1, exp: 0, runs: 0, best: 0, morph: MORPHS.startMorph, dex: {}, stamps: {}, bonus: 0, unlocked: false, seenDl: {}, autoSkill: false,
-    nestGold: 0, nestSf: 0, prepOpen: false, v: VERSION
+    nestGold: 0, nestSf: 0, prepOpen: false, feedOpen: false, buffs: [], v: VERSION
 };
 
 try
@@ -34,6 +36,9 @@ try
     {
         Object.assign(SV, o);
         if (!o.v) upgradeOld();
+
+        // 먹이주기가 생기기 전 저장: 보스 기록이 없으니 최고 기록으로 첫 보스를 넘겼는지 본다 (feed.json unlock)
+        if (o.feedOpen === undefined && SV.best >= FEED.unlock.oldSaveBestWave) SV.feedOpen = true;
     }
 }
 catch (e) { /* 저장된 것이 없거나 깨졌으면 처음부터 */ }
@@ -65,6 +70,20 @@ function upgradeOld ()
 if (!SV.dex || typeof SV.dex !== 'object') SV.dex = {};
 if (!SV.dex[SV.morph]) SV.dex[SV.morph] = { n: 1, best: SV.lv };
 if (!SV.seenDl || typeof SV.seenDl !== 'object') SV.seenDl = {};
+if (!Array.isArray(SV.buffs)) SV.buffs = [];
+
+// 크레 경험치를 더하고 레벨업 (최고 레벨이면 경험치 0). 저장은 부른 쪽이 한다
+export function addExp (n)
+{
+    SV.exp += n;
+    while (SV.lv < L.max && SV.exp >= need(SV.lv))
+    {
+        SV.exp -= need(SV.lv);
+        SV.lv++;
+    }
+
+    if (SV.lv >= L.max) SV.exp = 0;
+}
 
 export function saveSV ()
 {

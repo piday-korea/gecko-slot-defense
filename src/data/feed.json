@@ -1,0 +1,44 @@
+{
+  "_설명": "먹이주기 숫자 (기획서 10.7 슈퍼푸드 먹이주기, 10.2-1 골드 먹이주기). 모두 임시값이라 해 보면서 조절한다.",
+
+  "_unlock": "먹이주기는 보스를 처음 잡은 판이 끝나면 열린다. 예전 저장(보스 기록이 없음)은 최고 기록이 oldSaveBestWave웨이브 이상이면 바로 열어 준다(첫 보스 웨이브를 넘긴 것으로 봄)",
+  "unlock": { "oldSaveBestWave": 6 },
+
+  "_kinds": "먹이 종류. sf = 둥지 슈퍼푸드로, gold = 둥지 골드로. cost = 한 번에 드는 양, exp = 먹일 때마다 크레 경험치, grades = 나올 수 있는 등급(골드는 일반만)",
+  "kinds": {
+    "sf":   { "name": "슈퍼푸드 먹이", "wallet": "nestSf",   "cost": 3,   "exp": 30, "grades": ["common", "rare", "epic"] },
+    "gold": { "name": "골드 먹이",     "wallet": "nestGold", "cost": 200, "exp": 10, "grades": ["common"] }
+  },
+
+  "_maxBuffs": "버프 칸 수. 꽉 차면 더 먹일 수 없다. 버프는 다음 판이 시작될 때 모두 쓰인다",
+  "maxBuffs": 3,
+
+  "_grades": "버프 등급. chance = 슈퍼푸드 먹이에서 그 등급이 나올 확률(%). 같은 등급 안에서는 버프마다 똑같이 나눈다. 골드 먹이는 일반 등급만 나오므로 일반 안에서만 똑같이 나눈다. color = 칸 색",
+  "grades": [
+    { "id": "common", "name": "일반", "chance": 60, "color": "#8fd16a" },
+    { "id": "rare",   "name": "희귀", "chance": 30, "color": "#6fb6ff" },
+    { "id": "epic",   "name": "특급", "chance": 10, "color": "#ffb13b" }
+  ],
+
+  "_buffs": "버프 목록. effect = 게임에 주는 효과 종류, value = 양(같은 버프가 겹치면 더함). icon = 아이콘 그림 종류(pixelArt.js의 buff- 그림). desc의 {v}는 value(%는 ×100) 자리. 효과 종류: heroAtk 크레 공격 +비율 / startGold 시작 골드 / nestHp 둥지 체력 / skillCd 크레 스킬 대기시간 -비율 / freeCard 무료 스킬 카드 장수 / dealerSpd 딜러 공격 속도 +비율 / star2 판 시작 때 ★2 딜러 수 / expBonus 이번 판 정산 경험치 +비율 / freeSpins 무료 스핀 횟수",
+  "buffs": [
+    { "id": "atk",   "grade": "common", "name": "크레 공격",     "effect": "heroAtk",   "value": 0.15, "icon": "atk",   "desc": "크레 공격력 +{v}%" },
+    { "id": "gold",  "grade": "common", "name": "시작 골드",     "effect": "startGold", "value": 15,   "icon": "gold",  "desc": "판 시작 골드 +{v}" },
+    { "id": "nest",  "grade": "common", "name": "둥지 체력",     "effect": "nestHp",    "value": 20,   "icon": "nest",  "desc": "둥지 체력 +{v}" },
+    { "id": "cd",    "grade": "rare",   "name": "스킬 대기 감소", "effect": "skillCd",   "value": 0.2,  "icon": "cd",    "desc": "크레 스킬 대기시간 -{v}%" },
+    { "id": "card",  "grade": "rare",   "name": "무료 스킬 카드", "effect": "freeCard",  "value": 1,    "icon": "card",  "desc": "첫 스킬 카드 {v}장 무료" },
+    { "id": "spd",   "grade": "rare",   "name": "딜러 공속",     "effect": "dealerSpd", "value": 0.1,  "icon": "spd",   "desc": "딜러 공격 속도 +{v}%" },
+    { "id": "star2", "grade": "epic",   "name": "★2 딜러",      "effect": "star2",     "value": 1,    "icon": "star",  "desc": "판 시작 때 랜덤 ★2 딜러 {v}마리" },
+    { "id": "exp",   "grade": "epic",   "name": "경험치 보너스", "effect": "expBonus",  "value": 0.5,  "icon": "exp",   "desc": "이번 판 경험치 +{v}%" },
+    { "id": "spin",  "grade": "epic",   "name": "무료 스핀",     "effect": "freeSpins", "value": 5,    "icon": "spin",  "desc": "무료 스핀 {v}회" }
+  ],
+
+  "_pctEffects": "desc에서 %로 보여 줄 효과(값 × 100)",
+  "pctEffects": ["heroAtk", "skillCd", "dealerSpd", "expBonus"],
+
+  "_star2": "★2 딜러 버프: 슬롯 심볼 비중(slot.json symbols)으로 계열을 고르고, 그 계열 안에서 소환 비중(slot.json summon)으로 딜러를 고른다. excludeFamilies 계열은 뺀다(전설은 슬롯 강화로 여는 등급이라). star = 몇 ★로 주는지",
+  "star2": { "star": 2, "excludeFamilies": ["lg"] },
+
+  "_minSkillCd": "스킬 대기시간 버프가 여러 번 겹쳐도 원래 대기시간의 이 비율 밑으로는 줄지 않음",
+  "minSkillCd": 0.3
+}
