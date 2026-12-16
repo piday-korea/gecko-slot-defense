@@ -1,5 +1,6 @@
-// 만든 사람 표시와 홍보 배너(내 블로그·인스타그램 홍보, 외부 광고 아님).
+// 만든 사람 표시와 [블로그] [인스타그램] 버튼, [만든 사람] 창(배너 그림 포함).
 // 타이틀 화면과 둥지 화면 아래쪽에만 그린다. 전투 화면(Game 씬)에서는 쓰지 않는다.
+// 홍보·광고 배너 팝업은 따로: ../bannerPopup.js
 // 문구·링크·배너 경로는 src/data/promo.json에 있다.
 // 버튼은 UI_KIT의 button(손가락을 뗄 때 실행)을 쓴다. 폰 브라우저는 "손가락을 뗄 때"에만 새 탭 열기를 허락하기 때문.
 import { Textures } from 'phaser';
@@ -59,12 +60,13 @@ export function bannerImage (scene, layer, x, y, maxW, maxH)
     return img;
 }
 
-// 링크 버튼들 [블로그] [인스타그램] (+ opts.credits면 [만든 사람])을 (x, y)부터 가로로 한 줄. 반환 = 쓴 폭
+// 링크 버튼들 [블로그] [인스타그램] (+ opts.credits면 [만든 사람], opts.banners면 [배너])을 (x, y)부터 가로로 한 줄. 반환 = 쓴 폭
 export function linkButtons (scene, layer, x, y, w, h, opts = {})
 {
     const items = PROMO.links.map((l) => ({ label: l.label, run: () => openLink(l.url) }));
 
     if (opts.credits) items.push({ label: PROMO.creditsButton, run: opts.credits, bg: 0x2f4a3a });
+    if (opts.banners) items.push({ label: PROMO.bannerButton, run: opts.banners, bg: 0x2f4a3a });
 
     const gap = 8;
     const bw = Math.floor((w - gap * (items.length - 1)) / items.length);
@@ -82,23 +84,28 @@ export function linkButtons (scene, layer, x, y, w, h, opts = {})
     return w;
 }
 
-// 오른쪽 아래 홍보 칸: 아래에 버튼 한 줄, 그 위에 배너(남는 높이에 맞춰 작게).
-// 영역 { x, y, w, h } 안에 그린다. 높이가 모자라면 배너는 빼고 버튼만
+// 오른쪽 아래 홍보 칸: 아래에 [블로그] [인스타그램] [만든 사람] 한 줄, 그 위 오른쪽에 작은 [배너] 버튼(opts.banners).
+// 영역 { x, y, w, h } 안에 그린다. 위에 자리가 모자라면 [배너]도 아래 줄에 함께 넣는다.
+// (예전에 여기 있던 배너 그림은 배너 팝업으로 옮겼다: bannerPopup.js)
 export function promoBlock (scene, layer, area, opts = {})
 {
     const BH = opts.btnH || 44;
     const by = area.y + area.h - BH;
+    const SB_W = 110; // [배너] 버튼 크기
+    const SB_H = 40;
+    const roomAbove = opts.banners && area.h - BH - 8 >= SB_H;
+    const inRow = opts.banners && !roomAbove ? opts.banners : null;
 
-    linkButtons(scene, layer, area.x, by, area.w, BH, opts);
+    linkButtons(scene, layer, area.x, by, area.w, BH, { ...opts, banners: inRow });
 
-    const bh = area.h - BH - 8;
-
-    if (bh >= (opts.minBanner || 40))
+    if (roomAbove)
     {
-        const img = bannerImage(scene, layer, area.x, area.y, area.w, bh);
-
-        // 버튼 줄 오른쪽 끝에 맞추고, 버튼 바로 위에 붙인다
-        if (img) img.setPosition(area.x + area.w - img.displayWidth, by - 8 - img.displayHeight);
+        scene.button(area.x + area.w - SB_W, by - 8 - SB_H, SB_W, SB_H, PROMO.bannerButton, () =>
+        {
+            initSound(scene);
+            if (scene.modal) return; // 다른 창이 떠 있으면 무시
+            opts.banners();
+        }, { parent: layer, size: 15, up: true, bg: 0x2f4a3a });
     }
 }
 
