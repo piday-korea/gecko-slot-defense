@@ -1,0 +1,64 @@
+{
+  "_설명": "일일 콘텐츠·오프라인 보상·둥지 꾸미기 숫자 (기획서 10.8, 10.2-1). 모두 임시값이라 해 보면서 조절한다. 하루는 기기 시간 자정에 바뀐다(날짜가 저장된 날짜보다 뒤일 때만 새로 함).",
+
+  "_missions": "일일 미션: 매일 list에서 perDay개를 무작위로 준다(열리지 않은 기능의 미션은 빠짐: need = feed 먹이주기 열림, boss 일일 보스 열림). unlockLv = 크레 이 레벨부터 열림. kind = 무엇을 세는지(kill 곤충 처치, spin 슬롯 돌리기, wave 한 판에 도달한 웨이브(가장 높은 값), feed 먹이주기, boss 일일 보스 도전, merge 딜러 합체, cast 스킬 사용). 미션 하나 보상 = 둥지 골드 gold + 둥지 슈퍼푸드 sf, 모두 하면 둥지 슈퍼푸드 allSf 더",
+  "missions": {
+    "unlockLv": 5,
+    "perDay": 3,
+    "gold": 50,
+    "sf": 1,
+    "allSf": 3,
+    "list": [
+      { "id": "kill", "kind": "kill", "target": 300, "text": "곤충 {n}마리 처치" },
+      { "id": "spin", "kind": "spin", "target": 30, "text": "슬롯 {n}번 돌리기" },
+      { "id": "wave", "kind": "wave", "target": 10, "text": "한 판에 웨이브 {n} 도달" },
+      { "id": "feed", "kind": "feed", "target": 1, "text": "먹이주기 {n}회", "need": "feed" },
+      { "id": "boss", "kind": "boss", "target": 1, "text": "일일 보스 {n}회 도전", "need": "boss" },
+      { "id": "merge", "kind": "merge", "target": 3, "text": "딜러 ★ 합체 {n}번" },
+      { "id": "cast", "kind": "cast", "target": 5, "text": "크레 스킬 {n}번 사용" }
+    ]
+  },
+
+  "_boss": "일일 보스 사냥: 하루 perDay번(시작할 때 1번 씀), 웨이브 waves개짜리 짧은 판. 시작 골드 startGold. unlockClear = 이 스테이지를 처음 깨면 열림. week = 요일별 보스(0 일요일 ~ 6 토요일, 'random'이면 열린 스테이지 보스 중 그날 하루 같은 것). 아직 안 연 스테이지의 보스는 같은 자리(boss/bigBoss) 숲 보스로 바뀐다. eqWaves = 웨이브 1·2·3이 일반 판 몇 웨이브 세기인지(보스 체력 = 같은 자리 숲 보스 체력 × 그 웨이브 보스 배수 × 그 스테이지 hpMult, 호위 잡몹도 그 웨이브 잡몹 체력). 호위 잡몹 수 = escortBase + 웨이브 × escortPerWave (그 스테이지 잡몹). 보상은 버틴 웨이브 수(1·2·3)에 따라 rewards[버틴 웨이브 - 1], 크레 경험치는 일반 판 정산 규칙대로(스테이지 보상 배수는 곱하지 않음)",
+  "boss": {
+    "unlockClear": "forest",
+    "perDay": 3,
+    "waves": 3,
+    "startGold": 150,
+    "week": ["random", "stag", "man", "rhino", "queen", "centi", "widow"],
+    "eqWaves": [5, 10, 15],
+    "escortBase": 3,
+    "escortPerWave": 2,
+    "rewards": [
+      { "gold": 50, "sf": 3 },
+      { "gold": 100, "sf": 6 },
+      { "gold": 200, "sf": 10 }
+    ]
+  },
+
+  "_offline": "오프라인 보상: 마지막으로 게임을 켜 둔 때부터 지난 시간(minMinutes분 이상일 때만, 최대 maxHours시간, 받지 않고 쌓여도 maxHours까지). 시간당 둥지 골드 = goldBase + 스테이지별 최고 클리어 웨이브 합 × goldPerWave, 크레 경험치 expPerHour (둘 다 분 단위로 비례, 내림), 둥지 슈퍼푸드 = sfEveryHours시간마다 1. 시계를 되돌렸으면(지금이 마지막 시간보다 과거) 0. 첫 판이 끝난 뒤부터. saveEverySec = 게임이 켜져 있는 동안 마지막 시간을 저장하는 간격(초)",
+  "offline": {
+    "minMinutes": 10,
+    "maxHours": 8,
+    "goldBase": 20,
+    "goldPerWave": 2,
+    "expPerHour": 50,
+    "sfEveryHours": 2,
+    "saveEverySec": 60
+  },
+
+  "_deco": "둥지 꾸미기(기획서 10.2-1): 둥지 화면 겉모습만 바뀌는 장식(능력치 없음). 한 번 사면 영구, 켜고 끌 수 있음. cost = 둥지 골드. unlockClear = 이 스테이지를 처음 깨면 열림",
+  "deco": {
+    "unlockClear": "forest",
+    "items": [
+      { "id": "moss", "name": "이끼 바닥", "cost": 500, "desc": "크레 발밑에 폭신한 초록 이끼" },
+      { "id": "cork", "name": "코르크 나무", "cost": 1000, "desc": "크레가 좋아하는 코르크 나뭇가지" },
+      { "id": "vine", "name": "덩굴", "cost": 1500, "desc": "위에서 늘어진 초록 덩굴" },
+      { "id": "fly", "name": "반딧불 조명", "cost": 2000, "desc": "반짝반짝 깜빡이는 반딧불" },
+      { "id": "gold", "name": "황금 둥지 테두리", "cost": 3000, "desc": "둥지를 두르는 번쩍이는 황금 테두리" }
+    ]
+  },
+
+  "_test": "확인용 주소: ?test=daily → 저장된 날짜를 어제로, 마지막 접속을 offlineHours시간 전으로 (하루가 지난 상태). ?test=deco → 숲을 깬 것으로 + 둥지 골드를 decoGold 이상으로",
+  "test": { "offlineHours": 3, "decoGold": 8000 }
+}

@@ -21,6 +21,7 @@ import SKILLS from '../../data/skills.json';
 import WAVES from '../../data/waves.json';
 import BATTLE from '../../data/battle.json';
 import NEST from '../../data/nest.json';
+import DAILY from '../../data/daily.json';
 import { stageById } from '../battle/stageLogic';
 
 // 게임 씬: v4 프로토타입의 슬롯(5릴 20라인 파충류 슬롯)과 디펜스 전투를 옮겼다.
@@ -182,9 +183,11 @@ export class Game extends Scene
     }
 
     // 둥지에서 넘겨받는 것: stage = 고른 스테이지 id, prep = 출발 준비로 산 것 { gold, nest, sf } (이번 판에만)
+    // daily = 일일 보스 사냥이면 { boss, name, stage, big } (기획서 10.8, daily/dailyLogic.js todayBoss)
     init (data)
     {
-        this.stageId = stageById(data && data.stage).id;
+        this.daily = (data && data.daily) || null;
+        this.stageId = stageById(this.daily ? this.daily.stage : data && data.stage).id;
         this.prep = (data && data.prep) || null;
     }
 
@@ -279,13 +282,14 @@ export class Game extends Scene
     // 둥지에서 먹이주기로 받은 버프는 판이 시작될 때 모두 꺼내 쓴다(다음 1판만, 기획서 10.7)
     startRun (prep = {})
     {
-        const buffs = takeBuffs();
+        // 일일 보스 사냥에서는 먹이 버프·출발 준비를 쓰지 않는다(버프는 다음 일반 판에 남음)
+        const buffs = this.daily ? [] : takeBuffs();
 
         const stage = stageById(this.stageId);
 
         this.battle.rewardMult = stage.rewardMult;
-        this.S = this.battle.newRun(prep, buffs, stage.id);
-        this.time.delayedCall(150, () => this.showBanner(`${stage.name} 출격!`));
+        this.S = this.battle.newRun(this.daily ? {} : prep, buffs, stage.id, this.daily);
+        this.time.delayedCall(150, () => this.showBanner(this.daily ? `일일 보스 · ${this.daily.name}` : `${stage.name} 출격!`));
 
         // 확인용 ?test=endless: 무한 모드 직전 웨이브에서 시작 (한 번만, waves.json endless)
         if (TEST.endless)
@@ -1216,6 +1220,8 @@ export class Game extends Scene
         }
         else S.fs--;
 
+        S.rolls++; // 일일 미션: 슬롯 돌리기 (무료 포함)
+
         this.busy = true;
         this.drawLever(true);
         this.time.delayedCall(260, () => this.drawLever(false));
@@ -1913,7 +1919,7 @@ export class Game extends Scene
         }
 
         this.sfShown = S.sf;
-        set(this.waveText, S.endless ? `무한 ${S.wave}` : `${S.wave}/${WAVES.totalWaves}`);
+        set(this.waveText, S.endless ? `무한 ${S.wave}` : `${S.wave}/${S.lastWave}`);
 
         // 크레 레벨·경험치
         set(this.profText, `${S.frog ? '프로그버트' : '크레'} Lv.${SV.lv} · ${stageName(SV.lv)}`);
@@ -1934,7 +1940,7 @@ export class Game extends Scene
         const eb = S.endless ? endlessBest(S.stage) : 0;
         const endlessTag = S.endless ? `무한 모드${eb ? ` (최고 ${eb})` : ' (첫 도전)'} · ` : '';
 
-        const stName = stageById(S.stage).name; // 지금 스테이지 이름 (늘 보이게)
+        const stName = S.daily ? `일일 보스 ${S.daily.name}` : stageById(S.stage).name; // 지금 스테이지 이름 (늘 보이게, 일일 보스면 보스 이름)
 
         set(this.wvText, !S.wave ? stName : `${stName} · ${endlessTag}${B.isNight() ? '밤' : '낮'} · 웨이브 ${S.wave}${S.active ? ' · 남은 곤충 ' + left : ''}${S.awakeT > 0 ? ' · 크레 각성 ' + Math.ceil(S.awakeT) + '초' : ''}`);
 
@@ -2666,7 +2672,8 @@ export class Game extends Scene
         const x2 = m.x + 532;
         let y = m.y + 22;
 
-        const title = en ? `무한 모드 · ${en.wave}웨이브${r.lost ? ' · 둥지가 무너졌어요' : ''}` : r.win ? '둥지를 지켰어요!' : r.lost ? '둥지가 무너졌어요' : '판 종료';
+        const dl = this.S.daily; // 일일 보스 사냥 결과면 { name … }
+        const title = dl ? `일일 보스 ${dl.name} · ${r.nest.waves}/${this.S.lastWave}웨이브` : en ? `무한 모드 · ${en.wave}웨이브${r.lost ? ' · 둥지가 무너졌어요' : ''}` : r.win ? '둥지를 지켰어요!' : r.lost ? '둥지가 무너졌어요' : '판 종료';
 
         this.text(m.c, x0, y, title, 23, C.amb, { big: true });
         y += 46;
@@ -2741,13 +2748,16 @@ export class Game extends Scene
 
         if (n.win) parts.push(`승리 ${NR.goldWin}`);
 
-        const formula = parts.join(' + ') + (n.mult !== 1 ? ` (×${n.mult})` : '');
+        const DR = DAILY.boss.rewards;
+        const formula = n.daily
+            ? `일일 보스 보상 · 버틴 웨이브 ${DR.map((x, i) => `${i + 1}: ${x.gold}`).join(' / ')}`
+            : parts.join(' + ') + (n.mult !== 1 ? ` (×${n.mult})` : '');
 
         this.text(m.c, x0, y, `둥지 골드 +${n.gold}  → 보유 ${SV.nestGold}`, 15, C.amb, { shadow: 0 });
         y += 22;
         this.text(m.c, x0 + 16, y, formula, 12, C.mut, { shadow: 0 });
         y += 20;
-        const sfNote = `보스 ${NR.sfPerBoss}개씩${n.win ? ` + 승리 ${NR.sfWin}개` : ''}${en ? ` + 무한 ${en.sf}개` : ''}`;
+        const sfNote = n.daily ? `일일 보스 · 버틴 웨이브 ${DR.map((x, i) => `${i + 1}: ${x.sf}`).join(' / ')}` : `보스 ${NR.sfPerBoss}개씩${n.win ? ` + 승리 ${NR.sfWin}개` : ''}${en ? ` + 무한 ${en.sf}개` : ''}`;
 
         this.text(m.c, x0, y, `둥지 슈퍼푸드 +${n.sf}  → 보유 ${SV.nestSf}   (${sfNote})`, 13, '#ff8fc0', { shadow: 0 });
         y += 22;
@@ -2782,7 +2792,7 @@ export class Game extends Scene
         const by = m.y + mh - 66;
 
         this.button(x0, by, 200, 48, '둥지로', () => this.scene.start('Nest'), { parent: m.c, size: 17, color: '#2a1700', bg: 0xffc04a });
-        this.button(x0 + 212, by, 160, 48, '다시 하기', () => this.restart(), { parent: m.c, size: 15 });
+        if (!dl) this.button(x0 + 212, by, 160, 48, '다시 하기', () => this.restart(), { parent: m.c, size: 15 }); // 일일 보스는 둥지에서 다시 도전
 
         if (!again && r.after > r.before) this.time.delayedCall(300, () => sfx.lvl());
     }

@@ -17,6 +17,10 @@ import { stageOpen, lockText, stageBest } from '../battle/stageLogic';
 import BATTLE from '../../data/battle.json';
 import STAGES from '../../data/stages.json';
 import NEST from '../../data/nest.json';
+import WAVES from '../../data/waves.json';
+import { openDaily, openOffline } from './dailyScreen';
+import { openDeco, drawDecos } from './decoScreen';
+import { DAILY, DECO, refreshDay, dailyOpen, missionsOpen, bossOpen, bossLeft, claimableCount, hasDailyAlert, decoOpen, decoOwned, offlinePending } from '../daily/dailyLogic';
 
 // 둥지(로비) 씬: 판과 판 사이에 머무는 곳 (기획서 10.1).
 // 가운데에 지금 키우는 크레(모프·등급·레벨·성장 단계·경험치), 아래에 버튼 줄.
@@ -24,7 +28,9 @@ import NEST from '../../data/nest.json';
 // [출격]은 스테이지 고르기 → (열렸으면) 출발 준비 → 게임, [도감]·[모프 슬롯]·[설명서]는 기존 창을 그대로 띄운다.
 // [먹이주기]는 보스를 처음 잡으면 열리고 먹이주기 창(feedScreen.js)을 띄운다. 받은 버프는 크레 정보 아래에 보인다.
 // [슬롯 강화]는 출발 준비와 같은 조건(웨이브 5 도달)에 열리고 슬롯 강화 창(upgradeScreen.js)을 띄운다.
-// [일일]은 아직 자리만 있고 누르면 "준비 중" 알림.
+// [일일]은 크레 Lv5(미션) 또는 숲 첫 클리어(일일 보스)에 열리고 일일 창(dailyScreen.js)을 띄운다. 받을 게 있으면 빨간 점.
+// [꾸미기]는 숲 첫 클리어에 열리고 꾸미기 창(decoScreen.js)을 띄운다. 켜 둔 장식은 크레 판 배경에 보인다(기획서 10.2-1).
+// 둥지에 들어올 때 오프라인 보상이 쌓여 있으면 받기 창을 띄운다(기획서 10.8).
 // 높이는 늘 720, 가로는 1280~1680. 가로가 바뀌면 바탕 화면을 다시 그린다.
 
 const PAD = 6;
@@ -34,6 +40,7 @@ const ROW_PANEL_H = ROW_H + 36;
 const GAP = 12;
 
 const num = (hex) => parseInt(hex.slice(1), 16);
+const stageName0 = (id) => (STAGES.stages.find((s) => s.id === id) || STAGES.stages[0]).name; // 스테이지 이름
 
 export class Nest extends Scene
 {
@@ -60,11 +67,21 @@ export class Nest extends Scene
         this.buildToast();
         this.draw();
 
-        // 창을 닫으면(도감에서 모프를 바꿨을 수도 있으니) 둥지를 다시 그린다
-        this.onModalClosed = () => this.draw();
+        // 창을 닫으면(도감에서 모프를 바꿨을 수도 있으니) 둥지를 다시 그린다.
+        // 수집 보너스 알림을 닫은 뒤에 오프라인 보상이 남아 있으면 이어서 띄운다
+        this.onModalClosed = () =>
+        {
+            this.draw();
+            if (this.offlineNext && !this.modal) { this.offlineNext = false; this.showOffline(); }
+        };
 
         // 이미 키워 둔 모프의 수집 보너스를 처음 받았으면 한 번 알려 준다 (기획서 10.3 소급 지급)
-        if (pendingRetro.length) this.openRetro();
+        if (pendingRetro.length)
+        {
+            this.offlineNext = !!offlinePending();
+            this.openRetro();
+        }
+        else this.showOffline();
 
         const onResize = (size) =>
         {
@@ -78,11 +95,24 @@ export class Nest extends Scene
         this.input.on('pointerdown', () => initSound(this));
     }
 
+    // 오프라인 보상 받기 창 (쌓인 게 있을 때만). 받으면 둥지를 다시 그려 지갑·레벨을 바꾼다
+    showOffline ()
+    {
+        openOffline(this, (r) =>
+        {
+            this.draw();
+            this.toast(`둥지 골드 +${r.gold.toLocaleString()} 받았어요!`);
+        });
+    }
+
     // ---------- 바탕 화면 ----------
     draw ()
     {
         if (this.heroImg) this.tweens.killTweensOf(this.heroImg);
+        if (this.loopFx) this.tweens.killTweensOf(this.loopFx); // 반딧불·빨간 점 깜빡임
+        this.loopFx = [];
         this.ui.removeAll(true);
+        refreshDay(); // 자정이 지났으면 일일 미션·보스 횟수를 새로
 
         const W = this.L.W;
         const g = this.add.graphics();
@@ -101,6 +131,8 @@ export class Nest extends Scene
         const heroH = rowY - PAD - heroY;
 
         this.panel(g, PAD, heroY, W - PAD * 2, heroH, [ 0x2f3a22, 0x2b2119 ]);
+        // 둥지 꾸미기: 켜 둔 장식을 크레 판 배경에 (크레 그림·글자 뒤). hw = 크레 그림이 있는 왼쪽 부분
+        this.loopFx.push(...drawDecos(this, g, this.ui, { x: PAD + 9, y: heroY + 9, w: W - PAD * 2 - 18, h: heroH - 18, hw: Math.min(520, W * 0.4) + 60 }));
         this.drawHero(g, heroY, heroH);
 
         // 아래 버튼 줄
@@ -216,9 +248,9 @@ export class Nest extends Scene
         const W = this.L.W;
         // [출격]은 다른 버튼의 1.6배 폭. 넓은 화면에서는 너무 커지지 않게 한도를 두고 가운데 정렬
         const inner = W - PAD * 2 - 36;
-        const unit = Math.min(190, Math.floor((inner - GAP * 6) / 7.6));
+        const unit = Math.min(190, Math.floor((inner - GAP * 7) / 8.6));
         const goW = Math.floor(unit * 1.6);
-        const total = goW + unit * 6 + GAP * 6;
+        const total = goW + unit * 7 + GAP * 7;
         let x = Math.round((W - total) / 2);
         const open = slotOpen();
 
@@ -236,7 +268,6 @@ export class Nest extends Scene
 
             return b;
         };
-        const soon = () => this.toast('준비 중이에요');
         const dim = { bg: 0x241b14, color: '#8a7a66' };
 
         btn(goW, '출격', () => this.openStages(), { size: 30, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] });
@@ -261,7 +292,41 @@ export class Nest extends Scene
             if (feedOpen()) openFeed(this);
             else { sfx.no(); this.toast('보스를 처음 잡으면 열려요'); }
         }, fOpen ? { bg: 0x7a4a1e, color: '#ffffff' } : dim, fOpen ? `버프 ${buffList().length}/${MAX_BUFFS}` : '보스 처치로 열림');
-        btn(unit, '일일', soon, dim, '준비 중');
+        // 일일: 미션(크레 Lv5) 또는 일일 보스(숲 첫 클리어)가 열리면. 받을 게 있으면 빨간 점 (기획서 10.8)
+        const dOpen = dailyOpen();
+        const BD = DAILY.boss;
+        const dSub = !dOpen ? `Lv.${DAILY.missions.unlockLv}에 열림`
+            : [ missionsOpen() && claimableCount() ? `보상 ${claimableCount()}개` : null, bossOpen() ? `보스 ${bossLeft()}/${BD.perDay}` : null ].filter(Boolean).join(' · ') || '미션 진행 중';
+        const db = btn(unit, '일일', () =>
+        {
+            if (dailyOpen()) openDaily(this, { onBoss: (boss) => this.scene.start('Game', { daily: boss }) });
+            else { sfx.no(); this.toast(`크레 Lv.${DAILY.missions.unlockLv}가 되거나 ${stageName0(BD.unlockClear)}을 클리어하면 열려요`); }
+        }, dOpen ? { bg: 0x2e6a5a, color: '#ffffff' } : dim, dSub);
+
+        if (dOpen && hasDailyAlert()) this.redDot(db.c, unit);
+
+        // 꾸미기: 숲 첫 클리어에 열림 (기획서 10.2-1)
+        const kOpen = decoOpen();
+
+        btn(unit, '꾸미기', () =>
+        {
+            if (decoOpen()) openDeco(this);
+            else { sfx.no(); this.toast(`${stageName0(DAILY.deco.unlockClear)} ${WAVES.totalWaves}웨이브를 클리어하면 열려요`); }
+        }, kOpen ? { bg: 0x5a3a7a, color: '#ffffff' } : dim, kOpen ? `장식 ${DECO.filter((d) => decoOwned(d.id)).length}/${DECO.length}` : '숲 클리어에 열림');
+    }
+
+    // 버튼 오른쪽 위 빨간 점 (받을 게 있음). 살짝 커졌다 작아짐
+    redDot (c, w)
+    {
+        const d = this.add.graphics();
+
+        d.fillStyle(C.edge).fillRect(-11, -11, 22, 22);
+        d.fillStyle(0xff3b3b).fillRect(-8, -8, 16, 16);
+        d.fillStyle(0xffb0a0).fillRect(-8, -8, 6, 4);
+        d.setPosition(w - 8, 8);
+        c.add(d);
+        this.loopFx.push(d);
+        this.tweens.add({ targets: d, scale: 1.25, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
 
     // ---------- 출격: 스테이지 고르기 ----------

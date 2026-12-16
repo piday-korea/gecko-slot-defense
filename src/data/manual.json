@@ -2,7 +2,7 @@
   "_설명": "설명서 창의 문구. 숫자는 직접 쓰지 않고 {자리표시}로 적는다. {slot.spinCost.base}처럼 쓰면 그 JSON의 값, {pct:dealers.synergy.family2}는 배수를 +%로(1.15 → 15), {down:dealers.synergy.asSkillCooldown}는 줄어드는 %로(0.8 → 20), {per:slot.stackChance}는 0~1을 %로(0.55 → 55). 쓸 수 있는 이름: slot, battle, dealers, morphs, skills, waves, nest, collection, feed, enemies, stages (stages.stages.1.hpMult = 사막 체력 배수)",
 
   "title": "설명서",
-  "tabs": ["기본 규칙", "슬롯 심볼", "당첨 줄", "딜러·시너지", "성장·모프", "확률 정보", "먹이주기", "벌레"],
+  "tabs": ["기본 규칙", "슬롯 심볼", "당첨 줄", "딜러·시너지", "성장·모프", "확률 정보", "먹이주기", "벌레", "일일·꾸미기"],
 
   "basic": {
     "flow": [
@@ -124,6 +124,36 @@
     "buffsTitle": "버프 종류와 확률"
   },
 
+  "_daily": "일일·꾸미기 탭(기획서 10.8, 10.2-1). 네 칸(일일 미션·일일 보스·오프라인 보상·둥지 꾸미기), 숫자는 daily.json 자리표시",
+  "daily": {
+    "intro": "하루는 기기 시간 자정에 바뀌어요. 그때 일일 미션 3개가 새로 나오고 일일 보스 도전 횟수가 다시 채워져요. 둥지의 [일일] 버튼에 빨간 점이 있으면 받을 보상이나 남은 보스 도전이 있다는 뜻이에요.",
+    "sections": [
+      { "title": "일일 미션", "rules": [
+        "크레 Lv.{daily.missions.unlockLv}가 되면 열려요. 매일 {daily.missions.perDay}개가 무작위로 나와요.",
+        "예: 곤충 {daily.missions.list.0.target}마리 처치 · 슬롯 {daily.missions.list.1.target}번 돌리기 · 한 판에 웨이브 {daily.missions.list.2.target} 도달 · 먹이주기 · 일일 보스 도전 · 딜러 합체 {daily.missions.list.5.target}번 · 스킬 {daily.missions.list.6.target}번 사용",
+        "판이 끝날 때 진행돼요(먹이주기는 바로). 다 하면 [일일]에서 [받기]를 눌러요.",
+        "미션마다 둥지 골드 {daily.missions.gold} + 둥지 슈퍼푸드 {daily.missions.sf}. 세 개를 모두 받으면 슈퍼푸드 {daily.missions.allSf}개 더!"
+      ] },
+      { "title": "일일 보스 사냥", "rules": [
+        "숲을 처음 클리어하면 열려요. 하루 {daily.boss.perDay}번, 시작할 때 1번 써요.",
+        "보스가 나오는 {daily.boss.waves}웨이브 짧은 판이에요. 시작 골드 {daily.boss.startGold}으로 딜러를 빠르게 깔고 싸워요. 보스는 요일마다 바뀌어요(일요일은 무작위). 아직 안 연 스테이지의 보스는 숲 보스로 나와요.",
+        "버틴 웨이브 1·2·3 → 둥지 골드 {daily.boss.rewards.0.gold}·{daily.boss.rewards.1.gold}·{daily.boss.rewards.2.gold} + 슈퍼푸드 {daily.boss.rewards.0.sf}·{daily.boss.rewards.1.sf}·{daily.boss.rewards.2.sf}. 크레 경험치는 보통 판처럼 받아요.",
+        "먹이 버프·출발 준비는 쓰지 않아요(다음 보통 판에 남아요). 최고 기록에는 들어가지 않아요."
+      ] },
+      { "title": "오프라인 보상", "rules": [
+        "게임을 끈 동안 크레가 혼자 사냥해요. {daily.offline.minMinutes}분 넘게 비웠을 때만, 최대 {daily.offline.maxHours}시간까지 쌓여요.",
+        "1시간마다 둥지 골드 {daily.offline.goldBase} + (스테이지별 최고 클리어 웨이브 합 × {daily.offline.goldPerWave}), 크레 경험치 {daily.offline.expPerHour}, {daily.offline.sfEveryHours}시간마다 둥지 슈퍼푸드 1.",
+        "둥지에 돌아오면 \"자리 비운 동안\" 창이 떠요. [받기]를 누르면 받아요.",
+        "기기 시계를 뒤로 돌리면 쌓인 오프라인 보상은 0이 돼요."
+      ] },
+      { "title": "둥지 꾸미기", "rules": [
+        "숲을 처음 클리어하면 둥지의 [꾸미기]가 열려요.",
+        "{daily.deco.items.0.name} {daily.deco.items.0.cost} · {daily.deco.items.1.name} {daily.deco.items.1.cost} · {daily.deco.items.2.name} {daily.deco.items.2.cost} · {daily.deco.items.3.name} {daily.deco.items.3.cost} · {daily.deco.items.4.name} {daily.deco.items.4.cost} (둥지 골드)",
+        "한 번 사면 계속 남고, [켜기]/[끄기]로 둥지 화면에 보일지 골라요.",
+        "겉모습만 바뀌고 능력치는 바뀌지 않아요."
+      ] }
+    ]
+  },
   "_bugs": "벌레 탭(기획서 4장·10.5·10.6). 스테이지별 한 칸. text = 벌레별 설명(없으면 enemies.json의 desc), 숫자는 enemies.json 자리표시. stageNote = 스테이지 이름 옆 문구(열렸을 때, 잠겼으면 '숲 20웨이브 클리어하면 열림'), stageText = 스테이지 이름 아래 한 줄 설명",
   "bugs": {
     "intro": "머리 위 작은 기호가 특수 능력이에요: 방패 = 갑옷, 날개 = 비행, 초록 화살 = 점프, 분홍 하트 = 되살아남, 보라 점 = 떼, 왕관 = 소환, 노란 × = 분열, 흰 그물 = 거미줄. 처음 만난 벌레는 화면 위에 한 번 안내가 떠요. 황금 귀뚜라미는 모든 스테이지에 나와요.",

@@ -4,6 +4,7 @@ import { Title } from './scenes/Title';
 import { Nest } from './scenes/Nest';
 import { Game as GameScene } from './scenes/Game';
 import { setupScreen, attachGame, showA2hsGuide } from './screen';
+import { startSeenClock } from './daily/dailyLogic';
 
 // 게임 설정 안내: https://docs.phaser.io/api-documentation/typedef/types-core#gameconfig
 const config = {
@@ -29,6 +30,7 @@ const config = {
 
 const StartGame = (parent) => {
     setupScreen();
+    startSeenClock(); // 오프라인 보상용: 게임이 켜져 있는 시간을 남김 (기획서 10.8)
 
     const game = new Game({ ...config, parent });
 

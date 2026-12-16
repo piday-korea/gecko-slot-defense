@@ -7,6 +7,7 @@ import { SV, saveSV, addExp, stageName } from '../save';
 import { recordBest, grantAdultGift } from '../morph/morphLogic';
 import { claimFor } from '../morph/collection';
 import { symbolWeights, summonTable } from '../slot/upgradeLogic';
+import { addProgress } from '../daily/dailyLogic';
 
 export const KINDS = FEED.kinds;
 export const MAX_BUFFS = FEED.maxBuffs;
@@ -120,6 +121,7 @@ export function feed (kind, rng = Math.random)
     const col = claimFor(SV.morph, SV.lv);
     const gift = grantAdultGift();
 
+    addProgress('feed', 1); // 일일 미션: 먹이주기
     saveSV();
 
     return { ok: true, id, exp: K.exp, before, after: SV.lv, grew: stageName(SV.lv) !== beforeStage, col, gift };
