@@ -21,6 +21,7 @@ import WAVES from '../../data/waves.json';
 import { openDaily, openOffline } from './dailyScreen';
 import { openDeco, drawDecos } from './decoScreen';
 import { promoBlock, openCredits } from './promo';
+import { openBanners } from '../bannerPopup';
 import { DAILY, DECO, refreshDay, dailyOpen, missionsOpen, bossOpen, bossLeft, claimableCount, hasDailyAlert, decoOpen, decoOwned, offlinePending } from '../daily/dailyLogic';
 
 // 둥지(로비) 씬: 판과 판 사이에 머무는 곳 (기획서 10.1).
@@ -40,7 +41,7 @@ const ROW_H = 96; // 아래 버튼 높이 (손가락으로 누르기 쉽게, 기
 const ROW_PANEL_H = ROW_H + 36;
 const GAP = 12;
 const PROMO_W = 330; // 둥지 홍보 칸 폭 (버튼 3개 한 줄)
-const PROMO_MAX_H = 170; // 홍보 칸 최대 높이 (배너 + 버튼)
+const PROMO_MAX_H = 100; // 홍보 칸 최대 높이 ([배너] 버튼 + 링크 버튼 줄)
 
 const num = (hex) => parseInt(hex.slice(1), 16);
 const stageName0 = (id) => (STAGES.stages.find((s) => s.id === id) || STAGES.stages[0]).name; // 스테이지 이름
@@ -245,12 +246,12 @@ export class Nest extends Scene
 
         if (eb.length) line(`무한 모드 최고  ${eb.map((e) => `${e.name} ${waveRecord(e.wave)}`).join('  ·  ')}`, 15, C.amb);
 
-        // 홍보 칸(판 오른쪽 아래): 배너 + [블로그] [인스타그램] [만든 사람]. 글 아래 남는 높이만 쓰고, 모자라면 버튼만
+        // 홍보 칸(판 오른쪽 아래): 작은 [배너] 버튼(배너 팝업 다시 열기) + [블로그] [인스타그램] [만든 사람]. 글 아래 남는 높이만 씀
         const PW = PROMO_W;
         const px = W - PAD - 24 - PW;
         const pBottom = top + h - 20;
 
-        promoBlock(this, this.ui, { x: px, y: y + 6, w: PW, h: Math.min(PROMO_MAX_H, pBottom - y - 6) }, { credits: () => openCredits(this) });
+        promoBlock(this, this.ui, { x: px, y: y + 6, w: PW, h: Math.min(PROMO_MAX_H, pBottom - y - 6) }, { credits: () => openCredits(this), banners: () => openBanners(this.game) });
 
         // 다음 판 먹이 버프 (판 아래쪽에 고정, 홍보 칸 왼쪽까지)
         if (feedOpen())

@@ -1,0 +1,20 @@
+{
+    "_설명": "홍보·광고 배너 팝업에 보여 줄 배너 목록. 자세한 사용법은 docs/BANNERS.md. 그림 파일은 public/banners/ 폴더에 올린다.",
+    "_항목": "id = 겹치지 않는 영어 이름 / title = 배너 제목(그림을 못 불러오면 대신 보이는 글자) / image = public 폴더 안 그림 경로 / link = 누르면 새 탭으로 열 주소 / type = \"개발자\" 또는 \"광고\"(왼쪽 위 작은 표시) / big = true면 위쪽 큰 칸, false면 아래 작은 칸 / start·end = 보여 주는 첫날·마지막 날(\"2026-12-16\" 꼴, 그날 포함, 기기 날짜 기준, 비우면 제한 없음) / order = 작은 숫자일수록 먼저",
+    "popupTitle": "소식",
+    "hideTodayLabel": "오늘 하루 보지 않기",
+    "emptyText": "지금 보여 줄 배너가 없어요",
+    "banners": [
+        {
+            "id": "dev-piday",
+            "title": "PIDAY CRE 인스타그램",
+            "image": "banners/dev-piday-big.png",
+            "link": "https://www.instagram.com/pi_day_cre/",
+            "type": "개발자",
+            "big": true,
+            "start": "",
+            "end": "",
+            "order": 1
+        }
+    ]
+}
