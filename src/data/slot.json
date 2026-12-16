@@ -33,9 +33,8 @@
   "fullWildReels": [1, 2, 3],
 
   "maxEggsPerReel": 1,
+  "_eggBonusMin": "알이 이 개수 이상 뜨면 알 보너스(알 고르기 → 무료 스핀). 횟수·배율은 egg.json",
   "eggBonusMin": 3,
-  "_freeSpinsByEggs": "알 개수 → 무료 스핀 횟수 (5개 이상은 5개로 침)",
-  "freeSpinsByEggs": { "3": 5, "4": 8, "5": 12 },
 
   "_awake": "이 릴들이 모두 크레 와일드로 가득 차면 각성 / 대각성",
   "awakeReels": [1, 3],

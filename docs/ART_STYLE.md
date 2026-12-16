@@ -67,9 +67,9 @@
   - `public/sprites/stages/스테이지id.png`·`스테이지id-night.png` (전장 배경 낮·밤, 224×126)
   - `docs/art/enemies-preview.png`, `docs/art/symbols-preview.png`(파충류 심볼 + 먹이 심볼), `docs/art/stages-preview.png` (미리보기)
   를 다시 만든다.
-- 아이콘·둥지 사육장·꾸미기·카드 테두리·타이틀 조각: `tools/ui-art/` → `npm run art:ui` 를 실행하면
+- 아이콘·둥지 사육장·꾸미기·카드 테두리·타이틀 조각·알 보너스 알: `tools/ui-art/` → `npm run art:ui` 를 실행하면
   - `public/sprites/ui/ui.png` + `ui.json` (모든 조각을 한 장에 모은 그림, 조각 이름 목록은 `src/game/art/uiArt.js`)
-  - `docs/art/icons-preview.png` (아이콘·카드 테두리·꾸미기 미리보기 모음)
+  - `docs/art/icons-preview.png` (아이콘·카드 테두리·꾸미기 미리보기 모음), `docs/art/eggs-preview.png` (알 보너스 알)
   를 다시 만든다.
 - 새 그림을 넣으면 `assets/CREDITS.md`에 출처와 라이선스를 적는다.
 
@@ -132,3 +132,12 @@
 - "크레 슬롯 디펜스" 글자(도트 글꼴, 황동색 + 진한 갈색 테두리) 아래에 **크레(노멀 성체)를 8배**로, 코르크 받침 위에(대기 0·1 숨쉬기).
 - 뒤에 흐린 슬롯 릴 3개(파충류 심볼)와, 오른쪽에서 몰려오는 벌레 실루엣을 옅게.
 - 미리보기: [art/icons-preview.png](art/icons-preview.png), [art/nest-preview-0.png](art/nest-preview-0.png), [art/nest-preview-all.png](art/nest-preview-all.png), [art/nest-preview-move.png](art/nest-preview-move.png), [art/title-preview.png](art/title-preview.png)
+
+## 14. 알 보너스 알
+- 칸 **20×26**, 위가 조금 뾰족한 알 모양. 같은 붓(명암 3단계, 빛은 왼쪽 위 + 같은 계열 어두운 1픽셀 외곽선)에 왼쪽 위 흰 반짝임 1칸 줄.
+- **크레 모프 색 그대로**(`tools/hero-art/morphLooks.mjs`의 바탕·어두운 무늬·밝은 무늬): 노멀 = 주황 + 위 크림 조각 + 진갈 얼룩, 릴리화이트 = 흰 바탕 + 아래 노란 크림, 아잔틱 = 짙은 회색 + 흰 띠, 초초 = 적갈 + 진한 얼룩 + 크림 점, 파이드 = 회색 + 큰 흰 조각 + 노란 반점, 알비노 = 흰 바탕 + 아래 분홍빛.
+- **랜덤 알** = 보라 알 + 가운데 금색 "?" + 연보라 점.
+- 금 4단계(`eggcrack-모프-1~4`): 위 가운데에서 아래로 → 가로 지그재그로 한 바퀴. 금은 알의 외곽선 색 선 + 바로 아래 밝은 칸(파인 홈처럼).
+- 깨진 껍데기(`eggtop-`·`eggbot-모프`): 4단계 금의 지그재그를 따라 위·아래로 나눈 조각.
+- 게임에서는 아래 줄 5배, 랜덤 알 6배, 고른 알 9배로 키운다. 캔들링 빛은 그림이 아니라 게임 코드(더하기 섞기 빛 타원)로 그린다.
+- 그리는 코드: `tools/ui-art/eggs.mjs`. 미리보기: [art/eggs-preview.png](art/eggs-preview.png)

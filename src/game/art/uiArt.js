@@ -8,6 +8,7 @@
 //   tail 꼬리 미끼(전장), card-normal·card-gold·card-rainbow (85×110) 스킬 카드 테두리(2배로 씀)
 //   nest-wall·soil·moss·frameV·frameH·hide·food·water·branch 사육장, deco-cork·vineTop·vineLong·vineShort·fly·goldH·goldV·goldCorner·goldGem 꾸미기
 //   deco-prev-장식id (58×48) 꾸미기 창 미리보기, title-perch·title-reels 타이틀
+//   egg-알id · eggcrack-알id-1~4 · eggtop-알id · eggbot-알id (20×26) 알 보너스 알·금·깨진 껍데기 (알id = normal·lilly·axanthic·choco·pied·albino·random)
 // 모든 조각은 "그림 1픽셀 = 화면 N픽셀"로 정수 배만 키워 쓴다.
 const KEY = 'ui-atlas';
 

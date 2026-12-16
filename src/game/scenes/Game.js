@@ -12,6 +12,8 @@ import { morphName, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
 import { openDex } from './morphScreens';
 import { totalsLine, gainLine } from '../morph/collection';
 import { openManual } from './manualScreen';
+import { startEggBonus, openEggSummary } from './eggScreen';
+import { EGG, retriggerSpins } from '../slot/eggLogic';
 import { openPrep } from './prepScreen';
 import { blockedTap } from './uiKit';
 import { buffChip } from './feedScreen';
@@ -265,8 +267,9 @@ export class Game extends Scene
             if (!over.length) this.fieldTap(pointer);
         });
 
-        // 스페이스바: 사냥 보너스 중이면 혀 날리기, 아니면 [돌리기] 버튼을 누른 것과 똑같이 (골드 부족·돌아가는 중 같은 규칙 그대로).
-        // 창(스킬 카드·설명서·교체 창·정산 등)이 떠 있으면 아무것도 하지 않는다. 꾹 누르고 있어도 한 번만.
+        // 스페이스바: 알 보너스 화면이면 알 고르기·톡(두드리기), 아니면 [돌리기] 버튼을 누른 것과 똑같이 (골드 부족·돌아가는 중 같은 규칙 그대로).
+        // 그 밖의 창(스킬 카드·설명서·교체 창·정산 등)이 떠 있으면 아무것도 하지 않는다. 꾹 누르고 있어도 한 번만.
+        // ← → : 알 고르기 화면에서 고를 알 옮기기
         // 브라우저가 스페이스바로 화면을 내리거나, 눌려 있던 다른 버튼을 누르지 않게 기본 동작을 막는다(addCapture + preventDefault)
         if (this.input.keyboard)
         {
@@ -278,11 +281,14 @@ export class Game extends Scene
             kb.on('keydown-SPACE', (ev) =>
             {
                 ev.preventDefault();
-                if (ev.repeat || this.modal) return;
+                if (ev.repeat) return;
                 initSound(this);
-                if (this.S.hunt) this.battle.huntTap();
-                else this.spinBtn.press();
+                if (this.eggUi) { this.eggUi.key(); return; }
+                if (this.modal) return;
+                this.spinBtn.press();
             });
+            kb.on('keydown-LEFT', () => { if (this.eggUi && this.eggUi.move) this.eggUi.move(-1); });
+            kb.on('keydown-RIGHT', () => { if (this.eggUi && this.eggUi.move) this.eggUi.move(1); });
         }
 
         // 둥지에서 산 출발 준비는 이 첫 판에만. [다시 하기]는 restart()에서 준비 창을 다시 띄운다
@@ -312,6 +318,14 @@ export class Game extends Scene
             this.time.delayedCall(400, () => this.showBanner(`확인용: 웨이브 ${ENDLESS.testStartWave + 1}부터`));
         }
 
+        // 확인용 ?test=egg (·?test=albino): 판을 시작하자마자 알 보너스 (한 번만, egg.json testEggs)
+        if (TEST.egg)
+        {
+            TEST.egg = false;
+            const S0 = this.S;
+
+            this.time.delayedCall(900, () => { if (this.S === S0 && !S0.over && !S0.egg) startEggBonus(this, EGG.testEggs); });
+        }
 
         this.sfShown = null; // 새 판 시작 숫자에는 +N을 띄우지 않음
         this.mergeFx = [];
@@ -695,7 +709,9 @@ export class Game extends Scene
         this.endlessText = this.text(this.over, this.L.SX + 10, this.L.SY + 30, '', 15, C.amb);
         this.bossG = this.add.graphics();
         this.over.add(this.bossG);
-        this.huntText = this.text(this.over, this.L.SX + this.L.SW / 2, this.L.SY + this.L.SH * 0.14, '', 18, C.cream, { align: 'center' }).setOrigin(0.5, 0);
+        // 알 보너스 무료 스핀 중: 남은 횟수·배율을 크게 + 지금까지 받은 것
+        this.eggText = this.text(this.over, this.L.SX + this.L.SW / 2, this.L.SY + this.L.SH * 0.1, '', 34, C.amb, { align: 'center', big: true }).setOrigin(0.5, 0).setStroke('#000000', 6);
+        this.eggSub = this.text(this.over, this.L.SX + this.L.SW / 2, this.L.SY + this.L.SH * 0.1 + 50, '', 16, C.cream, { align: 'center' }).setOrigin(0.5, 0).setStroke('#000000', 4);
 
         // 무한 모드: 쉬는 시간에만 보이는 [그만하기 · 정산] (전장 오른쪽 아래, 손가락 크기)
         this.quitBtn = this.button(0, 0, QUIT_W, QUIT_H, '그만하기 · 정산', () => this.quitEndless(), {
@@ -960,7 +976,8 @@ export class Game extends Scene
         this.wvText.setPosition(L.SX + 10, L.SY + 8);
         this.bossName.setPosition(L.SX + 10, L.SY + 30);
         this.endlessText.setPosition(L.SX + 10, L.SY + 30);
-        this.huntText.setPosition(L.SX + L.SW / 2, L.SY + L.SH * 0.14);
+        this.eggText.setPosition(L.SX + L.SW / 2, L.SY + L.SH * 0.1);
+        this.eggSub.setPosition(L.SX + L.SW / 2, L.SY + L.SH * 0.1 + 50);
         this.placeEndless();
         this.synRow.setPosition(L.SX, L.SY + L.SH + 6);
         this.synSig = null;
@@ -1237,7 +1254,7 @@ export class Game extends Scene
 
         const S = this.S;
 
-        if (S.over || this.busy || S.hunt || S.huntWait || this.modal) return;
+        if (S.over || this.busy || this.eggBusy() || this.modal) return;
 
         if (S.pending)
         {
@@ -1305,6 +1322,17 @@ export class Game extends Scene
         S.gold += r.gold;
         S.food += r.food;
         if (free) S.fsGold += r.gold;
+
+        // 알 보너스 무료 스핀이면 총 보상에 더한다 (끝나면 openEggSummary가 보여 줌)
+        const E = free && S.egg && S.egg.phase === 'spin' ? S.egg : null;
+
+        if (E)
+        {
+            E.gold += r.gold;
+            E.food += r.food;
+            if (r.best) E.dealers++;
+        }
+
         this.showLines(grid, r.hits);
 
         // 소환 → 배치 대기
@@ -1341,27 +1369,26 @@ export class Game extends Scene
             this.showBanner(`크레 각성! ${AW.seconds}초간 공격력 ${AW.mult}배`);
         }
 
-        // 알 3개 이상 → 사냥 보너스 → 무료 스핀 (무료 스핀 중이면 횟수 추가)
-        if (r.freeSpins)
+        // 알 3개 이상 → 알 보너스(알 고르기 → 무료 스핀, scenes/eggScreen.js).
+        // 알 보너스 무료 스핀 중이면 처음 횟수의 1/retriggerDiv만큼 같은 배율로 추가 (egg.json)
+        if (r.eggBonus)
         {
-            if (free)
+            if (E)
             {
-                S.fs += r.freeSpins;
-                this.showBanner(`알 ${r.eggs}개! 무료 스핀 +${r.freeSpins}`);
+                const add = retriggerSpins(E.base);
+
+                S.fs += add;
+                E.spins += add;
+                this.showBanner(`알 ${r.eggs}개! 무료 스핀 +${add}`);
                 sfx.drop();
             }
-            else
-            {
-                this.jackpot('보너스!');
-                // "보너스!" 연출부터 사냥이 끝날 때까지 전투를 멈춘다 (huntWait → startHunt에서 S.hunt로 이어짐)
-                S.huntWait = true;
-                this.time.delayedCall(1400, () => { if (this.S === S && !S.over) this.battle.startHunt(r.freeSpins); });
-            }
+            else startEggBonus(this, r.eggs); // 유료 스핀, 또는 판 시작 무료 스핀 중 (남은 무료 스핀은 알 보너스 뒤로)
         }
 
         this.out.setText(r.messages.join(' · '));
 
-        if (free && S.fs === 0 && !S.hunt)
+        // 알 보너스가 아닌 무료 스핀(판 시작 무료 스핀 등)이 끝났을 때
+        if (free && S.fs === 0 && !S.egg)
         {
             this.time.delayedCall(900, () =>
             {
@@ -1384,9 +1411,17 @@ export class Game extends Scene
         this.time.delayedCall(1100, () =>
         {
             if (this.S !== S || S.fs <= 0 || S.over) return;
-            if (this.busy || S.pending || S.hunt || this.modal || S.paused || this.lineTimer) { this.autoNext(); return; }
+            if (this.busy || S.pending || this.eggBusy() || this.modal || S.paused || this.lineTimer) { this.autoNext(); return; }
             this.pull();
         });
+    }
+
+    // 알 보너스 중이라 슬롯을 직접 돌릴 수 없을 때 (알 고르기·부화·총 보상 창). 무료 스핀 단계는 아님
+    eggBusy ()
+    {
+        const E = this.S.egg;
+
+        return !!E && E.phase !== 'spin';
     }
 
     refreshHud ()
@@ -1402,12 +1437,12 @@ export class Game extends Scene
 
         if (this.costNote.text !== note) this.costNote.setText(note);
 
-        this.spinBtn.setLabel(S.hunt || S.huntWait ? '사냥 보너스 중' : S.pending ? '먼저 배치하세요' : S.fs > 0 ? `무료 스핀 ${S.fs}회 · ×${S.fsMult}` : `돌리기 · ${cost} 골드`);
+        this.spinBtn.setLabel(this.eggBusy() ? '알 보너스 중' : S.pending ? '먼저 배치하세요' : S.fs > 0 ? `무료 스핀 ${S.fs}회 · ×${S.fsMult}` : `돌리기 · ${cost} 골드`);
         // 골드가 모자라 흐릴 때 누르면 얼마나 모자란지 알려 줌
-        const short = !this.busy && !S.over && !S.pending && !S.hunt && !S.huntWait && S.fs <= 0 && !canPay ? `골드가 ${cost - S.gold} 모자라요` : null;
+        const short = !this.busy && !S.over && !S.pending && !this.eggBusy() && S.fs <= 0 && !canPay ? `골드가 ${cost - S.gold} 모자라요` : null;
 
-        this.spinBtn.setEnabled(!(this.busy || S.over || S.pending || S.hunt || S.huntWait || (S.fs <= 0 && !canPay)), short);
-        this.setCabFs(S.fs > 0 || !!S.hunt || !!S.huntWait);
+        this.spinBtn.setEnabled(!(this.busy || S.over || S.pending || this.eggBusy() || (S.fs <= 0 && !canPay)), short);
+        this.setCabFs(S.fs > 0 || !!S.egg);
     }
 
     // ---------- 연출 ----------
@@ -1529,9 +1564,17 @@ export class Game extends Scene
 
         if (!S.paused && !S.over)
         {
-            // 사냥 보너스 중(곧 시작할 때 포함)에는 전투를 멈추고 사냥만 진행
-            if (S.hunt) { if (this.battle.huntStep(dt)) this.autoNext(); }
-            else if (!S.huntWait) for (let i = 0; i < S.speed && !S.over; i++) this.battle.step(dt);
+            // 알 보너스 중(알 고르기·부화·무료 스핀)에는 전투를 멈춘다
+            if (!S.egg) for (let i = 0; i < S.speed && !S.over; i++) this.battle.step(dt);
+        }
+
+        // 알 보너스 무료 스핀을 다 돌렸고 당첨 줄·배치·창이 끝났으면 총 보상
+        const E = S.egg;
+
+        if (E && E.phase === 'spin' && S.fs <= 0 && !this.busy && !S.pending && !this.lineTimer && !this.modal && !S.over)
+        {
+            E.phase = 'ending';
+            this.time.delayedCall(700, () => { if (this.S === S && S.egg === E && !S.over) { E.phase = 'spin'; openEggSummary(this); } });
         }
 
         this.drawField(time / 1000);
@@ -1899,8 +1942,6 @@ export class Game extends Scene
 
         if (this.fieldBg.texture.key !== bgKey) this.fieldBg.setTexture(bgKey);
 
-        if (S.hunt) this.drawHunt();
-
         for (let i = this.pi; i < this.pool.length; i++) this.pool[i].setVisible(false);
 
         this.drawFloats();
@@ -1971,46 +2012,6 @@ export class Game extends Scene
         }
     }
 
-    // 사냥 보너스 화면 (v4 drawHunt)
-    drawHunt ()
-    {
-        const S = this.S;
-        const h = S.hunt;
-        const gn = this.gNight;
-        const cxh = FW / 2;
-
-        gn.fillStyle(0x0a081e, 0.88).fillRect(FX0, 0, FW, FH);
-
-        for (let i = 0; i < 20; i++)
-        {
-            const a = i / 20 * 6.283;
-
-            this.rect(gn, '#ffc04a', Math.round(cxh + Math.cos(a) * 12), Math.round(50 + Math.sin(a) * 12), 2, 2);
-        }
-
-        for (const b of h.bugs) this.spr('bugr-' + b.t, Math.round(b.x), Math.round(b.y - 4 + Math.sin(b.x / 6) * 2), 2500);
-
-        const hkey = heroKey(SV.morph, stageIndex(SV.lv), S.frog ? 1 : 0, 0);
-        const hs = this.texSize(hkey);
-
-        this.spr(hkey, Math.round(cxh - hs.w / 2), FH - hs.h - 4, 2500);
-
-        if (h.tongue > 0)
-        {
-            const y1 = FH - hs.h + 2;
-
-            for (let i = 0; i <= 20; i++)
-            {
-                const q = i / 20;
-
-                this.rect(this.gTop, '#ff6b9a', cxh, Math.round(y1 + (50 - y1) * q * (h.tongue / 0.2)), 2, 2);
-            }
-        }
-
-        if (h.res && h.res.man) this.spr('bugr-man', Math.round(60 + (1 - h.resT / 2.4) * 70), 40, 2500);
-        if (h.res && h.caught) this.spr('bugr-' + h.caught.t, 106, 44, 2500);
-    }
-
     // 떠오르는 숫자 (+골드, 피해, 슈퍼푸드)
     drawFloats ()
     {
@@ -2032,7 +2033,7 @@ export class Game extends Scene
             const str = String(f.txt);
 
             if (tx.text !== str) tx.setText(str);
-            tx.setColor(f.c).setPosition(this.L.SX + f.x * this.L.Z, this.L.SY + f.y * this.L.Z).setVisible(!this.S.hunt);
+            tx.setColor(f.c).setPosition(this.L.SX + f.x * this.L.Z, this.L.SY + f.y * this.L.Z).setVisible(true);
         }
     }
 
@@ -2111,10 +2112,11 @@ export class Game extends Scene
             this.bossG.fillStyle(0xff5a4a).fillRect(this.L.SX + 10, this.L.SY + 54 + dy, Math.round(bw * Math.max(0, bs.hp / bs.max)), 8);
         }
 
-        const h = S.hunt;
+        // 알 보너스 무료 스핀: 남은 횟수와 배율을 크게
+        const eg = S.egg && (S.egg.phase === 'spin' || S.egg.phase === 'ending') ? S.egg : null;
 
-        set(this.huntText, !h ? '' : (h.res ? h.res.txt : `곤충이 동그라미에 들어올 때 탭! 남은 기회 ${h.tries}`) + '\n사냥 보너스 동안 전투는 잠깐 멈춰요');
-
+        set(this.eggText, eg ? `무료 스핀 ${S.fs}회 · ×${S.fsMult}` : '');
+        set(this.eggSub, eg ? `받은 골드 +${eg.gold} · 먹이 +${eg.food} · 딜러 ${eg.dealers}마리  (알 보너스 동안 전투는 멈춰요)` : '');
         // 무한 모드: 글자 색·[그만하기](쉬는 시간에만)
         this.wvText.setColor(S.endless ? C.amb : C.ink);
         this.quitBtn.c.setVisible(S.endless && !S.active && !S.over && !this.modal);
@@ -2475,7 +2477,6 @@ export class Game extends Scene
         const ly = (pointer.y - this.L.SY) / this.L.Z;
 
         if (lx < 0 || ly < 0 || lx > FW || ly > FH || S.over || this.modal) return;
-        if (S.hunt) { this.battle.huntTap(); return; }
 
         const B = this.battle;
         const c = COLX.findIndex((x) => Math.abs(lx - x) <= 10);

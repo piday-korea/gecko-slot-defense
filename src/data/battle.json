@@ -10,22 +10,6 @@
   "_awake": "슬롯 크레 와일드 결과: 각성/대각성 시간(초)과 공격 배수. 대각성은 무료 스킬 카드도 한 장",
   "awake": { "seconds": 15, "bigSeconds": 20, "mult": 2 },
 
-  "_hunt": "알 3개 이상 → 사냥 보너스. 지나가는 곤충을 혀로 잡으면 그 배수가 무료 스핀 보상 배수",
-  "hunt": {
-    "tries": 3,
-    "weights": { "cri": 45, "mw": 30, "silk": 18, "gold": 7 },
-    "mult": { "cri": 2, "mw": 3, "silk": 4, "gold": 6 },
-    "mantisChance": 0.35,
-    "mantisMult": 2,
-    "missMult": 2,
-    "spawnMin": 0.7,
-    "spawnRand": 0.5,
-    "speedMin": 60,
-    "speedRand": 40,
-    "goldBugSpeed": 30,
-    "catchRange": 10
-  },
-
   "_reward": "판이 끝날 때 크레 경험치(먹이) 정산",
   "reward": { "perWave": 20, "perKill": 1, "win": 200 },
   "_levels": "레벨 n에서 다음 레벨까지 필요 경험치 = base + n × perLevel + n² × perLevelSq (반올림, 기획서 10.11)",

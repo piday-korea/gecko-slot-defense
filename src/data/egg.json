@@ -1,0 +1,33 @@
+{
+  "_설명": "알 보너스(알 3개 이상 → 알 고르기 → 캔들링 → 무료 스핀) 숫자. 기획서 3장 '알 보너스'. 확률은 설명서 > 확률 정보 > 알 보너스에 그대로 공개된다.",
+
+  "_eggs": "고를 수 있는 알 5종 (화면 아래 줄, 왼쪽부터). spins = 무료 스핀 횟수, mult = 골드·먹이 배율(딜러 소환에는 안 곱함). morph = 그림 색·나오는 아기 크레 모프",
+  "eggs": [
+    { "id": "normal",   "morph": "normal",   "spins": 15, "mult": 2 },
+    { "id": "lilly",    "morph": "lilly",    "spins": 12, "mult": 3 },
+    { "id": "axanthic", "morph": "axanthic", "spins": 8,  "mult": 5 },
+    { "id": "choco",    "morph": "choco",    "spins": 6,  "mult": 8 },
+    { "id": "pied",     "morph": "pied",     "spins": 4,  "mult": 16 }
+  ],
+
+  "_random": "랜덤 알(화면 위 가운데). 먼저 albinoChance 확률로 알비노, 아니면 횟수와 배율을 따로 뽑는다(weight = 비중). 나오는 모프는 배율로 정한다(morphByMult)",
+  "random": {
+    "albinoChance": 0.003,
+    "spins": { "3": 15, "6": 25, "9": 30, "12": 20, "15": 10 },
+    "mult":  { "2": 28, "3": 30, "5": 22, "8": 15, "16": 5 },
+    "morphByMult": { "2": "normal", "3": "lilly", "5": "axanthic", "8": "choco", "16": "pied" }
+  },
+  "albino": { "morph": "albino", "spins": 10, "mult": 50 },
+
+  "_spinScaleByEggs": "알이 4개·5개 이상 뜨면 고른 알의 횟수에 곱한다(올림). 배율은 그대로",
+  "spinScaleByEggs": { "3": 1, "4": 1.5, "5": 2 },
+
+  "_retriggerDiv": "무료 스핀 중에 알이 또 3개 이상 뜨면 처음 횟수 ÷ 이 값(올림)만큼 같은 배율로 더 돌린다(알 고르기는 다시 안 뜸)",
+  "retriggerDiv": 3,
+
+  "_taps": "고른 알을 깨는 데 필요한 터치 수 (1~taps-1번째는 캔들링 + 금, 마지막에 부화)",
+  "taps": 5,
+
+  "_testEggs": "확인용 주소 ?test=egg 로 판을 시작하면 바로 띄우는 알 보너스의 알 개수",
+  "testEggs": 3
+}
