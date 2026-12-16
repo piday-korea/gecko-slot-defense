@@ -15,28 +15,28 @@
       "둥지의 [슬롯 강화]에서 둥지 골드로 딜러 슬롯·스킬 슬롯을 Lv.10까지 올려요. 전설 심볼(Lv.2)·리키에너스(Lv.3)·꼬리 자르기(스킬 슬롯 Lv.3)·금/무지개 스킬 카드가 하나씩 열려요.",
       "같은 딜러·같은 ★ {dealers.mergeCount}마리가 모이면 합체해서 ★이 올라요 (최대 ★{dealers.maxStar}).",
       "딜러 칸이 꽉 찼을 때: 같은 딜러·같은 ★이 모여 있으면 바로 합체해요. 아니면 새 딜러를 든 채 기존 딜러를 눌러 교체하거나(밀려난 딜러는 먹이가 돼요), 새 딜러를 먹이로 바꿔요.",
-      "보스·황금 귀뚜라미는 슈퍼푸드를 떨어뜨려요. 슈퍼푸드 {skills.cardCost}개로 스킬 카드를 열어 크레 스킬을 얻어요 (최대 {skills.maxSlots}칸, 스킬 슬롯 Lv.10이면 +1칸).",
+      "보스·황금 귀뚜라미는 슈퍼푸드를 떨어뜨려요. 슈퍼푸드 {skills.cardCost}개로 스킬 카드를 열어 크레 스킬을 얻어요 (최대 {skills.maxSlots}칸, 스킬 슬롯 Lv.10이면 +1칸). 최고 레벨(Lv.{skills.maxLevel})이 된 스킬은 카드에 다시 나오지 않고, 뽑을 스킬이 적으면 카드도 그만큼 적게 나와요.",
       "배속 버튼 옆 [자동 스킬]을 켜면 쿨타임이 찬 스킬을 알맞은 때에 알아서 써요. 꼬리 자르기(궁극기)는 늘 직접 눌러요.",
-      "둥지 체력 {battle.nestHp}이 0이 되면 판이 끝나요. {waves.totalWaves}웨이브를 버티면 승리!",
-      "무한 모드: 스테이지를 처음 깨면 열려요. {waves.totalWaves}웨이브를 버티면 [정산하기]/[계속 버티기]를 골라요. 계속하면 승리 보상은 확정되고, 곤충 체력이 웨이브마다 ×{waves.endless.hpGrowth}씩 더 늘어요. 쉬는 시간에 [그만하기 · 정산]으로 끝낼 수 있고, 둥지가 무너져도 정산은 받아요. {waves.endless.sfEvery}웨이브 더 버틸 때마다 둥지 슈퍼푸드 +{waves.endless.sfAmount}. 스테이지별 최고 웨이브는 둥지·출격 화면에 남아요.",
+      "둥지 체력은 {battle.nestHp}에서 시작해요(출발 준비·먹이 버프로 늘어나요). 둥지 체력이 0이 되면 판이 끝나요. {waves.totalWaves}웨이브를 버티면 승리!",
+      "무한 모드: 스테이지를 처음 깨면 열려요. {waves.totalWaves}웨이브를 버티면 [정산하기]/[계속 버티기]를 골라요. 계속하면 승리 보상은 확정되고, 곤충 체력이 웨이브마다 ×{waves.endless.hpGrowth}씩 더 늘어요. 쉬는 시간에 [그만하기 · 정산]으로 끝낼 수 있고, 둥지가 무너져도 정산은 받아요. {waves.endless.sfEvery}웨이브 더 버틸 때마다 둥지 슈퍼푸드 +{waves.endless.sfAmount}. 스테이지별 최고 기록은 둥지·출격·정산 화면에 남아요. 기록은 \"끝까지 버틴 마지막 웨이브\"예요(22웨이브 도중 무너지면 21웨이브까지 버팀).",
       "스테이지: 숲 → {stages.stages.1.name} → {stages.stages.2.name}. 앞 스테이지를 {waves.totalWaves}웨이브 버티면 다음이 열리고, 뒤로 갈수록 벌레가 튼튼한 대신 보상이 커져요([벌레] 탭). 딜러·스킬은 판마다 새로, 크레 레벨·모프 도감은 계속 남아요."
     ]
   },
 
   "symbols": {
-    "intro": "20개 라인에서 왼쪽 릴부터 같은 심볼이 3개 이상 이어지면 당첨. 크레 와일드는 무엇이든 대신해요.",
+    "intro": "{slot.lines.length}개 라인에서 왼쪽 릴부터 같은 심볼이 3개 이상 이어지면 당첨. 크레 와일드는 무엇이든 대신해요.",
     "gk": "게코 계열 딜러 소환 (3연속 ★1 · 4연속 ★2 · 5연속 ★3)",
     "lz": "도마뱀 계열 딜러 소환. 근접 공격 + 둥지 피해 감소",
     "sn": "뱀 계열 딜러 소환. 독 공격",
     "ch": "카멜레온 소환. 체력이 가장 많은 적 저격",
     "tu": "거북 소환. 웨이브마다 둥지 보호막",
     "lg": "전설 딜러 소환! 나오면 잭팟 연출 (딜러 슬롯 Lv.2부터 나와요)",
-    "f1": "먹이 · 3/4/5개 이어지면 골드·먹이 {slot.symbols.f1.gold.0}/{slot.symbols.f1.gold.1}/{slot.symbols.f1.gold.2}",
-    "f2": "먹이 · 3/4/5개 이어지면 골드·먹이 {slot.symbols.f2.gold.0}/{slot.symbols.f2.gold.1}/{slot.symbols.f2.gold.2}",
-    "f3": "먹이 · 3/4/5개 이어지면 골드·먹이 {slot.symbols.f3.gold.0}/{slot.symbols.f3.gold.1}/{slot.symbols.f3.gold.2}",
+    "f1": "먹이 · 3/4/5개 이어지면 먹이 {slot.symbols.f1.gold.0}/{slot.symbols.f1.gold.1}/{slot.symbols.f1.gold.2}",
+    "f2": "먹이 · 3/4/5개 이어지면 먹이 {slot.symbols.f2.gold.0}/{slot.symbols.f2.gold.1}/{slot.symbols.f2.gold.2}",
+    "f3": "먹이 · 3/4/5개 이어지면 먹이 {slot.symbols.f3.gold.0}/{slot.symbols.f3.gold.1}/{slot.symbols.f3.gold.2}",
     "wd": "무엇이든 대신함 (1·5번 릴에는 안 나옴). 2·4번 릴이 가득 차면 각성 {battle.awake.seconds}초(공격 ×{battle.awake.mult}), 2·3·4번 릴이면 대각성 + 무료 스킬 카드",
     "eg": "알 {slot.eggBonusMin}개 → 사냥 보너스 후 무료 스핀 {slot.freeSpinsByEggs.3}회 · 4개 {slot.freeSpinsByEggs.4}회 · 5개 {slot.freeSpinsByEggs.5}회 (릴마다 최대 {slot.maxEggsPerReel}개)",
-    "note": "소환에 쓰이지 않은 계열 당첨은 골드·먹이로 바뀌어요. 한 번 돌릴 때마다 가격이 조금씩 올라요({slot.spinCost.addEvery}번마다 +{slot.spinCost.add}, 웨이브마다 +{slot.spinCost.perWave})."
+    "note": "먹이 심볼 당첨과 소환에 쓰이지 않은 계열 당첨은 먹이와 골드가 돼요. 골드는 한 번 돌릴 때의 당첨 값을 모두 더한 뒤 ×{slot.payout.goldFactor}(반올림)라서 먹이보다 적어요. 한 번 돌릴 때마다 가격이 조금씩 올라요({slot.spinCost.addEvery}번마다 +{slot.spinCost.add}, 웨이브마다 +{slot.spinCost.perWave})."
   },
 
   "_lines": "당첨 줄 탭. examples의 grid = 위·가운데·아래 줄의 심볼(1~5번 릴 순서), line = 보여 줄 당첨 줄 번호(1부터), count = 왼쪽부터 이어진 칸 수, win = 당첨인지",
@@ -89,7 +89,7 @@
     "morph": [
       "처음 크레는 노멀 모프예요.",
       "{morphs.unlockStage}가 되면 둥지에서 모프 슬롯(모프 가챠)이 열려요. 한 번에 둥지 슈퍼푸드 {morphs.spinCost}개, 같은 모프 3개가 맞으면 획득!",
-      "둥지 지갑: 판이 끝나면 둥지 골드(버틴 웨이브×{nest.reward.goldPerWave} + 보스×{nest.reward.goldPerBoss} + 승리 {nest.reward.goldWin})와 둥지 슈퍼푸드(보스마다 {nest.reward.sfPerBoss}개, 승리 {nest.reward.sfWin}개)가 쌓여요. 판 안에서 남긴 골드·슈퍼푸드는 옮겨지지 않아요.",
+      "둥지 지갑: 판이 끝나면 둥지 골드((버틴 웨이브×{nest.reward.goldPerWave} + 보스×{nest.reward.goldPerBoss} + 승리 {nest.reward.goldWin}) × 스테이지 보상 배수)와 둥지 슈퍼푸드(보스마다 {nest.reward.sfPerBoss}개, 승리 {nest.reward.sfWin}개)가 쌓여요. 판 안에서 남긴 골드·슈퍼푸드는 옮겨지지 않아요.",
       "둥지 슈퍼푸드: 성체 첫 달성 선물 {morphs.superfood.unlockGift}개, 이미 있는 모프가 나오면 {morphs.superfood.dupRefund}개 돌려받음. 웨이브 {nest.prep.unlockWave}에 도달하면 출격 전 \"출발 준비\"에서 둥지 골드로 준비물을 살 수 있어요.",
       "모프 수집 보너스: 모프마다 {collection.steps.0.stage}·{collection.steps.1.stage}·{collection.steps.2.stage}에 처음 도달하면 도장 1칸 = 영구 보너스(크레 공격 +{per:collection.steps.0.value}% · 딜러 피해 +{per:collection.steps.1.value}% · 크레 경험치 +{per:collection.steps.2.value}%). 등급이 높을수록 커져요(레어 ×{collection.gradeMult.rare} · 에픽 ×{collection.gradeMult.epic} · 유니크 ×{collection.gradeMult.unique} · 전설 ×{collection.gradeMult.legendary} · 신화 ×{collection.gradeMult.mythic}). 모프를 바꿔도 사라지지 않아요.",
       "얻은 모프는 도감에 남고, 둥지의 도감에서 언제든 다시 고를 수 있어요. 처음 얻은 모프는 베이비(Lv.1)부터, 예전에 키우던 모프는 멈춰 둔 레벨부터 이어서 자라요."
@@ -156,7 +156,7 @@
   },
   "_bugs": "벌레 탭(기획서 4장·10.5·10.6). 스테이지별 한 칸. text = 벌레별 설명(없으면 enemies.json의 desc), 숫자는 enemies.json 자리표시. stageNote = 스테이지 이름 옆 문구(열렸을 때, 잠겼으면 '숲 20웨이브 클리어하면 열림'), stageText = 스테이지 이름 아래 한 줄 설명",
   "bugs": {
-    "intro": "머리 위 작은 기호가 특수 능력이에요: 방패 = 갑옷, 날개 = 비행, 초록 화살 = 점프, 분홍 하트 = 되살아남, 보라 점 = 떼, 왕관 = 소환, 노란 × = 분열, 흰 그물 = 거미줄. 처음 만난 벌레는 화면 위에 한 번 안내가 떠요. 황금 귀뚜라미는 모든 스테이지에 나와요.",
+    "intro": "머리 위 작은 기호가 특수 능력이에요: 방패 = 갑옷, 날개 = 비행, 초록 화살 = 점프, 분홍 하트 = 되살아남, 보라 점 = 떼, 왕관 = 소환, 노란 × = 분열, 흰 그물 = 거미줄. 처음 만난 벌레는 화면 위에 한 번 안내가 떠요. 황금 귀뚜라미는 모든 스테이지에 나와요. 벌레 옆 체력은 그 스테이지 1웨이브 기준이고(사막·동굴은 숲 기준 값 × 체력 배수), 웨이브가 지날수록 더 튼튼해져요.",
     "stageNote": { "forest": "처음부터 열려 있어요", "desert": "열렸어요", "cave": "열렸어요" },
     "stageText": {
       "forest": "풀숲·나무 둥지 · 기본 난이도 · {stages.stages.0.nightEvery}웨이브마다 밤 · 보스 사슴벌레(5·15)·사마귀(10·20)",

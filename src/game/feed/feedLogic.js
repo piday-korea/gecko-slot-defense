@@ -62,7 +62,9 @@ export function canFeed (kind)
 
     if (!feedOpen()) return { ok: false, why: '보스를 처음 잡으면 열려요' };
     if (slotsFull()) return { ok: false, why: `버프 칸 ${MAX_BUFFS}개가 꽉 찼어요. 다음 판에서 쓰면 비워져요` };
-    if ((SV[K.wallet] || 0) < K.cost) return { ok: false, why: kind === 'sf' ? '둥지 슈퍼푸드가 모자라요' : '둥지 골드가 모자라요' };
+    const short = K.cost - (SV[K.wallet] || 0);
+
+    if (short > 0) return { ok: false, why: kind === 'sf' ? `둥지 슈퍼푸드가 ${short}개 모자라요` : `둥지 골드가 ${short.toLocaleString()} 모자라요` };
 
     return { ok: true };
 }

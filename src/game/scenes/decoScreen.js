@@ -4,7 +4,7 @@
 // drawDeco는 둥지 크레 판 배경(Nest.js)과 창 안의 미리보기가 같이 쓴다.
 import { initSound, sfx } from '../audio/sfx';
 import { SV } from '../save';
-import { C } from './uiKit';
+import { C, confirmBox } from './uiKit';
 import WAVES from '../../data/waves.json';
 import { stageById } from '../battle/stageLogic';
 import { DAILY, DECO, decoOpen, decoOwned, decoOn, buyDeco, toggleDeco } from '../daily/dailyLogic';
@@ -240,18 +240,40 @@ export function openDeco (scene, opts = {})
         else
         {
             const can = SV.nestGold >= it.cost;
-
-            scene.button(bx, by, bw, 72, can ? '사기' : `${(it.cost - SV.nestGold).toLocaleString()} 모자라요`, () =>
+            const doBuy = () =>
             {
-                initSound(scene);
                 const r = buyDeco(it.id);
 
                 if (!r.ok) { sfx.no(); if (scene.toast && r.why === 'gold') scene.toast('둥지 골드가 모자라요'); return; }
 
                 sfx.merge();
+                if (scene.refreshBack) scene.refreshBack(); // 창 뒤 둥지 화면의 골드·장식도 바로 바꿈
                 openDeco(scene, opts);
                 if (scene.jackpot) scene.jackpot(it.name, { x: x + CW / 2, y: py + ph / 2 });
-            }, can ? { parent: c, size: 22, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] } : { parent: c, size: 15, color: '#8a7a66', bg: 0x241b14 });
+            };
+
+            // 골드가 모자라면 흐린 버튼, 누르면 "둥지 골드가 N 모자라요" (슬롯 강화와 같은 방식)
+            const b = scene.button(bx, by, bw, 72, `사기 · ${it.cost.toLocaleString()}`, () =>
+            {
+                initSound(scene);
+
+                // 비싼 장식(daily.json deco.confirmFrom 이상)은 한 번 더 물어본다
+                if (it.cost >= DAILY.deco.confirmFrom)
+                {
+                    confirmBox(scene, c, {
+                        title: `${it.name} 사기`,
+                        text: `둥지 ${it.cost.toLocaleString()}골드로 살까요?\n(둥지 골드 ${SV.nestGold.toLocaleString()} → 산 뒤 ${(SV.nestGold - it.cost).toLocaleString()})`,
+                        yes: '사기',
+                        onYes: doBuy
+                    });
+
+                    return;
+                }
+
+                doBuy();
+            }, { parent: c, size: 20, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] });
+
+            b.setEnabled(can, `둥지 골드가 ${(it.cost - SV.nestGold).toLocaleString()} 모자라요`);
         }
     });
 }

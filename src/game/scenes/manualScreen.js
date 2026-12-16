@@ -678,7 +678,10 @@ function bugTab ({ scene, c, x, y, w })
             icon(scene, c, 'bugd-' + k, bx + 38, ry + 18, 52, 32);
             const nm = scene.text(c, bx + 72, ry, `${T.name}${T.boss ? ' (보스)' : ''}`, 14, T.boss ? '#ff9a7a' : AMB, { shadow: 0 });
 
-            scene.text(c, nm.x + nm.width + 8, ry + 2, `체력 ${T.hp} · 속도 ${T.speed} · 골드 ${T.gold}`, 11, MUT, { shadow: 0 });
+            // 체력은 이 스테이지 배수까지 곱한 1웨이브 값 (숲 기준 값 × 배수). 웨이브가 지날수록 더 늘어난다
+            const hp = st.hpMult === 1 ? `${T.hp}` : `${+(T.hp * st.hpMult).toFixed(1)} (${T.hp}×${st.hpMult})`;
+
+            scene.text(c, nm.x + nm.width + 8, ry + 2, `체력 ${hp} · 속도 ${T.speed} · 골드 ${T.gold}`, 11, MUT, { shadow: 0 });
             const tt = scene.text(c, bx + 72, ry + 19, fill((B.text && B.text[k]) || T.desc), 12, INK, { shadow: 0, wrap: cw - 84 }).setLineSpacing(1);
 
             ry += Math.max(44, tt.height + 26);

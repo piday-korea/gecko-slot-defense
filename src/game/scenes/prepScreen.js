@@ -58,7 +58,7 @@ export function openPrep (scene, st, pick, opts)
         }, { parent: c, size: 17, color: on ? '#3a1d00' : C.ink, bg: on ? 0xffc04a : 0x2f4a3a });
 
         // 남은 골드로 못 사면 담을 수 없음 (이미 담은 것은 뺄 수 있음)
-        b.setEnabled(on || left >= it.cost);
+        b.setEnabled(on || left >= it.cost, `둥지 골드가 ${(it.cost - left).toLocaleString()} 모자라요`);
     });
 
     const by = m.y + MH - 88;
@@ -73,7 +73,7 @@ export function openPrep (scene, st, pick, opts)
         scene.scene.start('Game', { stage: st.id, prep });
     }, { parent: c, size: 17, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] });
 
-    go.setEnabled(total > 0 && total <= SV.nestGold);
+    go.setEnabled(total > 0 && total <= SV.nestGold, total > 0 ? `둥지 골드가 ${(total - SV.nestGold).toLocaleString()} 모자라요` : '먼저 준비물을 담아 주세요');
     scene.button(m.x + 344, by, 220, 64, '준비 없이 출발', () => opts.onStart(null), { parent: c, size: 17 });
     scene.button(m.x + MW - 32 - 150, by, 150, 64, '뒤로', () => opts.onBack(), { parent: c, size: 17 });
 }

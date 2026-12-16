@@ -116,6 +116,7 @@ function missionCard (scene, c, x, y, w, h, opts)
 
             sfx.drop();
             if (scene.coins) scene.coins(18, bx + BW / 2, ry + 50);
+            if (scene.refreshBack) scene.refreshBack(); // 받은 골드·슈퍼푸드를 창 뒤 둥지 화면에도 바로
             openDaily(scene, opts);
             if (scene.toast) scene.toast(`둥지 골드 +${r.gold} · 슈퍼푸드 +${r.sf}${r.all ? `\n세 개 모두 완료! 슈퍼푸드 +${r.all} 더` : ''}`);
         }, ms.done && !ms.got
@@ -208,7 +209,7 @@ function bossCard (scene, c, x, y, w, h, opts)
         if (opts.onBoss) opts.onBoss(boss);
     }, left ? { parent: c, size: 26, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] } : { parent: c, size: 18, color: '#8a7a66', bg: 0x241b14 });
 
-    if (!left) b.setEnabled(false);
+    if (!left) b.setEnabled(false, `오늘 도전을 다 했어요 · 자정에 다시 ${BD.perDay}번`);
 }
 
 // ---------- 오프라인 보상 받기 창 ----------
