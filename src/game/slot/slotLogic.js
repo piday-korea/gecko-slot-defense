@@ -131,7 +131,7 @@ function pickSpecies (family, rng)
 }
 
 // 한 번 돌린 결과를 정리한다: 소환·골드·먹이·알 보너스·각성과 화면에 띄울 문구
-// opts.free = 무료 스핀(각성 없음, 알 보너스는 무료 스핀 추가), opts.mult = 무료 스핀 보상 배수
+// opts.free = 무료 스핀(각성 없음), opts.mult = 무료 스핀 보상 배수(골드·먹이에만, 딜러 소환에는 안 곱함)
 export function resolveSpin (grid, rng = Math.random, opts = {})
 {
     const free = !!opts.free;
@@ -188,17 +188,14 @@ export function resolveSpin (grid, rng = Math.random, opts = {})
     if (!free && r.big) messages.push('크레 대각성!');
     else if (!free && r.awake) messages.push('크레 각성!');
 
-    let freeSpins = 0;
+    // 알이 eggBonusMin개 이상이면 알 보너스(알 고르기 → 무료 스핀, slot/eggLogic.js). 무료 스핀 중이면 횟수 추가
+    const eggBonus = r.eggs >= SLOT.eggBonusMin;
 
-    if (r.eggs >= SLOT.eggBonusMin)
-    {
-        freeSpins = SLOT.freeSpinsByEggs[Math.min(5, r.eggs)];
-        if (!free) messages.push(`알 ${r.eggs}개! 무료 스핀 ${freeSpins}회`);
-    }
+    if (eggBonus && !free) messages.push(`알 ${r.eggs}개! 알 보너스`);
 
     const jackpot = !!best && (best.count === SLOT.jackpotCount || best.symbol === SLOT.jackpotFamily);
 
-    return { ...r, free, mult, best, summon, gold, food, freeSpins, jackpot, messages };
+    return { ...r, free, mult, best, summon, gold, food, eggBonus, jackpot, messages };
 }
 
 // 지금 한 번 돌리는 가격: 돌린 횟수와 지금 웨이브에 따라 오른다

@@ -14,6 +14,7 @@ import NEST from '../../data/nest.json';
 import COLLECTION from '../../data/collection.json';
 import FEED from '../../data/feed.json';
 import DAILY from '../../data/daily.json';
+import EGG from '../../data/egg.json';
 import STAGES from '../../data/stages.json';
 import { SV } from '../save';
 import { stageOpen, lockText } from '../battle/stageLogic';
@@ -21,6 +22,7 @@ import { DL, EN, BUG_IDS, speciesName } from '../battle/battle';
 import { heroIconKey } from '../art/morphArt';
 import { oddsTable } from '../morph/morphLogic';
 import { feedOdds, buffDesc, BUFF } from '../feed/feedLogic';
+import { eggChoices, randomOdds } from '../slot/eggLogic';
 import { slotLv, symbolWeights, summonTable, skillOpts, skillUnlockLv, speciesUnlockLv, GOLD_LEVELS, RAINBOW_LEVELS } from '../slot/upgradeLogic';
 
 const INK = '#f7eddb';
@@ -34,7 +36,7 @@ const MW = 1180;
 const MH = 700;
 const TOP_Y = 112; // 탭 아래 내용이 시작하는 곳 (창 위에서부터)
 
-const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST, collection: COLLECTION, feed: FEED, enemies: ENEMIES, stages: STAGES, daily: DAILY };
+const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST, collection: COLLECTION, feed: FEED, enemies: ENEMIES, stages: STAGES, daily: DAILY, egg: EGG };
 
 // 소수 둘째 자리까지, 끝의 0은 지움 (0.15 → 15, 0.003 → 0.3)
 const tidy = (v) => String(+v.toFixed(2));
@@ -432,7 +434,7 @@ function oddsTab (ctx)
 
     const at = { ...ctx, y: y + 50 };
 
-    [ oddsSymbols, oddsHunt, oddsSummon, oddsSkill, oddsMorph, oddsFeed ][sub](at);
+    [ oddsSymbols, oddsEgg, oddsSummon, oddsSkill, oddsMorph, oddsFeed ][sub](at);
 }
 
 // 슬롯 심볼: 가중치 / 합계. 와일드가 안 나오는 릴은 와일드를 빼고 다시 나눈다. 전설 심볼 비중은 지금 딜러 슬롯 레벨 기준
@@ -474,26 +476,33 @@ function oddsSymbols ({ scene, c, x, y, w })
         [ '합계', rows.reduce((a, r) => a + r.weight, 0), p2(rows.reduce((a, r) => a + r.mid, 0)), p2(rows.reduce((a, r) => a + r.edge, 0)) ]);
 }
 
-export function huntOdds ()
+// 알 보너스: 고르는 알 5종(+ 알비노) / 랜덤 알의 횟수·배율 확률 (egg.json)
+function oddsEgg ({ scene, c, x, y, w })
 {
-    const H = BATTLE.hunt;
-    const tot = Object.values(H.weights).reduce((a, v) => a + v, 0);
+    const T = MANUAL.odds;
+    const R = randomOdds();
+    const note = scene.text(c, x, y, fill(T.eggNote), 13, MUT, { shadow: 0, wrap: w });
+    const rn = fill(T.eggRandomNote).replace('{albino}', tidy(R.albino)).replace('{rest}', tidy(R.rest))
+        .replace('{topS}', R.top.spins).replace('{topM}', R.top.mult).replace('{top}', R.top.chance.toFixed(2));
+    const ny = y + note.height + 8;
+    const rnote = scene.text(c, x, ny, rn, 13, INK, { shadow: 0, wrap: w });
+    const ty = ny + rnote.height + 14;
+    const colW = Math.floor((w - 40) / 3);
+    const head = (i, s) => scene.text(c, x + i * (colW + 20), ty, s, 15, AMB, { shadow: 0 });
 
-    return Object.keys(H.weights).map((k) => ({ k, name: ENEMIES[k].name, weight: H.weights[k], chance: H.weights[k] / tot * 100, mult: H.mult[k] }));
-}
+    T.eggTitles.forEach((s, i) => head(i, s));
 
-function oddsHunt ({ scene, c, x, y, w })
-{
-    const rows = huntOdds();
+    const eggs = eggChoices(SLOT.eggBonusMin).map((e) => [ `${e.name} 알`, `${e.spins}회`, `×${e.mult}` ])
+        .concat([ [ `${MORPHS.morphs.find((m) => m.id === EGG.albino.morph).name} (랜덤 알에서만)`, `${EGG.albino.spins}회`, `×${EGG.albino.mult}` ] ]);
 
-    scene.text(c, x, y, fill(MANUAL.odds.huntNote), 13, MUT, { shadow: 0, wrap: w });
-
-    const cols = [ { x: 0, w: 180 }, { x: 190, w: 90, align: 'right' }, { x: 300, w: 140, align: 'right' }, { x: 460, w: 140, align: 'right' } ];
-
-    table(scene, c, x, y + 50, cols,
-        [ '곤충', '비중', '나올 확률', '보상 배수' ],
-        rows.map((r) => [ r.name, r.weight, p2(r.chance), '×' + r.mult ]),
-        [ '합계', rows.reduce((a, r) => a + r.weight, 0), p2(rows.reduce((a, r) => a + r.chance, 0)), '' ], 30);
+    table(scene, c, x, ty + 28, [ { x: 0, w: colW - 110 }, { x: colW - 100, w: 45, align: 'right' }, { x: colW - 45, w: 45, align: 'right' } ],
+        [ '알', '횟수', '배율' ], eggs, null, 24);
+    table(scene, c, x + colW + 20, ty + 28, [ { x: 0, w: 70 }, { x: 80, w: 70, align: 'right' }, { x: 160, w: colW - 160, align: 'right' } ],
+        [ '횟수', '비중', '확률' ], R.spins.map((r) => [ `${r.v}회`, r.weight, p2(r.chance) ]),
+        [ '합계', R.spins.reduce((a, r) => a + r.weight, 0), p2(R.spins.reduce((a, r) => a + r.chance, 0)) ], 24);
+    table(scene, c, x + 2 * (colW + 20), ty + 28, [ { x: 0, w: 50 }, { x: 55, w: 90 }, { x: 150, w: 40, align: 'right' }, { x: 195, w: colW - 195, align: 'right' } ],
+        [ '배율', '아기 크레', '비중', '확률' ], R.mult.map((r) => [ `×${r.v}`, r.morph, r.weight, p2(r.chance) ]),
+        [ '합계', '', R.mult.reduce((a, r) => a + r.weight, 0), p2(R.mult.reduce((a, r) => a + r.chance, 0)) ], 24);
 }
 
 // 계열 안 소환 확률 (지금 딜러 슬롯 레벨의 등급 배수·잠금 적용)

@@ -11,6 +11,7 @@ import * as N from './nest.mjs';
 import { drawCell } from '../hero-art/paint.mjs';
 import { LOOKS } from '../hero-art/morphLooks.mjs';
 import { SYMBOLS } from '../dealer-art/symbols.mjs';
+import { EGG_IDS, egg, crack, halves } from './eggs.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const json = (p) => JSON.parse(readFileSync(resolve(ROOT, p), 'utf8'));
@@ -104,6 +105,17 @@ function cropTop (src, h)
 
 for (const it of DAILY.deco.items) pieces['deco-prev-' + it.id] = miniRoom(it.id);
 
+// ---- 알 보너스: 알 7종(20×26) + 금 4단계 + 깨진 껍데기 위·아래 ----
+for (const id of EGG_IDS)
+{
+    pieces['egg-' + id] = egg(id);
+    for (let k = 1; k <= 4; k++) pieces[`eggcrack-${id}-${k}`] = crack(id, k);
+    const hv = halves(id);
+
+    pieces['eggtop-' + id] = hv.top;
+    pieces['eggbot-' + id] = hv.bot;
+}
+
 // ---- 타이틀: 받침 + 흐린 슬롯 릴 3개(파충류 심볼) ----
 pieces['title-perch'] = N.perch();
 const sym = (k) =>
@@ -195,4 +207,27 @@ for (const g of groups)
 }
 
 writeFileSync(resolve(ROOT, 'docs/art/icons-preview.png'), pv.toPNG());
+
+// ---- 알 보너스 미리보기 (5배): 위 = 알 7종, 아래 = 노멀 알 금 0~4단계 + 깨진 껍데기(파이드) ----
+{
+    const ES = 5;
+    const cw = 20 * ES + GAP;
+    const ev = new Bitmap(GAP + 7 * cw, GAP + 2 * (26 * ES + GAP));
+
+    ev.fill(0, 0, ev.w, ev.h, [ 43, 33, 25, 255 ]);
+    EGG_IDS.forEach((id, i) => paste(ev, pieces['egg-' + id], GAP + i * cw, GAP, ES));
+    const y2 = GAP * 2 + 26 * ES;
+
+    for (let k = 0; k <= 4; k++)
+    {
+        paste(ev, pieces['egg-normal'], GAP + k * cw, y2, ES);
+        if (k) paste(ev, pieces[`eggcrack-normal-${k}`], GAP + k * cw, y2, ES);
+    }
+
+    paste(ev, pieces['eggtop-pied'], GAP + 5 * cw, y2 - 4 * ES, ES);
+    paste(ev, pieces['eggbot-pied'], GAP + 5 * cw, y2 + 2 * ES, ES);
+    paste(ev, pieces['eggtop-albino'], GAP + 6 * cw, y2 - 4 * ES, ES);
+    paste(ev, pieces['eggbot-albino'], GAP + 6 * cw, y2 + 2 * ES, ES);
+    writeFileSync(resolve(ROOT, 'docs/art/eggs-preview.png'), ev.toPNG());
+}
 console.log(`ui.png ${atlas.w}×${atlas.h}, 조각 ${names.length}개, icons-preview ${PVW}×${PVH}`);

@@ -37,7 +37,6 @@ const ER = ENEMIES.rules;
 // 벌레 키 목록 (설명·규칙 항목은 빼고, 적어 둔 순서대로)
 export const BUG_IDS = Object.keys(ENEMIES).filter((k) => ENEMIES[k] && ENEMIES[k].hp);
 const SYN = DEALERS.synergy;
-const HUNT = BATTLE.hunt;
 
 export const speciesName = (id) =>
 {
@@ -207,7 +206,7 @@ export class Battle
             speed: old ? old.speed : BATTLE.speeds[0], paused: false, over: false, frog: false, pending: null, sel: null,
             heroCd: 0, fx: [], fl: [], spins: 0, t: 0, sq: 0, jump: null, decoy: 0, chewT: 0, awakeT: 0,
             maxSk: maxSkillSlots(), // 스킬 칸 수 (스킬 슬롯 Lv10이면 +1)
-            fs: B.freeSpins + UD.startFreeSpins, fsMult: 1, fsGold: 0, hunt: null, nc4: false,
+            fs: B.freeSpins + UD.startFreeSpins, fsMult: 1, fsGold: 0, egg: null, nc4: false, // egg = 알 보너스 진행(있으면 전투 멈춤, scenes/eggScreen.js)
             stage, endless: false, choosing: false, // 무한 모드 중인지, "정산하기 / 계속 버티기"를 고르는 중인지
             daily, lastWave: daily ? DAILY.boss.waves : WAVES.totalWaves, // 일일 보스 정보, 마지막 웨이브
             rolls: 0, merges: 0, casts: 0, // 일일 미션용: 슬롯 돌린 수(무료 포함), 합체 수, 스킬 쓴 수
@@ -931,7 +930,7 @@ export class Battle
         const S = this.S;
         const s = S.sk[i];
 
-        if (!s || S.over || S.hunt) return;
+        if (!s || S.over || S.egg) return;
 
         const K = SK[s.k];
 
@@ -1003,7 +1002,7 @@ export class Battle
     {
         const S = this.S;
 
-        if (S.over || S.hunt) return;
+        if (S.over || S.egg) return;
 
         for (let i = 0; i < S.sk.length; i++)
         {
@@ -1248,99 +1247,6 @@ export class Battle
         sfx.place();
     }
 
-    // ---------- 사냥 보너스 ----------
-    startHunt (add)
-    {
-        const S = this.S;
-
-        S.hunt = { t: 0, add, tries: HUNT.tries, bugs: [], next: 0.3, tongue: 0, res: null, resT: 0 };
-        S.huntWait = false; // "보너스!" 대기 끝 → 이제 사냥 (전투는 사냥이 끝날 때까지 계속 멈춤)
-        S.fs = 0;
-        this.h.banner('사냥 보너스!');
-    }
-
-    // 사냥이 끝나 무료 스핀이 시작되면 true
-    huntStep (dt)
-    {
-        const S = this.S;
-        const h = S.hunt;
-
-        h.t += dt;
-        if (h.tongue > 0) h.tongue -= dt;
-
-        if (h.res)
-        {
-            h.resT -= dt;
-            if (h.resT <= 0)
-            {
-                S.fsMult = h.res.m;
-                S.fs = h.add;
-                S.fsGold = 0;
-                S.hunt = null;
-                this.h.banner(`무료 스핀 ${S.fs}회 · 보상 ×${S.fsMult}`);
-
-                return true;
-            }
-
-            return false;
-        }
-
-        h.next -= dt;
-        if (h.next <= 0)
-        {
-            h.next = HUNT.spawnMin + Math.random() * HUNT.spawnRand;
-            const t = wpick(HUNT.weights);
-
-            h.bugs.push({ t, x: -14, y: 44 + Math.random() * 10, v: HUNT.speedMin + Math.random() * HUNT.speedRand + (t === 'gold' ? HUNT.goldBugSpeed : 0) });
-        }
-
-        for (const b of h.bugs) b.x += b.v * dt;
-        h.bugs = h.bugs.filter((b) => b.x < FW + 10);
-
-        return false;
-    }
-
-    huntTap ()
-    {
-        const S = this.S;
-        const h = S.hunt;
-
-        if (!h || h.res) return;
-        h.tongue = 0.2;
-        sfx.slurp();
-
-        const b = h.bugs.find((x) => Math.abs(x.x + 6 - FW / 2) <= HUNT.catchRange);
-
-        if (b)
-        {
-            let m = HUNT.mult[b.t];
-            const man = Math.random() < HUNT.mantisChance;
-
-            h.bugs = h.bugs.filter((x) => x !== b);
-            h.caught = b;
-            if (man) m *= HUNT.mantisMult;
-            h.res = { m, man, txt: `${EN[b.t].name} 잡았다! ×${HUNT.mult[b.t]}${man ? ` · 사마귀가 같이 물어서 ×${HUNT.mantisMult} = ×${m}` : ''}` };
-            h.resT = 2.4;
-
-            if (man || b.t === 'gold') this.h.jackpot('×' + m);
-            else
-            {
-                sfx.win();
-                this.h.coins(10);
-            }
-        }
-        else
-        {
-            h.tries--;
-            sfx.no();
-            if (h.tries <= 0)
-            {
-                h.res = { m: HUNT.missMult, txt: `놓쳤어요… 기본 배수 ×${HUNT.missMult}` };
-                h.resT = 2;
-            }
-        }
-    }
-
     // ---------- 무한 모드 ----------
     // "계속 버티기": 다음 웨이브부터 끝없이. 쉬는 시간부터 다시 흐른다
     goEndless ()
@@ -1362,7 +1268,7 @@ export class Battle
         if (S.over) return;
         S.over = true;
         S.pending = null;
-        S.hunt = null;
+        S.egg = null;
         S.fs = 0;
 
         const R = BATTLE.reward;
