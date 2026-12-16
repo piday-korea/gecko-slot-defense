@@ -1483,6 +1483,7 @@ export class Game extends Scene
         const y0 = this.stage.y + this.stage.h * 0.4;
 
         b.setText(str);
+        this.over.bringToTop(b); // 정보창(딜러 설명)이 나중에 그려져도 안내 글자가 가려지지 않게
         this.tweens.killTweensOf(b);
         this.tweens.addCounter({
             from: 0,
@@ -2446,9 +2447,24 @@ export class Game extends Scene
         {
             if (S.pending)
             {
-                if (!B.occ(c, r)) { B.place(c, r); this.autoNext(); }
-                else if (B.full()) this.openSwapDealer(c, r);
-                else { this.showBanner('이미 자리가 찼어요'); sfx.no(); missAt(true); }
+                const o = B.occ(c, r);
+                const P = S.pending;
+                const same = o && o.t === P.t; // 대기 중인 딜러와 같은 종류를 눌렀는지
+
+                if (!o) { B.place(c, r); this.autoNext(); }
+                // 합체 우선(기획서 3장): 같은 딜러·같은 ★이 합체 수만큼 모이면 칸이 남아 있어도 눌러서 바로 합체
+                else if (same && o.star === P.star && B.mergePending()) this.autoNext();
+                else
+                {
+                    // 같은 종류인데 합체가 안 되면 이유를 알려 준다 (★이 다르거나, 아직 마릿수가 모자람)
+                    const why = !same ? null
+                        : P.star >= DEALERS.maxStar ? `★${P.star}은 더 합체할 수 없어요`
+                            : o.star !== P.star ? `합체는 같은 ★끼리만 돼요 (★${P.star} ${DEALERS.mergeCount}마리)`
+                                : `합체하려면 ★${P.star} ${DEALERS.mergeCount}마리가 필요해요 (지금 ${B.sameOnBoard().length + 1}마리)`;
+
+                    if (B.full()) this.openSwapDealer(c, r, why);
+                    else { this.showBanner(why || '이미 자리가 찼어요'); sfx.no(); missAt(true); }
+                }
 
                 return;
             }
@@ -2677,7 +2693,8 @@ export class Game extends Scene
     }
 
     // 딜러 칸이 꽉 찼을 때 교체 배치 확인: (c, r) 칸의 딜러를 먹이로 바꾸고 그 자리에 새 딜러
-    openSwapDealer (c, r)
+    // note = 창 아래에 덧붙일 한 줄 (예: 같은 딜러인데 합체가 안 되는 이유)
+    openSwapDealer (c, r, note = null)
     {
         const S = this.S;
         const B = this.battle;
@@ -2694,6 +2711,7 @@ export class Game extends Scene
         S.paused = true;
         this.text(m.c, m.x + 24, m.y + 22, '딜러 교체', 23, C.amb, { big: true });
         this.text(m.c, m.x + 24, m.y + 62, `${oldName}을(를) 먹이(+${B.foodOf(old)})로 바꾸고 교체할까요?\n그 자리에 ${newName}이(가) 들어가요.`, 14, C.ink, { shadow: 0, wrap: 470 });
+        if (note) this.text(m.c, m.x + 24, m.y + 112, note, 14, C.amb, { shadow: 0, wrap: 470 });
         this.button(m.x + 24, m.y + 152, 220, 52, '교체', () =>
         {
             const food = B.replaceAt(c, r);
