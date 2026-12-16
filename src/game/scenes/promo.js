@@ -34,6 +34,24 @@ export function bannerImage (scene, layer, x, y, maxW, maxH)
     const sc = Math.min(maxW / img.width, maxH / img.height);
 
     img.setScale(sc);
+
+    // 배너를 누르면 인스타그램을 새 탭으로 (promo.json bannerLink). 마우스를 올리면 손가락 커서.
+    // 배너 위에서 눌렀다가 배너 위에서 뗄 때 연다(폰 브라우저는 손가락을 뗄 때만 새 탭을 허락)
+    const link = PROMO.links.find((l) => l.id === PROMO.bannerLink);
+    let down = false;
+
+    img.setInteractive({ useHandCursor: true });
+    img.on('pointerdown', () => { down = true; });
+    img.on('pointerout', () => { down = false; });
+    img.on('pointerup', () =>
+    {
+        const ok = down && link && (!scene.modal || layer === scene.modal); // 다른 창 뒤의 배너는 무시
+
+        down = false;
+        if (!ok) return;
+        initSound(scene);
+        openLink(link.url);
+    });
     // 도트 화면이라 기본은 픽셀을 살리는 방식인데, 사진 배너는 줄일 때 부드럽게
     img.texture.setFilter(Textures.FilterMode.LINEAR);
     layer.add(img);

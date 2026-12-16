@@ -78,11 +78,8 @@ export class Title extends Scene
         const top = height / 2 + 50; // "화면을 탭하면 시작" 글자 아래부터
         const img = bannerImage(this, this.ui, 0, 0, 360, Math.min(150, by - 10 - top));
 
-        if (img)
-        {
-            img.setPosition(Math.round((width - img.displayWidth) / 2), by - 10 - img.displayHeight);
-            img.setInteractive(); // 배너를 눌러도 시작되지 않게 (손가락 받기만)
-        }
+        // 배너를 누르면 인스타그램이 새 탭으로 열리고, 게임은 시작되지 않는다(promo.js bannerImage)
+        if (img) img.setPosition(Math.round((width - img.displayWidth) / 2), by - 10 - img.displayHeight);
 
         linkButtons(this, this.ui, Math.round((width - BW) / 2), by, BW, BH, { size: 17 });
     }

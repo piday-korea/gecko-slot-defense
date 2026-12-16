@@ -7,6 +7,8 @@
     { "id": "blog", "label": "블로그", "url": "https://blog.naver.com/pi-day" },
     { "id": "insta", "label": "인스타그램", "url": "https://www.instagram.com/pi_day_cre/" }
   ],
+  "_bannerLink": "배너 그림 자체를 누르면 열 링크(links의 id). 마우스를 올리면 손가락 커서",
+  "bannerLink": "insta",
   "creditsButton": "만든 사람",
   "creditsTitle": "만든 사람",
   "creditsNote": "버튼을 누르면 새 탭으로 열려요"
