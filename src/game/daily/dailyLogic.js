@@ -169,7 +169,9 @@ export const bossLeft = () => Math.max(0, B.perDay - refreshDay().bossUsed);
 // 이 보스가 큰 보스(같은 자리 숲 보스 = 사마귀)인지
 const isBig = (id) => STAGE_LIST.some((s) => stageBosses(s.id).bigBoss === id);
 
-// 오늘의 보스 { id, name, stage, big, swapped 안 연 스테이지라 숲 보스로 바꿨는지 }
+// 오늘의 보스 { id, boss, name, stage, big, swapped 안 연 스테이지라 숲 보스로 바꿨는지 }
+// 이 값을 그대로 전투(Game.js → battle.js newRun의 daily)에 넘긴다. 전투는 보스 키를 boss 칸에서 읽으므로 id와 같은 값을 boss에도 둔다
+// (예전에는 boss 칸이 없어서 첫 웨이브를 만들 때 보스를 못 찾아 웨이브가 시작되지 않았음)
 export function todayBoss ()
 {
     let id = B.week[new Date().getDay()];
@@ -201,7 +203,7 @@ export function todayBoss ()
         swapped = true;
     }
 
-    return { id, name: ENEMIES[id].name, stage, big, swapped };
+    return { id, boss: id, name: ENEMIES[id].name, stage, big, swapped };
 }
 
 // 도전 시작: 횟수 1을 쓰고 미션 진행 +1. 남은 횟수가 없으면 false
