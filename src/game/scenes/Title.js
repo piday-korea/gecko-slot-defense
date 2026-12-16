@@ -2,7 +2,8 @@ import { Scene } from 'phaser';
 import { tryFullscreen } from '../screen';
 import { SV } from '../save';
 import { UI_KIT, C } from './uiKit';
-import { FONT } from '../fonts';
+import { FONT, FONT_BIG } from '../fonts';
+import { heroKey, HERO_FRAME } from '../art/morphArt';
 import { PROMO, linkButtons } from './promo';
 import { autoOpenBanners, isBannerOpen } from '../bannerPopup';
 
@@ -12,6 +13,8 @@ import { autoOpenBanners, isBannerOpen } from '../bannerPopup';
 // 아래쪽: [블로그] [인스타그램] 버튼(promo.js), 맨 아래 작은 글씨로 "개발자: k.pi_day".
 // 버튼을 누르면 시작하지 않는다(버튼은 링크만 새 탭으로 연다).
 // 들어오면 홍보·광고 배너 팝업이 한 번 뜬다(bannerPopup.js). 팝업이 떠 있는 동안에는 시작하지 않는다.
+// 가운데: "크레 슬롯 디펜스" 글자 아래에 크레(노멀 성체) 도트 그림을 크게(숨쉬기 동작), 코르크 받침 위에.
+// 뒤에는 흐린 슬롯 릴(title-reels)과 몰려오는 벌레 실루엣(art/uiArt.js, art/bugArt.js 그림).
 export class Title extends Scene
 {
     constructor ()
@@ -21,13 +24,27 @@ export class Title extends Scene
 
     create ()
     {
+        // 뒤 그림: 흐린 슬롯 릴 + 벌레 실루엣(오른쪽에서 몰려옴)
+        const reels = this.add.image(0, 0, 'title-reels').setScale(4).setAlpha(0.32);
+        const BUGS = [ [ 'stag', 4, 0.2 ], [ 'cri', 2, 0.24 ], [ 'mw', 2, 0.2 ], [ 'man', 4, 0.16 ], [ 'cri', 2, 0.18 ], [ 'wasp', 2, 0.2 ] ];
+        const bugs = BUGS.map(([ id, sc, a ]) => this.add.image(0, 0, 'bugsil-' + id).setScale(sc).setAlpha(a).setOrigin(0.5, 1));
+
+        // 크레(노멀 성체) + 코르크 받침
+        const HERO_SC = 8;
+        const perch = this.add.image(0, 0, 'title-perch').setScale(4).setOrigin(0.5, 0);
+        const hero = this.add.image(0, 0, heroKey('normal', 3, 0, HERO_FRAME.idle0)).setScale(HERO_SC).setOrigin(0.5, 1);
+        let breath = 0;
+
+        this.time.addEvent({ delay: 520, loop: true, callback: () => { breath ^= 1; hero.setTexture(heroKey('normal', 3, 0, breath ? HERO_FRAME.idle1 : HERO_FRAME.idle0)); } });
+
         const title = this.add.text(0, 0, '크레 슬롯 디펜스', {
-            fontFamily: 'sans-serif', fontSize: 72, fontStyle: 'bold', color: '#ffffff',
-            stroke: '#000000', strokeThickness: 8
+            fontFamily: FONT_BIG, fontSize: 76, color: '#ffc04a',
+            stroke: '#3a1d00', strokeThickness: 10,
+            shadow: { offsetX: 0, offsetY: 6, color: '#120a06', fill: true, stroke: true }
         }).setOrigin(0.5);
 
         const hint = this.add.text(0, 0, '화면을 탭하면 시작', {
-            fontFamily: 'sans-serif', fontSize: 32, color: '#ffe08a'
+            fontFamily: FONT, fontSize: 30, color: '#ffe08a', stroke: '#120a06', strokeThickness: 6
         }).setOrigin(0.5);
 
         const credit = this.add.text(0, 0, PROMO.creditLine, {
@@ -45,8 +62,18 @@ export class Title extends Scene
             const { width, height } = this.scale;
 
             this.L.W = width;
-            title.setPosition(width / 2, height / 2 - 100);
-            hint.setPosition(width / 2, height / 2 + 10);
+            const cx = width / 2;
+            const feet = height / 2 + 105; // 크레 발 높이
+
+            title.setPosition(cx, 112);
+            reels.setPosition(cx, feet - 110);
+            hero.setPosition(cx, feet);
+            perch.setPosition(cx, feet - 8);
+            // 벌레: 오른쪽 길(받침 높이)과 위아래 줄에 흩어져 왼쪽(크레)을 향해
+            const spots = [ [ 0.79, feet + 20 ], [ 0.9, feet + 10 ], [ 0.72, feet + 70 ], [ 0.14, feet - 150 ], [ 0.86, feet - 140 ], [ 0.2, feet + 60 ] ];
+
+            bugs.forEach((b, i) => b.setPosition(Math.round(width * spots[i][0]), spots[i][1]));
+            hint.setPosition(cx, feet + 92);
             credit.setPosition(width / 2, height - 10);
             this.drawPromo(width, height);
         };

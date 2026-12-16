@@ -1,7 +1,7 @@
 import { Scene } from 'phaser';
 import { initSound, sfx } from '../audio/sfx';
 import { SV, saveSV, need, stageName, stageIndex } from '../save';
-import { heroKey } from '../art/morphArt';
+import { heroKey, HERO_FRAME } from '../art/morphArt';
 import { morphName, gradeOf, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
 import { openMorphSlot, openDex } from './morphScreens';
 import { pendingRetro, clearRetro, totals, totalsLine, gainLine } from '../morph/collection';
@@ -19,10 +19,11 @@ import STAGES from '../../data/stages.json';
 import NEST from '../../data/nest.json';
 import WAVES from '../../data/waves.json';
 import { openDaily, openOffline } from './dailyScreen';
-import { openDeco, drawDecos } from './decoScreen';
+import { openDeco } from './decoScreen';
+import { drawRoom, drawGoldBorder } from './nestRoom';
 import { promoBlock, openCredits } from './promo';
 import { openBanners } from '../bannerPopup';
-import { DAILY, DECO, refreshDay, dailyOpen, missionsOpen, bossOpen, bossLeft, claimableCount, hasDailyAlert, decoOpen, decoOwned, offlinePending } from '../daily/dailyLogic';
+import { DAILY, DECO, refreshDay, dailyOpen, missionsOpen, bossOpen, bossLeft, claimableCount, hasDailyAlert, decoOpen, decoOwned, decoOn, offlinePending } from '../daily/dailyLogic';
 
 // 둥지(로비) 씬: 판과 판 사이에 머무는 곳 (기획서 10.1).
 // 가운데에 지금 키우는 크레(모프·등급·레벨·성장 단계·경험치), 아래에 버튼 줄.
@@ -31,7 +32,9 @@ import { DAILY, DECO, refreshDay, dailyOpen, missionsOpen, bossOpen, bossLeft, c
 // [먹이주기]는 보스를 처음 잡으면 열리고 먹이주기 창(feedScreen.js)을 띄운다. 받은 버프는 크레 정보 아래에 보인다.
 // [슬롯 강화]는 출발 준비와 같은 조건(웨이브 5 도달)에 열리고 슬롯 강화 창(upgradeScreen.js)을 띄운다.
 // [일일]은 크레 Lv5(미션) 또는 숲 첫 클리어(일일 보스)에 열리고 일일 창(dailyScreen.js)을 띄운다. 받을 게 있으면 빨간 점.
-// [꾸미기]는 숲 첫 클리어에 열리고 꾸미기 창(decoScreen.js)을 띄운다. 켜 둔 장식은 크레 판 배경에 보인다(기획서 10.2-1).
+// [꾸미기]는 숲 첫 클리어에 열리고 꾸미기 창(decoScreen.js)을 띄운다. 켜 둔 장식은 크레 판(사육장, nestRoom.js)에 보이고, 황금 테두리는 화면 둘레에(기획서 10.2-1).
+// 크레 판은 유리 사육장 안(nestRoom.js): 크레가 가끔 좌우로 걷거나 나뭇가지에 올라갔다 내려온다(heroLife).
+// 버튼·지갑·경험치 막대 옆 아이콘은 art/uiArt.js 그림(2배)이다.
 // 둥지에 들어올 때 오프라인 보상이 쌓여 있으면 받기 창을 띄운다(기획서 10.8).
 // 높이는 늘 720, 가로는 1280~1680. 가로가 바뀌면 바탕 화면을 다시 그린다.
 
@@ -114,7 +117,7 @@ export class Nest extends Scene
     // ---------- 바탕 화면 ----------
     draw ()
     {
-        if (this.heroImg) this.tweens.killTweensOf(this.heroImg);
+        this.stopHeroLife();
         if (this.loopFx) this.tweens.killTweensOf(this.loopFx); // 반딧불·빨간 점 깜빡임
         this.loopFx = [];
         this.ui.removeAll(true);
@@ -137,13 +140,14 @@ export class Nest extends Scene
         const heroH = rowY - PAD - heroY;
 
         this.panel(g, PAD, heroY, W - PAD * 2, heroH, [ 0x2f3a22, 0x2b2119 ]);
-        // 둥지 꾸미기: 켜 둔 장식을 크레 판 배경에 (크레 그림·글자 뒤). hw = 크레 그림이 있는 왼쪽 부분
-        this.loopFx.push(...drawDecos(this, g, this.ui, { x: PAD + 9, y: heroY + 9, w: W - PAD * 2 - 18, h: heroH - 18, hw: Math.min(520, W * 0.4) + 60 }));
         this.drawHero(g, heroY, heroH);
 
         // 아래 버튼 줄
         this.panel(g, PAD, rowY, W - PAD * 2, ROW_PANEL_H);
         this.drawButtons(rowY + (ROW_PANEL_H - ROW_H) / 2);
+
+        // 둥지 꾸미기 [황금 테두리]: 화면 전체 둘레 (판 바깥 여백)
+        if (decoOn('gold')) drawGoldBorder(this, this.ui, W, H);
     }
 
     // 둥지 지갑: 오른쪽 끝(rx)부터 왼쪽으로 "둥지 슈퍼푸드 N", "둥지 골드 N"
@@ -155,8 +159,10 @@ export class Nest extends Scene
         {
             const v = this.text(this.ui, x, cy, val.toLocaleString(), 22, col, { big: true }).setOrigin(1, 0.5);
             const l = this.text(this.ui, v.x - v.width - 8, cy, label, 15, C.ink, { shadow: 0 }).setOrigin(1, 0.5);
+            const ic = this.add.image(l.x - l.width - 6, cy, label === '둥지 골드' ? 'cur-nestGold' : 'cur-sf').setOrigin(1, 0.5).setScale(2);
 
-            x = l.x - l.width - 28;
+            this.ui.add(ic);
+            x = ic.x - ic.displayWidth - 24;
         }
     }
 
@@ -173,16 +179,27 @@ export class Nest extends Scene
         const sc = Math.max(1, Math.floor(Math.min(boxW / adult.width, boxH / adult.height)));
         const floorY = mid + boxH / 2 - 10;
 
-        g.fillStyle(0x000000, 0.25).fillEllipse(hx, floorY, boxW * 0.75, 26);
-
-        this.heroImg = this.add.image(hx, floorY, heroKey(SV.morph, stageIndex(SV.lv), 0, 0)).setOrigin(0.5, 1).setScale(sc);
-        this.ui.add(this.heroImg);
-        // 통통 튀기
-        this.tweens.add({ targets: this.heroImg, y: floorY - 8, scaleY: sc * 1.04, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-
-        // 오른쪽: 이름·등급·레벨·단계·경험치
+        // 오른쪽 글자 줄 자리 (사육장 그림이 글자를 가리지 않게 먼저 계산)
         const x = PAD + 60 + boxW;
         const barW = Math.min(620, W - PAD - 40 - x);
+
+        // 사육장(벽·바닥재·은신처·그릇·나뭇가지 + 켜 둔 장식). 크레·글자보다 뒤
+        const room = drawRoom(this, this.ui, { x: PAD + 9, y: top + 9, w: W - PAD * 2 - 18, h: h - 18 }, { heroX: hx, floorY, textX: x, textR: x + barW });
+
+        this.loopFx.push(...room.anim);
+
+        // 크레 그림자 + 크레
+        this.heroShadow = this.add.ellipse(hx, floorY, boxW * 0.75, 26, 0x000000, 0.25);
+        this.ui.add(this.heroShadow);
+        this.heroImg = this.add.image(hx, floorY, heroKey(SV.morph, stageIndex(SV.lv), 0, HERO_FRAME.idle0)).setOrigin(0.5, 1).setScale(sc);
+        this.ui.add(this.heroImg);
+        this.heroLife({ hx, floorY, sc, climb: room.climb });
+
+        // 글자 줄의 판·막대는 사육장 그림 앞에 (g는 사육장보다 먼저 그려져서 따로)
+        g = this.add.graphics();
+        this.ui.add(g);
+
+        // 오른쪽: 이름·등급·레벨·단계·경험치
         const G = gradeOf(SV.morph);
         let y = top + 40;
 
@@ -213,6 +230,7 @@ export class Nest extends Scene
         g.fillStyle(0x9be36b).fillRect(x + 3, y + 3, Math.round((barW - 6) * p), 28);
         g.fillStyle(0xffffff, 0.2).fillRect(x + 3, y + 3, Math.round((barW - 6) * p), 4);
         this.text(this.ui, x + barW / 2, y + 17, max ? '최고 레벨!' : `경험치 ${Math.floor(SV.exp)} / ${need(SV.lv)}`, 16, C.ink, { shadow: 2 }).setOrigin(0.5);
+        this.ui.add(this.add.image(x, y + 17, 'cur-exp').setScale(2)); // 막대 왼쪽 끝에 경험치 아이콘
         y += 50;
 
         // 다음 성장 단계 안내
@@ -276,15 +294,27 @@ export class Nest extends Scene
         let x = Math.round((W - total) / 2);
         const open = slotOpen();
 
-        const btn = (w, label, onPress, style = {}, sub) =>
+        // 버튼: 위에 아이콘(2배, 잠겨 있으면 자물쇠), 가운데 이름, 아래 작은 설명. [출격]은 아이콘을 이름 왼쪽에 3배로
+        const btn = (w, label, onPress, style = {}, sub, ic, locked) =>
         {
-            const b = this.button(x, y, w, ROW_H, label, () => { initSound(this); if (!this.modal) onPress(); }, { size: 20, ...style });
+            const ty = ic && !style.wide ? (sub ? 60 : 66) : sub ? ROW_H / 2 - 12 : undefined;
+            const b = this.button(x, y, w, ROW_H, label, () => { initSound(this); if (!this.modal) onPress(); }, { size: 20, ty, ...style });
 
-            if (sub)
+            if (ic && style.wide)
             {
-                b.t.y -= 12;
-                b.c.add(this.add.text(w / 2, ROW_H / 2 + 18, sub, { fontFamily: b.t.style.fontFamily, fontSize: '13px', color: C.mut }).setOrigin(0.5));
+                const im = this.add.image(0, ROW_H / 2, ic).setScale(3).setOrigin(0.5);
+                const span = im.displayWidth + 12 + b.t.width;
+
+                im.x = (w - span) / 2 + im.displayWidth / 2;
+                b.t.x = im.x + im.displayWidth / 2 + 12 + b.t.width / 2;
+                b.c.addAt(im, 1);
             }
+            else if (ic)
+            {
+                b.c.addAt(this.add.image(w / 2, 26, locked ? 'lock' : ic).setScale(2), 1);
+            }
+
+            if (sub) b.c.add(this.add.text(w / 2, ic ? 82 : ROW_H / 2 + 18, sub, { fontFamily: b.t.style.fontFamily, fontSize: '13px', color: C.mut }).setOrigin(0.5));
 
             x += w + GAP;
 
@@ -292,28 +322,28 @@ export class Nest extends Scene
         };
         const dim = { bg: 0x241b14, color: '#8a7a66' };
 
-        btn(goW, '출격', () => this.openStages(), { size: 30, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] });
-        btn(unit, '도감', () => openDex(this, { canSwap: true, back: () => this.closeModal() }), { bg: 0x2f4a3a });
+        btn(goW, '출격', () => this.openStages(), { size: 30, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ], wide: true }, null, 'nb-go');
+        btn(unit, '도감', () => openDex(this, { canSwap: true, back: () => this.closeModal() }), { bg: 0x2f4a3a }, null, 'nb-dex');
         btn(unit, '모프 슬롯', () =>
         {
             if (slotOpen()) openMorphSlot(this, () => this.closeModal());
             else { sfx.no(); this.toast(`성체(Lv.${UNLOCK_LV})가 되면 열려요`); }
-        }, open ? { bg: 0x7a2e5a, color: '#ffffff' } : dim, open ? null : '성체에 열림');
-        btn(unit, '설명서', () => openManual(this), { bg: 0x2f4a3a });
+        }, open ? { bg: 0x7a2e5a, color: '#ffffff' } : dim, open ? null : '성체에 열림', 'nb-morph', !open);
+        btn(unit, '설명서', () => openManual(this), { bg: 0x2f4a3a }, null, 'nb-manual');
         const uOpen = upgradeOpen();
 
         btn(unit, '슬롯 강화', () =>
         {
             if (upgradeOpen()) openUpgrade(this);
             else { sfx.no(); this.toast(`아무 판에서나 웨이브 ${NEST.prep.unlockWave}에 도달하면 열려요`); }
-        }, uOpen ? { bg: 0x2e4a7a, color: '#ffffff' } : dim, uOpen ? `딜러 Lv${slotLv('dealer')} · 스킬 Lv${slotLv('skill')}` : `웨이브 ${NEST.prep.unlockWave}에 열림`);
+        }, uOpen ? { bg: 0x2e4a7a, color: '#ffffff' } : dim, uOpen ? `딜러 Lv${slotLv('dealer')} · 스킬 Lv${slotLv('skill')}` : `웨이브 ${NEST.prep.unlockWave}에 열림`, 'nb-upgrade', !uOpen);
         const fOpen = feedOpen();
 
         btn(unit, '먹이주기', () =>
         {
             if (feedOpen()) openFeed(this);
             else { sfx.no(); this.toast('보스를 처음 잡으면 열려요'); }
-        }, fOpen ? { bg: 0x7a4a1e, color: '#ffffff' } : dim, fOpen ? `버프 ${buffList().length}/${MAX_BUFFS}` : '보스 처치로 열림');
+        }, fOpen ? { bg: 0x7a4a1e, color: '#ffffff' } : dim, fOpen ? `버프 ${buffList().length}/${MAX_BUFFS}` : '보스 처치로 열림', 'nb-feed', !fOpen);
         // 일일: 미션(크레 Lv5) 또는 일일 보스(숲 첫 클리어)가 열리면. 받을 게 있으면 빨간 점 (기획서 10.8)
         const dOpen = dailyOpen();
         const BD = DAILY.boss;
@@ -323,7 +353,7 @@ export class Nest extends Scene
         {
             if (dailyOpen()) openDaily(this, { onBoss: (boss) => this.scene.start('Game', { daily: boss }) });
             else { sfx.no(); this.toast(`크레 Lv.${DAILY.missions.unlockLv}가 되거나 ${stageName0(BD.unlockClear)}을 클리어하면 열려요`); }
-        }, dOpen ? { bg: 0x2e6a5a, color: '#ffffff' } : dim, dSub);
+        }, dOpen ? { bg: 0x2e6a5a, color: '#ffffff' } : dim, dSub, 'nb-daily', !dOpen);
 
         if (dOpen && hasDailyAlert()) this.redDot(db.c, unit);
 
@@ -334,7 +364,7 @@ export class Nest extends Scene
         {
             if (decoOpen()) openDeco(this);
             else { sfx.no(); this.toast(`${stageName0(DAILY.deco.unlockClear)} ${WAVES.totalWaves}웨이브를 클리어하면 열려요`); }
-        }, kOpen ? { bg: 0x5a3a7a, color: '#ffffff' } : dim, kOpen ? `장식 ${DECO.filter((d) => decoOwned(d.id)).length}/${DECO.length}` : '숲 클리어에 열림');
+        }, kOpen ? { bg: 0x5a3a7a, color: '#ffffff' } : dim, kOpen ? `장식 ${DECO.filter((d) => decoOwned(d.id)).length}/${DECO.length}` : '숲 클리어에 열림', 'nb-deco', !kOpen);
     }
 
     // 버튼 오른쪽 위 빨간 점 (받을 게 있음). 살짝 커졌다 작아짐
@@ -422,15 +452,85 @@ export class Nest extends Scene
         openPrep(this, st, {}, { onStart: go, onBack: () => { this.closeModal(); this.openStages(); } });
     }
 
-    // 도트 자물쇠 (가운데 cx, 위 cy)
+    // 자물쇠 그림(3배, art/uiArt.js 'lock'). g와 같은 곳(창 컨테이너)에 넣는다. 가운데 cx, 위 cy 근처
     drawLock (g, cx, cy)
     {
-        g.fillStyle(C.edge).fillRect(cx - 14, cy - 22, 28, 6).fillRect(cx - 14, cy - 22, 6, 22).fillRect(cx + 8, cy - 22, 6, 22);
-        g.fillStyle(0xb9b2a6).fillRect(cx - 11, cy - 19, 22, 3).fillRect(cx - 11, cy - 19, 3, 19).fillRect(cx + 8, cy - 19, 3, 19);
-        g.fillStyle(C.edge).fillRect(cx - 20, cy - 2, 40, 30);
-        g.fillStyle(0xffc04a).fillRect(cx - 17, cy + 1, 34, 24);
-        g.fillStyle(0xfff3b0).fillRect(cx - 17, cy + 1, 34, 3);
-        g.fillStyle(C.edge).fillRect(cx - 3, cy + 8, 6, 10);
+        const im = this.add.image(cx, cy + 3, 'lock').setScale(3);
+
+        (g.parentContainer || this.ui).add(im);
+
+        return im;
+    }
+
+    // ---------- 크레 움직임 (사육장 안) ----------
+    // 가만히 숨쉬다가(통통 튀기) 가끔 좌우로 몇 걸음 걷거나, 나뭇가지에 올라가 잠깐 쉬고 내려온다.
+    // 걸을 때는 대기0·대기1 그림을 번갈아 보여 주고 가는 쪽을 본다. 자리는 크레 그림 상자 안(글자 줄을 가리지 않음)
+    heroLife ({ hx, floorY, sc, climb })
+    {
+        const img = this.heroImg;
+        const sh = this.heroShadow;
+        const st = stageIndex(SV.lv);
+        const key = (f) => heroKey(SV.morph, st, 0, f);
+        const life = { timers: [], stepT: null };
+        const later = (ms, fn) =>
+        {
+            life.timers = life.timers.filter((t) => t.getProgress() < 1);
+            life.timers.push(this.time.delayedCall(ms, fn));
+        };
+
+        this.life = life;
+
+        const bob = () =>
+        {
+            this.tweens.killTweensOf(img);
+            img.setTexture(key(HERO_FRAME.idle0));
+            this.tweens.add({ targets: img, y: img.y - 8, scaleY: sc * 1.04, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        };
+        // 걷는 동안 그림 번갈아
+        const steps = (on) =>
+        {
+            if (life.stepT) { life.stepT.remove(); life.stepT = null; }
+            if (on) life.stepT = this.time.addEvent({ delay: 170, loop: true, callback: () => img.setTexture(key(img.texture.key === key(0) ? HERO_FRAME.idle1 : HERO_FRAME.idle0)) });
+            else img.setTexture(key(HERO_FRAME.idle0));
+        };
+        const move = (tx, ty, angle, ms, done) =>
+        {
+            this.tweens.killTweensOf(img);
+            img.setScale(sc).setFlipX(tx < img.x - 1);
+            steps(true);
+            this.tweens.add({ targets: img, x: tx, y: ty, angle, duration: ms, ease: 'Sine.easeInOut', onComplete: () => { steps(false); done(); } });
+            this.tweens.add({ targets: sh, x: tx, alpha: ty < floorY - 4 ? 0.4 : 1, duration: ms, ease: 'Sine.easeInOut' });
+        };
+        const rest = () =>
+        {
+            img.setFlipX(false);
+            bob();
+            later(3500 + Math.random() * 4000, act);
+        };
+        const act = () =>
+        {
+            const onBranch = img.y < floorY - 4;
+
+            if (onBranch) { move(hx, floorY, 0, 1300, rest); return; }
+            if (climb && Math.random() < 0.35) { move(climb.x, climb.y, climb.angle, 1500, () => { img.setFlipX(false); bob(); later(3000 + Math.random() * 2500, act); }); return; }
+
+            const tx = hx + (Math.abs(img.x - hx) > 10 ? 0 : (Math.random() < 0.5 ? -1 : 1) * (24 + Math.random() * 26));
+
+            move(tx, floorY, 0, 1100 + Math.abs(tx - img.x) * 12, rest);
+        };
+
+        bob();
+        later(2500 + Math.random() * 2000, act);
+    }
+
+    stopHeroLife ()
+    {
+        if (this.heroImg) this.tweens.killTweensOf(this.heroImg);
+        if (this.heroShadow) this.tweens.killTweensOf(this.heroShadow);
+        if (!this.life) return;
+        for (const t of this.life.timers) t.remove();
+        if (this.life.stepT) this.life.stepT.remove();
+        this.life = null;
     }
 
     // ---------- 수집 보너스 소급 알림 ----------

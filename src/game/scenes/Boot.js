@@ -1,6 +1,6 @@
 import { Scene } from 'phaser';
 import { loadFonts } from '../fonts';
-import { registerTextures } from '../art/pixelArt';
+import { loadUiArt, registerUiTextures } from '../art/uiArt';
 import { loadMorphSheets, registerMorphTextures } from '../art/morphArt';
 import { loadDealerArt, registerDealerTextures } from '../art/dealerArt';
 import { loadBugArt, registerBugTextures } from '../art/bugArt';
@@ -34,12 +34,14 @@ export class Boot extends Scene
         loadDealerArt(this);
         // 벌레 그림 시트(public/sprites/bugs/), 먹이 심볼, 스테이지 배경(public/sprites/stages/)
         loadBugArt(this);
+        // 아이콘·둥지 사육장·꾸미기·카드 테두리·타이틀 조각(public/sprites/ui/ui.png)
+        loadUiArt(this);
     }
 
     create ()
     {
         // 도트 그림을 텍스처로 만들고, 글꼴이 준비되면 제목 화면으로 간다.
-        registerTextures(this);
+        registerUiTextures(this);
         registerMorphTextures(this);
         registerDealerTextures(this);
         registerBugTextures(this);

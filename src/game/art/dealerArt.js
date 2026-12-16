@@ -1,7 +1,7 @@
 // 보조 딜러 16종 그림과 슬롯 심볼(게코·도마뱀·뱀·카멜레온·거북·전설·크레 와일드·알). 자체 제작(assets/CREDITS.md, docs/ART_STYLE.md 참고).
 // 그림은 tools/dealer-art/ 의 코드가 픽셀을 찍어 만든 PNG다. 다시 만들기: npm run art:dealers
 // 딜러 시트: 칸 48×48, 가로 5칸 = 대기0·대기1·공격0·공격1·맞음 (public/sprites/dealers/딜러id.png)
-// 심볼: 한 장씩 (public/sprites/symbols/심볼id.png). 먹이 심볼(귀뚜라미·밀웜·누에)은 pixelArt.js가 그린다.
+// 심볼: 한 장씩 (public/sprites/symbols/심볼id.png). 먹이 심볼(귀뚜라미·밀웜·누에)은 bugArt.js가 읽는다.
 // 여기서는 예전과 같은 이름의 텍스처(dl-·rep-·repsil-·sym-)로 등록한다(화면 코드는 그대로 쓴다).
 import DEALERS from '../../data/dealers.json';
 
