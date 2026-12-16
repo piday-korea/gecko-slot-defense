@@ -264,15 +264,23 @@ export class Game extends Scene
             if (!over.length) this.fieldTap(pointer);
         });
 
+        // 스페이스바: 사냥 보너스 중이면 혀 날리기, 아니면 [돌리기] 버튼을 누른 것과 똑같이 (골드 부족·돌아가는 중 같은 규칙 그대로).
+        // 창(스킬 카드·설명서·교체 창·정산 등)이 떠 있으면 아무것도 하지 않는다. 꾹 누르고 있어도 한 번만.
+        // 브라우저가 스페이스바로 화면을 내리거나, 눌려 있던 다른 버튼을 누르지 않게 기본 동작을 막는다(addCapture + preventDefault)
         if (this.input.keyboard)
         {
-            this.input.keyboard.on('keydown-SPACE', (ev) =>
+            const kb = this.input.keyboard;
+
+            kb.addCapture('SPACE');
+            this.events.once('shutdown', () => kb.removeCapture('SPACE'));
+            kb.on('keyup-SPACE', (ev) => ev.preventDefault());
+            kb.on('keydown-SPACE', (ev) =>
             {
-                if (this.S.hunt && !this.modal)
-                {
-                    ev.preventDefault();
-                    this.battle.huntTap();
-                }
+                ev.preventDefault();
+                if (ev.repeat || this.modal) return;
+                initSound(this);
+                if (this.S.hunt) this.battle.huntTap();
+                else this.spinBtn.press();
             });
         }
 
@@ -411,6 +419,16 @@ export class Game extends Scene
             c,
             setEnabled: (v, reason = null) => { why = v ? null : reason; if (enabled !== v) { enabled = v; draw(); } },
             setLabel: (s) => { if (t.text !== s) t.setText(s); },
+            // 손가락·마우스 없이 누르기 (키보드 단축키용): 눌렀을 때와 똑같이 흐리면 이유를 띄우고, 아니면 실행 + 잠깐 눌린 모양
+            press: () =>
+            {
+                if (!c.scene) return;
+                if (!enabled) { if (why) blockedTap(this, c, w, why); return; }
+                down = true;
+                draw();
+                this.time.delayedCall(90, () => { down = false; draw(); });
+                onPress();
+            },
             setGrad: (grad, color) =>
             {
                 if (style.grad === grad) return;
@@ -567,6 +585,14 @@ export class Game extends Scene
         this.spinBtn = this.button(MACH_X, SPIN_Y, MACH_W, SPIN_H, '', () => this.pull(), {
             size: 18, color: '#3a1d00', grad: SPIN_GRAD
         });
+
+        // 키보드가 있는 PC에서만 버튼 오른쪽 아래에 작게 "Space" (스페이스바로도 돌릴 수 있다는 표시)
+        if (this.sys.game.device.os.desktop)
+        {
+            this.spinBtn.c.add(this.add.text(MACH_W - 10, SPIN_H - 7, 'Space', {
+                fontFamily: FONT, fontSize: '11px', color: '#3a1d00', backgroundColor: '#ffffff55', padding: { x: 4, y: 1 }
+            }).setOrigin(1, 1).setAlpha(0.8));
+        }
     }
 
     // 무료 스핀·사냥 보너스 중에는 캐비닛이 보라색 (v4 .cab.fs)
