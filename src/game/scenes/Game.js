@@ -7,6 +7,7 @@ import { bugColor } from '../art/pixelArt';
 import { SV, saveSV, need, stageName, stageIndex, TEST } from '../save';
 import { ENDLESS, endlessBest } from '../battle/endlessLogic';
 import { HERO_FRAME, heroKey, heroIconKey } from '../art/morphArt';
+import { DEALER_FRAME } from '../art/dealerArt';
 import { morphName, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
 import { openDex } from './morphScreens';
 import { totalsLine, gainLine } from '../morph/collection';
@@ -1657,10 +1658,14 @@ export class Game extends Scene
         }
 
         // 보조 딜러
+        // 동작 그림: 대기 2칸(숨쉬기, 칸마다 박자를 조금씩 엇갈림), 공격 2칸(웅크림 → 덮치기), 거미줄에 묶이는 순간 맞음 1칸(하얗게 번쩍)
         for (const d of S.dl)
         {
             const D = DL[d.t];
-            const key = `dl-${d.t}-${d.sq > 0 ? 1 : 0}`;
+            const df = d.webT > 0 && (d.webMax || 0) - d.webT < 0.12 ? DEALER_FRAME.hit
+                : d.sq > 0 ? (d.sq > 0.08 ? DEALER_FRAME.atk0 : DEALER_FRAME.atk1)
+                    : Math.floor(t * 2 + d.c * 0.37 + d.r * 0.61) % 2 ? DEALER_FRAME.idle1 : DEALER_FRAME.idle0;
+            const key = `dl-${d.t}-${df}`;
             const sz = this.texSize(key);
             const x = Math.round(COLX[d.c] - sz.w / 2 + (d.sq > 0 && D.melee ? 3 : 0));
             const y = Math.round(LANE[d.r] - sz.h + 1 - (d.sq > 0 ? 1 : 0));

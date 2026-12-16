@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "art:hero": "node tools/hero-art/build.mjs"
+    "art:hero": "node tools/hero-art/build.mjs",
+    "art:dealers": "node tools/dealer-art/build.mjs"
   },
   "dependencies": {
     "galmuri": "^2.40.3",
