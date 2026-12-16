@@ -586,6 +586,9 @@ export class Game extends Scene
             size: 18, color: '#3a1d00', grad: SPIN_GRAD
         });
 
+        // 돌리기 가격 안내 (#16 규칙: 기본 + 돌린 횟수 + 웨이브, 상한 없음). 숫자는 refreshHud에서 채움
+        this.costNote = this.text(this.ui, MACH_X + MACH_W / 2, SPIN_Y + SPIN_H + 8, '', 12, C.mut, { align: 'center', shadow: 0 }).setOrigin(0.5, 0);
+
         // 키보드가 있는 PC에서만 버튼 오른쪽 아래에 작게 "Space" (스페이스바로도 돌릴 수 있다는 표시)
         if (this.sys.game.device.os.desktop)
         {
@@ -1373,6 +1376,13 @@ export class Game extends Scene
         const S = this.S;
         const cost = spinCost(S.spins, S.wave);
         const canPay = S.gold >= cost || SLOT.testFreeSpin;
+
+        // 가격이 오르는 이유를 짧게: 가격 = 기본 + 돌린 횟수 몫 + 웨이브 몫 (slot.json spinCost)
+        const SC = SLOT.spinCost;
+        const bySpin = Math.floor(S.spins / SC.addEvery) * SC.add;
+        const note = `가격 ${cost} = 기본 ${SC.base} + 돌린 횟수 ${bySpin} + 웨이브 ${cost - SC.base - bySpin}\n${SC.addEvery}번 돌릴 때마다 +${SC.add}, 웨이브마다 +${SC.perWave || 0} (상한 없음)`;
+
+        if (this.costNote.text !== note) this.costNote.setText(note);
 
         this.spinBtn.setLabel(S.hunt || S.huntWait ? '사냥 보너스 중' : S.pending ? '먼저 배치하세요' : S.fs > 0 ? `무료 스핀 ${S.fs}회 · ×${S.fsMult}` : `돌리기 · ${cost} 골드`);
         // 골드가 모자라 흐릴 때 누르면 얼마나 모자란지 알려 줌
