@@ -1,168 +1,120 @@
-// 크레 도트 그림: 성장 단계 4종(베이비·아성체·준성체·성체) × 모프 14종. 자체 제작(assets/CREDITS.md 참고).
-// 성체 모양은 기존 크레 그림(SPRITES.GECKO)과 같고, 어린 단계일수록 작고 머리가 크고 볏이 짧다.
-// 색 글자: b 몸, s 무늬, l 입술·배, c 볏, t 꼬리, d 다리, k 눈 + 모프 무늬용 p·q(무늬색), w(흰 무늬).
-// 모프마다 색(팔레트)과 무늬 규칙을 정해 두고, 실루엣에서 등줄·옆구리 위치를 계산해 무늬를 덮는다.
+// 크레 그림: 모프 14종 × 성장 단계 4종(베이비·아성체·준성체·성체). 자체 제작(assets/CREDITS.md, docs/ART_STYLE.md 참고).
+// 그림은 tools/hero-art/ 의 코드가 픽셀을 찍어 만든 PNG 스프라이트 시트(public/sprites/hero/모프id.png)다. 다시 만들기: npm run art:hero
+// 시트 배치: 칸 48×48, 가로 5칸 = 대기0·대기1·공격0·공격1·맞음, 세로 8줄 = 성장 단계 4개 × (꼬리 있음 / 꼬리 없음(프로그버트))
+// 여기서는 시트를 잘라 예전과 같은 이름의 텍스처로 등록한다(화면 코드는 그대로 쓴다).
 import MORPHS from '../../data/morphs.json';
-import { SPRITES, sprite, legs2, noTail } from './pixelArt';
 
-// 성장 단계별 몸 모양 (0 베이비 · 1 아성체 · 2 준성체 · 3 성체)
-const STAGE_ROWS = [
-  ['......bbb.',
-   '.....bbkbb',
-   't...bbbbbb',
-   '.tbbbsbbl.',
-   '..tbbbbl..',
-   '...d.d.d..',
-   '..d...d...'],
-  ['........c.c.',
-   '.......bbbbb',
-   't.....bbbkbb',
-   '.tbbbbbbbbbb',
-   '..tbsbbsbll.',
-   '...d.d.d.d..',
-   '..d.d...d.d.'],
-  ['..........c.c.',
-   '.........bbbbb',
-   't.......bbbkbb',
-   't..bbbbbbbbbbb',
-   '.tbbsbbbsbbll.',
-   '..tbbbbbbbll..',
-   '...d.d...d.d..',
-   '..d...d.d...d.'],
-  SPRITES.GECKO
-];
+const CELL = 48;
+const STAGE_COUNT = 4;
 
-const P = (b, s, l, c, t, d, k, x) => Object.assign({ b, s, l, c, t, d, k: k || '#111' }, x || {});
-const WHITE = '#fbf7ee';
-
-// 모프별 색과 무늬. pat: 무늬 규칙 목록(아래 PATTERNS), 실제 모프 특징을 단순하게 살렸다.
-const LOOK = {
-  // 노멀: 지금까지의 크레 색 그대로(황갈색, 무늬 적음)
-  normal: { p: P('#c08a4e', '#e6b679', '#f6dfb4', '#ffd98a', '#a06c36', '#8a5a2e'), pat: [] },
-  // 슈퍼달마시안: 밝은 노랑 바탕에 촘촘한 검은 점 + 빨간 점 조금
-  superdal: { p: P('#f0d27a', '#1a1410', '#fff0c0', '#e8c060', '#d8b060', '#b89040', null, { p: '#17110d', q: '#c0392b' }), pat: [ 'dots' ] },
-  // 카푸치노: 진한 초콜릿 몸 + 머리에서 등까지 이어진 크림색 등줄
-  cappuccino: { p: P('#4a2c1a', '#3a2012', '#7a5232', '#d8b888', '#3a2012', '#2e1a0e', null, { p: '#dcbc8c' }), pat: [ 'dorsal' ] },
-  // 세이블: 어둡고 연기 낀 회갈색, 무늬가 흐리다
-  sable: { p: P('#5e5248', '#52463c', '#857565', '#6e6052', '#4a4038', '#3a322a', '#000'), pat: [ 'smoky' ] },
-  // 릴리화이트: 주황 바탕 + 옆구리·등·볏의 큰 흰 무늬
-  lilly: { p: P('#e07a2e', '#b8561a', WHITE, WHITE, '#c86a26', '#a0521c', null, { w: WHITE }), pat: [ 'lilly' ] },
-  // 아잔틱: 노랑·빨강 색소가 없어 회색조
-  axanthic: { p: P('#7c7c7c', '#3c3c3c', '#d8d8d8', '#a8a8a8', '#626262', '#4a4a4a'), pat: [] },
-  // 초초: 짙은 초콜릿 단색(세이블 × 카푸치노 느낌)
-  choco: { p: P('#3e2418', '#331d12', '#5e3c28', '#4e3020', '#2e1a10', '#24140c', '#000'), pat: [ 'smoky' ] },
-  // 릴리세이블: 세이블 + 흰 무늬
-  lillysable: { p: P('#5e5248', '#52463c', WHITE, WHITE, '#4a4038', '#3a322a', '#000', { w: WHITE }), pat: [ 'smoky', 'lilly' ] },
-  // 프라푸치노(슈퍼 카푸치노): 아주 옅은 크림 단색, 진한 눈
-  frappuccino: { p: P('#ead8b6', '#dcc6a0', '#fff6e4', '#f6e8cc', '#d8c29a', '#c4ac84', '#1a0e08'), pat: [ 'smoky' ] },
-  // 릴리아잔틱: 회색조 + 흰 무늬 (흑백)
-  lillyaxanthic: { p: P('#5a5a5a', '#2e2e2e', WHITE, WHITE, '#4a4a4a', '#383838', null, { w: WHITE }), pat: [ 'lilly' ] },
-  // 릴리초초: 초콜릿 + 흰 무늬
-  lillychoco: { p: P('#3e2418', '#331d12', WHITE, WHITE, '#2e1a10', '#24140c', '#000', { w: WHITE }), pat: [ 'smoky', 'lilly' ] },
-  // 파이드: 몸 대부분을 덮는 큰 흰 얼룩(얼룩소처럼)
-  pied: { p: P('#b8642e', '#8a4a22', WHITE, '#d88a4a', '#a0582a', '#8a4a22', null, { w: WHITE }), pat: [ 'pied' ] },
-  // 픽셀: 빨강 바탕에 노랑·검정 작은 칸이 섞인 모자이크
-  pixel: { p: P('#c8502a', '#2a1a10', '#ffd9a0', '#ffd23f', '#b04422', '#8a3418', null, { p: '#ffd23f', q: '#2a1a10' }), pat: [ 'pixel' ] },
-  // 알비노: 검은 색소가 없어 옅은 레몬·크림, 빨간 눈
-  albino: { p: P('#fff0a8', '#f6d27a', '#fffbe0', '#ffe08a', '#f0d890', '#e8c880', '#e0303a'), pat: [ 'dots-soft' ] }
-};
-
-// 같은 자리면 늘 같은 값이 나오는 0~1 난수
-const hash = (x, y, s = 0) =>
-{
-  let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0;
-
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-};
-
-const BODY = 'bs';
-
-// 무늬 규칙: (글자 배열, 자리 정보) → 바꿀 글자
-const PATTERNS = {
-  dots: (ch, g) => (BODY.includes(ch) ? (hash(g.x, g.y, 1) < 0.42 ? (hash(g.x, g.y, 2) < 0.15 ? 'q' : 'p') : 'b') : ch),
-  'dots-soft': (ch, g) => (ch === 's' ? 's' : BODY.includes(ch) && hash(g.x, g.y, 3) < 0.18 ? 's' : ch),
-  dorsal: (ch, g) => (BODY.includes(ch) && g.top ? 'p' : ch === 's' ? 'b' : ch),
-  smoky: (ch) => (ch === 's' ? 'b' : ch),
-  lilly: (ch, g) =>
-  {
-    if (ch === 'l') return 'w';
-    if (!BODY.includes(ch)) return ch;
-    if (g.bottom && !g.head) return 'w';
-    if (g.top && !g.head && g.x % 3 !== 0) return 'w';
-
-    return ch;
-  },
-  pied: (ch, g) =>
-  {
-    if (!BODY.includes(ch) && ch !== 'l' && ch !== 't') return ch;
-
-    return hash(Math.floor(g.x / 3), Math.floor(g.y / 2), 4) < 0.6 ? 'w' : ch === 's' ? 'b' : ch;
-  },
-  pixel: (ch, g) =>
-  {
-    if (!BODY.includes(ch)) return ch;
-    const r = hash(g.x, g.y, 5);
-
-    return (g.x + g.y) % 2 ? (r < 0.5 ? 'p' : 'b') : (r < 0.3 ? 'q' : 'b');
-  }
-};
-
-// 모양에 모프 무늬를 덮은 새 글자 배열
-function paint (rows, pat)
-{
-  if (!pat.length) return rows;
-
-  const h = rows.length;
-  const w = Math.max(...rows.map((r) => r.length));
-  const at = (x, y) => (y >= 0 && y < h ? rows[y][x] || '.' : '.');
-  const eyeX = rows.reduce((a, r) => (r.indexOf('k') >= 0 ? r.indexOf('k') : a), w);
-
-  return rows.map((r, y) => [ ...r ].map((ch, x) =>
-  {
-    const g = {
-      x, y,
-      top: !BODY.includes(at(x, y - 1)) && at(x, y - 1) !== 'k',
-      bottom: !BODY.includes(at(x, y + 1)) && at(x, y + 1) !== 'l',
-      head: x >= eyeX - 1
-    };
-
-    return pat.reduce((c, f) => PATTERNS[f](c, g), ch);
-  }).join(''));
-}
+// 동작 칸 번호 (heroKey의 f)
+export const HERO_FRAME = { idle0: 0, idle1: 1, atk0: 2, atk1: 3, hit: 4 };
+const FRAME_COUNT = 5;
 
 // 그림 키
 export const heroKey = (morph, stage, frog, f) => `hero-${morph}-${stage}-${frog}-${f}`;
 export const heroIconKey = (morph, stage, frog) => `heroicon-${morph}-${stage}-${frog}`;
 export const morphKey = (morph) => `morph-${morph}`;
 export const morphSilKey = (morph) => `morphsil-${morph}`;
+const sheetKey = (morph) => `herosheet-${morph}`;
 
-const SIL = Object.fromEntries([ ...'bslctdkpqw' ].map((c) => [ c, '#05030a' ]));
+// Boot 씬 preload에서: 모프별 시트 파일 읽기
+export function loadMorphSheets (scene)
+{
+    for (const m of MORPHS.morphs) scene.load.image(sheetKey(m.id), `sprites/hero/${m.id}.png`);
+}
+
+// 칸들 안에서 그림이 실제로 있는 영역(합친 것)
+function bounds (px, W, cells)
+{
+    let x0 = CELL, y0 = CELL, x1 = -1, y1 = -1;
+
+    for (const [ cx, cy ] of cells)
+    {
+        for (let y = 0; y < CELL; y++)
+        {
+            for (let x = 0; x < CELL; x++)
+            {
+                if (!px[((cy * CELL + y) * W + cx * CELL + x) * 4 + 3]) continue;
+                x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+            }
+        }
+    }
+
+    return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
+// 시트의 한 칸에서 r 영역을 sc배로 잘라 새 캔버스로. sil이면 검은 실루엣
+function cut (src, cx, cy, r, sc = 1, sil = false)
+{
+    const c = document.createElement('canvas');
+
+    c.width = r.w * sc;
+    c.height = r.h * sc;
+    const g = c.getContext('2d');
+
+    // 칸 밖(옆 칸)은 읽지 않는다: r이 칸 밖으로 나간 부분은 빈칸으로 둔다
+    const sx = Math.max(0, r.x);
+    const sw = Math.min(CELL, r.x + r.w) - sx;
+
+    g.imageSmoothingEnabled = false;
+    g.drawImage(src, cx * CELL + sx, cy * CELL + r.y, sw, r.h, (sx - r.x) * sc, 0, sw * sc, r.h * sc);
+
+    if (sil)
+    {
+        g.globalCompositeOperation = 'source-in';
+        g.fillStyle = '#05030a';
+        g.fillRect(0, 0, c.width, c.height);
+    }
+
+    return c;
+}
 
 export function registerMorphTextures (scene)
 {
-  const add = (key, canvas) => { if (!scene.textures.exists(key)) scene.textures.addCanvas(key, canvas); };
+    const add = (key, canvas) => { if (!scene.textures.exists(key)) scene.textures.addCanvas(key, canvas); };
 
-  for (const m of MORPHS.morphs)
-  {
-    const L = LOOK[m.id] || LOOK.normal;
-
-    STAGE_ROWS.forEach((base, st) =>
+    for (const m of MORPHS.morphs)
     {
-      for (const frog of [ 0, 1 ])
-      {
-        const r = paint(frog ? noTail(base) : base, L.pat);
+        if (!scene.textures.exists(sheetKey(m.id))) continue;
+        const img = scene.textures.get(sheetKey(m.id)).getSourceImage();
+        const tmp = document.createElement('canvas');
 
-        add(heroKey(m.id, st, frog, 0), sprite(r, L.p, 2));
-        add(heroKey(m.id, st, frog, 1), sprite(legs2(r), L.p, 2));
-        add(heroIconKey(m.id, st, frog), sprite(r, L.p, 3));
-      }
-    });
+        tmp.width = img.width;
+        tmp.height = img.height;
+        const tg = tmp.getContext('2d');
 
-    const adult = paint(SPRITES.GECKO, L.pat);
+        tg.drawImage(img, 0, 0);
+        const px = tg.getImageData(0, 0, img.width, img.height).data;
 
-    add(morphKey(m.id), sprite(adult, L.p, 4));
-    add(morphSilKey(m.id), sprite(SPRITES.GECKO, SIL, 4));
-  }
+        for (let st = 0; st < STAGE_COUNT; st++)
+        {
+            // 한 성장 단계의 모든 동작·꼬리 유무를 같은 크기로 자른다(동작이 바뀌어도 그림이 흔들리지 않게)
+            const all = [];
+
+            for (let frog = 0; frog < 2; frog++) for (let f = 0; f < FRAME_COUNT; f++) all.push([ f, st * 2 + frog ]);
+            const u = bounds(px, img.width, all);
+            // 서 있는 그림(대기0)의 가운데가 텍스처 가운데에 오게 양옆을 맞춘다(덮칠 때만 앞으로 나감)
+            const idle = bounds(px, img.width, [ [ 0, st * 2 ] ]);
+            const mid = idle.x + idle.w / 2;
+            const half = Math.ceil(Math.max(mid - u.x, u.x + u.w - mid));
+            const box = { x: Math.floor(mid - half), y: u.y, w: half * 2, h: u.h };
+
+            for (let frog = 0; frog < 2; frog++)
+            {
+                const row = st * 2 + frog;
+
+                for (let f = 0; f < FRAME_COUNT; f++) add(heroKey(m.id, st, frog, f), cut(tmp, f, row, box));
+                // 정보 칸 아이콘: 대기 그림만 꼭 맞게 2배
+                add(heroIconKey(m.id, st, frog), cut(tmp, 0, row, bounds(px, img.width, [ [ 0, row ] ]), 2));
+            }
+        }
+
+        // 도감·모프 슬롯: 성체 대기 그림 2배, 아직 못 얻은 모프는 검은 실루엣
+        const adultRow = (STAGE_COUNT - 1) * 2;
+        const adult = bounds(px, img.width, [ [ 0, adultRow ] ]);
+
+        add(morphKey(m.id), cut(tmp, 0, adultRow, adult, 2));
+        add(morphSilKey(m.id), cut(tmp, 0, adultRow, adult, 2, true));
+    }
 }

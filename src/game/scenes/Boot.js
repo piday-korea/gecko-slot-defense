@@ -1,7 +1,7 @@
 import { Scene } from 'phaser';
 import { loadFonts } from '../fonts';
 import { registerTextures } from '../art/pixelArt';
-import { registerMorphTextures } from '../art/morphArt';
+import { loadMorphSheets, registerMorphTextures } from '../art/morphArt';
 import { loadPromo } from './promo';
 
 // 로딩 씬: 그림·글꼴을 준비하는 동안 진행 막대를 보여 주고, 끝나면 제목 화면으로 간다.
@@ -26,6 +26,8 @@ export class Boot extends Scene
 
         // 그림 파일: 홍보 배너(타이틀·둥지 아래쪽, promo.js). 파일이 없으면 배너만 빠진다
         loadPromo(this);
+        // 크레 그림 시트(모프 14종, public/sprites/hero/)
+        loadMorphSheets(this);
     }
 
     create ()

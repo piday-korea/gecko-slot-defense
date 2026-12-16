@@ -6,7 +6,7 @@ import { Battle, DL, SK, EN, FW, FH, LANE, COLX, HXC, FRONT, cx, speciesName } f
 import { bugColor } from '../art/pixelArt';
 import { SV, saveSV, need, stageName, stageIndex, TEST } from '../save';
 import { ENDLESS, endlessBest } from '../battle/endlessLogic';
-import { heroKey, heroIconKey } from '../art/morphArt';
+import { HERO_FRAME, heroKey, heroIconKey } from '../art/morphArt';
 import { morphName, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
 import { openDex } from './morphScreens';
 import { totalsLine, gainLine } from '../morph/collection';
@@ -1779,12 +1779,18 @@ export class Game extends Scene
         }
 
         // 크레
+        // 크레 동작 그림: 대기 2칸(숨쉬기), 공격 2칸(웅크림 → 덮치기), 둥지가 갉힐 때 맞음 1칸(하얗게 번쩍)
+        if (this.heroNest !== undefined && S.nest < this.heroNest && t - (this.heroHitAt ?? -9) > 1.2) this.heroHitAt = t;
+        this.heroNest = S.nest;
         const frog = S.frog ? 1 : 0;
-        const hkey = heroKey(SV.morph, stageIndex(SV.lv), frog, S.sq > 0 ? 1 : 0);
-        const hs = this.texSize(hkey);
         const hf = Math.floor(t * 3) % 2;
+        const hframe = t - (this.heroHitAt ?? -9) < 0.1 ? HERO_FRAME.hit
+            : S.sq > 0 ? (S.sq > 0.11 ? HERO_FRAME.atk0 : HERO_FRAME.atk1)
+                : hf ? HERO_FRAME.idle1 : HERO_FRAME.idle0;
+        const hkey = heroKey(SV.morph, stageIndex(SV.lv), frog, hframe);
+        const hs = this.texSize(hkey);
         let hx = HXC - hs.w / 2;
-        let hy = LANE[1] - hs.h + 1 + (hf && S.sq <= 0 ? 1 : 0);
+        let hy = LANE[1] - hs.h + 1;
 
         if (S.jump)
         {
