@@ -7,20 +7,6 @@ import STAGES from '../../data/stages.json';
 
 const OUT = '#120a06';
 
-export const SPRITES = {
-  GECKO:["...........c.c..","..........ccccc.",".........bbbbbb.","t.......bbbbkbbb","t..bbbbbbbbbbbbb",".tbbbsbbbsbbbll.","..tbbbbbbbbbll..","...d.d....d.d...","..d...d..d...d.."],
-  KNOB:["................","................",".........bbbbbb.","........bbbbkbbb","...bbbbbbbbbbbbb",".nnbsbbbsbbbbll.","nnnbbbbbbbbbll..","...d.d....d.d...","..d...d..d...d.."],
-  LIZ:["..........ssss..",".........sbbbbs.","tt....ssbbbbkbbb",".ttbbbbbbbbbbbbb","..tbbsbbsbbbbll.","...bbbbbbbbbll..","...d.d....d.d...","..d...d..d...d.."],
-  SKINK:["...........bbbbb..","tttbbbbbbbbbbbkbbu",".ttbsbsbsbsbsbbbb.","...d.d......d.d..."],
-  HORN:["......s.s.....",".....sbbbbs...","..sbbbbbbbbks.","tbbbsbbsbbbbbb",".bbbbbbbbbbbb.","..d.d...d.d..."],
-  SNAKE:["...............bbb","...bbb......bbbbkb","..bbsbb....bbsb..u",".bb...bb..bb......","bb.....bbbb......."],
-  CHAM:[".........cc...","........cbbc..","....bbbbbbbkb.","...bsbbbbbbbbb","..bbbbbbbbbb..",".tt..d...d....","t..t.d...d....","t.tt..........",".tt..........."],
-  TURT:[".....ssssss.....","....sbsbbsbs....","...sbbsbbsbbs...","..sbsbbsbbsbbsll","..ssssssssssslkl","...dd......dd..."],
-  MON:["................bbbb..","............bbbbbbkbb.","ttt...bbbbbbbbbbbbbbbb","..tttbbsbbsbbsbbbb....",".....bbbbbbbbbbbb.....","......d.d....d.d......",".....d...d..d...d....."],
-  CROC:["..........s.s.s.s.....kk..","ttt.....bbbbbbbbbbbbbbbbbb","..tttbbbbsbsbsbsbbbbwbwbwb",".....bbbbbbbbbbbbbbbbbbbbb","......d..d.......d..d....."],
-  EGG:["..www..",".wwsww.","wwwwwsw","wswwwww","wwwwsww","wwswwww",".wwwww.","..www.."]
-};
-
 const BUG = {
   cri:["a...........",".a..........","..hhbbbbbbw.",".hhbbbbbbbbw","..hbbbbbbbw.","...l.l..ll..","..l..l.l...l"],
   mw:[".hbsbsbsbs.","hbbbbbbbbbb",".bbbbbbbbb.",".l.l.l.l..."],
@@ -64,29 +50,7 @@ export function sprite(rows,pal,sc,flip){sc=sc||1;const h=rows.length,w=Math.max
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(op(x,y)){g.fillStyle=pal[rows[y][x]];g.fillRect((X(x)+1)*sc,(y+1)*sc,sc,sc)}return c}
 const gp=(b,s,l,c,t,d,x)=>Object.assign({b,s,l,c,t,d,k:'#111'},x||{});
 
-// 파충류 종류별 몸 모양(sp)과 색(p). 이름·확률은 src/data/slot.json에 있다.
-const DL = {
-  leo: { sp: 'GECKO', p:gp('#f2c14e','#4a3214','#fff1c2',null,'#d99a2b','#a8762a') },
-  gar: { sp: 'GECKO', p:gp('#c9824f','#6b3a1f','#f0c49a','#e9b48a','#a8643a','#7a4220') },
-  tok: { sp: 'GECKO', p:gp('#6f97d8','#ff7a5c','#d6e2f5',null,'#4a6fae','#3d5a8f') },
-  day: { sp: 'GECKO', p:gp('#3fd16f','#ff3b3b','#d6ffd9',null,'#2aa356','#1f8a45') },
-  cha: { sp: 'GECKO', p:gp('#7d8f4e','#c9c08a','#d8dcb0','#a6b46a','#5f6e38','#4b5a2c') },
-  knob: { sp: 'KNOB', p:gp('#b07a5a','#f0d8c0','#e8c8a8',null,'#8a5a40','#6e4430',{n:'#e8a0a0'}) },
-  lea: { sp: 'GECKO', p:gp('#8a9a6c','#4b5a36','#c8d1b0','#c2d09e','#6d7c52','#55613f') },
-  bea: { sp: 'LIZ', p:gp('#d9a45a','#a8742e','#f0d3a0',null,'#c08a40','#8a5e26') },
-  btg: { sp: 'SKINK', p:gp('#b5a58a','#5a4a38',null,null,'#9a8a70','#5a4a38',{u:'#3a6fe0'}) },
-  hor: { sp: 'HORN', p:gp('#c9a070','#f3e0b8',null,null,'#a88050','#7a5a38') },
-  bal: { sp: 'SNAKE', p:gp('#5a3e22','#d9b070',null,null,null,null,{u:'#ff4f6b'}) },
-  corn: { sp: 'SNAKE', p:gp('#e5713a','#b8241a',null,null,null,null,{u:'#ff4f6b'}) },
-  vei: { sp: 'CHAM', p:gp('#5fc04a','#e8d050',null,'#3f9a35','#4aa83a','#3a8a2e') },
-  sul: { sp: 'TURT', p:gp('#c9a060','#7a5a2e','#d8b878',null,null,'#8a6a40') },
-  mon: { sp: 'MON', p:gp('#7a6a4a','#c8b890',null,null,'#6a5a3a','#4a3e28') },
-  croc: { sp: 'CROC', p:gp('#4f6a3a','#3a5028',null,null,'#45602f','#34481f',{k:'#ffd23f',w:'#fff'}) },
-};
-const HERO=gp('#c08a4e','#e6b679','#f6dfb4','#ffd98a','#a06c36','#8a5a2e');
-
-// 계열 심볼 그림 = 그 계열의 대표 종류 (v4 FAM.rep)
-const FAMILY_ICON = { gk: 'leo', lz: 'bea', sn: 'corn', ch: 'vei', tu: 'sul', lg: 'croc' };
+// 먹이 심볼 그림 = 그 먹이 벌레. 파충류 계열·크레 와일드·알 심볼과 딜러 그림은 art/dealerArt.js(시트 파일)가 맡는다.
 const FOOD_ICON = { f1: 'cri', f2: 'mw', f3: 'silk' };
 
 // 전장 배경(사육장) 크기·위치 — v4와 같다.
@@ -133,10 +97,8 @@ function bakeField (F)
   return bg;
 }
 
-// 걷는 모습 두 번째 프레임: 다리 줄을 한 칸 밀기 (v4 legs2 / shiftLegs), 꼬리 없애기 (프로그버트)
-export const legs2=rows=>rows.map(r=>/^[.d]+$/.test(r)&&r.includes('d')?'.'+r.slice(0,-1):r);
+// 걷는 모습 두 번째 프레임: 다리 줄을 한 칸 밀기 (v4 shiftLegs)
 const shiftLegs=rows=>rows.map(r=>/^[.l]+$/.test(r)?'.'+r.slice(0,-1):r);
-export const noTail=r=>r.map(s=>s.replace(/t/g,'.'));
 export const BOSS_BUGS = ['stag', 'man', 'rhino', 'queen', 'centi', 'widow'];
 
 // 곤충이 죽을 때 튀는 조각 색
@@ -168,25 +130,18 @@ function buffIcon(kind,color){const c=document.createElement('canvas');c.width=c
   else{g.fillRect(20,26,56,44);g.fillStyle=color;for(let i=0;i<3;i++)g.fillRect(26+i*17,32,12,32);g.fillStyle='#fff';for(let i=0;i<3;i++)g.fillRect(28+i*17,44,8,8)}
   return crisp(c)}
 
-// 슬롯 심볼(sym-키), 파충류 종류(rep-키), 전장 배경(field-bg-스테이지id) 텍스처를 등록한다.
-// 전장용: 딜러(dl-키-0/1), 곤충(bug-키-0/1), 사냥 보너스용 뒤집힌 곤충(bugr-키),
-// 벌레 도감 그림(bugd-키)·실루엣(bugsil-키), 꼬리 미끼(tail). 크레(모프·성장 단계별)는 art/morphArt.js가 등록한다, 스킬 아이콘(skill-키), 먹이 버프 아이콘(buff-버프id)
+// 먹이 슬롯 심볼(sym-f1~f3), 전장 배경(field-bg-스테이지id) 텍스처를 등록한다.
+// 전장용: 곤충(bug-키-0/1), 사냥 보너스용 뒤집힌 곤충(bugr-키),
+// 벌레 도감 그림(bugd-키)·실루엣(bugsil-키), 꼬리 미끼(tail), 스킬 아이콘(skill-키), 먹이 버프 아이콘(buff-버프id)
+// 크레(모프·성장 단계별)는 art/morphArt.js, 딜러(dl-·rep-·repsil-)와 파충류·와일드·알 심볼은 art/dealerArt.js가 등록한다.
 export function registerTextures (scene)
 {
   const add = (key, canvas) => { if (!scene.textures.exists(key)) scene.textures.addCanvas(key, canvas); };
 
-  for (const f in FAMILY_ICON) { const D = DL[FAMILY_ICON[f]]; add('sym-' + f, sprite(SPRITES[D.sp], D.p, 2)); }
   for (const f in FOOD_ICON) { const b = FOOD_ICON[f]; add('sym-' + f, sprite(BUG[b], BPAL[b], 2)); }
-  add('sym-wd', sprite(SPRITES.GECKO, HERO, 2));
-  add('sym-eg', sprite(SPRITES.EGG, { w: '#f6ecd6', s: '#c9a46a' }, 3));
-
-  for (const k in DL) add('rep-' + k, sprite(SPRITES[DL[k].sp], DL[k].p, 3));
-  // 딜러 도감에서 아직 못 뽑은 딜러: 같은 그림을 검은 실루엣으로 (repsil-키)
-  for (const k in DL) add('repsil-' + k, sprite(SPRITES[DL[k].sp], Object.fromEntries(Object.entries(DL[k].p).filter(([ , v ]) => v).map(([ c ]) => [ c, '#05030a' ])), 3));
 
   for (const st of STAGES.stages) add('field-bg-' + st.id, bakeField(st.field)); // 스테이지별 전장 배경
 
-  for (const k in DL) { const r = SPRITES[DL[k].sp]; add(`dl-${k}-0`, sprite(r, DL[k].p)); add(`dl-${k}-1`, sprite(legs2(r), DL[k].p)); }
   for (const k in BUG) { const sc = BOSS_BUGS.includes(k) ? 2 : 1; add(`bug-${k}-0`, sprite(BUG[k], BPAL[k], sc)); add(`bug-${k}-1`, sprite(shiftLegs(BUG[k]), BPAL[k], sc)); }
   for (const k of ['cri', 'mw', 'silk', 'gold', 'man']) add('bugr-' + k, sprite(BUG[k], BPAL[k], 1, true));
   // 벌레 도감·설명서용 큰 그림(bugd-키)과 아직 못 만난 벌레의 검은 실루엣(bugsil-키)

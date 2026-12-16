@@ -2,6 +2,7 @@ import { Scene } from 'phaser';
 import { loadFonts } from '../fonts';
 import { registerTextures } from '../art/pixelArt';
 import { loadMorphSheets, registerMorphTextures } from '../art/morphArt';
+import { loadDealerArt, registerDealerTextures } from '../art/dealerArt';
 import { loadPromo } from './promo';
 
 // 로딩 씬: 그림·글꼴을 준비하는 동안 진행 막대를 보여 주고, 끝나면 제목 화면으로 간다.
@@ -28,6 +29,8 @@ export class Boot extends Scene
         loadPromo(this);
         // 크레 그림 시트(모프 14종, public/sprites/hero/)
         loadMorphSheets(this);
+        // 딜러 그림 시트(16종, public/sprites/dealers/)와 슬롯 심볼(public/sprites/symbols/)
+        loadDealerArt(this);
     }
 
     create ()
@@ -35,6 +38,7 @@ export class Boot extends Scene
         // 도트 그림을 텍스처로 만들고, 글꼴이 준비되면 제목 화면으로 간다.
         registerTextures(this);
         registerMorphTextures(this);
+        registerDealerTextures(this);
         loadFonts().then(() => this.scene.start('Title'));
     }
 }
