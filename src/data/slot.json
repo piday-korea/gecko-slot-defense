@@ -58,7 +58,7 @@
   "payout": {
     "goldFactor": 0.35,
     "familyGoldPerMatch": 1,
-    "familyFoodPerMatch": 3
+    "familyFoodPerMatch": 1
   },
 
   "_summon": "계열이 당첨되면 그 계열 안에서 weight 비중으로 한 종류를 뽑는다. ★ = 연속 수 - 2",
@@ -94,8 +94,10 @@
   },
 
   "_cost": "한 번 돌리는 가격 = base + floor(돌린 횟수 / addEvery) × add + floor((지금 웨이브 - 1) × perWave). 웨이브가 갈수록, 많이 돌릴수록 비싸진다",
-  "spinCost": { "base": 5, "addEvery": 2, "add": 1, "perWave": 1 },
+  "spinCost": { "base": 5, "addEvery": 2, "add": 1, "perWave": 1.5 },
   "startGold": 30,
+  "_pity": "꽝 보정: 딜러가 안 나온 유료 스핀이 이 횟수만큼 이어지면 다음 유료 스핀은 딜러가 반드시 나온다(무료 스핀에서 딜러가 나와도 다시 0부터). 0이면 끔. 확률 공개(설명서)에 적혀 있다",
+  "pity": 3,
   "_testFreeSpin": "true면 골드가 모자라도 돌릴 수 있음(테스트용). 평소에는 false",
   "testFreeSpin": false
 }

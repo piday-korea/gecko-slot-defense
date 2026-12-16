@@ -12,15 +12,16 @@ export function effHp (T)
 }
 
 // 잡몹 하나 (0~1 숫자 r로 mix를 위에서부터 맞춤). R = 숲(waves.json 최상위) 또는 waves.json stages.사막·동굴
-function pick (w, R, r)
+// budget = 사막·동굴의 체력 예산용 숲 줄을 만드는 중(forestOnly 줄은 빼서, 숲에만 있는 변화가 사막·동굴 총 체력을 키우지 않게)
+function pick (w, R, r, budget = false)
 {
-    const mix = R.mix.find((x) => w >= x.fromWave && r < x.below);
+    const mix = R.mix.find((x) => !(budget && x.forestOnly) && w >= x.fromWave && r < x.below);
 
     return mix ? mix.bug : R.defaultBug;
 }
 
 // 웨이브 w의 곤충 줄: [ { t 벌레 키, m 체력 배수, mm 그 웨이브 잡몹 체력 배수(보스가 부르는 벌레에 씀) } ]
-// o.stage = 스테이지 { id, hpMult } (없으면 숲), o.em = 무한 모드 추가 배수(없으면 1)
+// o.stage = 스테이지 { id, hpMult, rampWaves } (없으면 숲), o.em = 무한 모드 추가 배수(없으면 1)
 // o.bossPool = 무한 모드에서 섞을 보스 { boss: [키…], bigBoss: [키…] } (없으면 그 스테이지 보스만)
 // o.rnd = 0~1 난수 함수(없으면 Math.random)
 export function buildQueue (w, W, EN, o = {})
@@ -29,7 +30,9 @@ export function buildQueue (w, W, EN, o = {})
     const em = o.em || 1;
     const st = o.stage || { id: 'forest', hpMult: 1 };
     const R = (W.stages && W.stages[st.id]) || null; // 사막·동굴 규칙 (숲이면 null)
-    const sm = st.hpMult || 1;
+    // 스테이지 체력 배수: rampWaves가 있으면 1웨이브부터 rampWaves웨이브까지 1 → hpMult로 서서히 (그 뒤는 hpMult 그대로)
+    const full = st.hpMult || 1;
+    const sm = st.rampWaves > 0 ? 1 + (full - 1) * Math.min(1, w / st.rampWaves) : full;
     const m = (1 + W.hpPerWave * (w - 1)) * em * sm;
     const bm = (1 + W.bossHpPerWave * (w - 1)) * em * sm; // 보스 체력 배수 (잡몹과 따로)
     const boss = w % W.boss.every === 0;
@@ -38,7 +41,7 @@ export function buildQueue (w, W, EN, o = {})
     let q = [];
 
     // 먼저 숲 줄 (숲은 이것이 그대로 웨이브)
-    for (let i = 0; i < count; i++) q.push(pick(w, W, rnd()));
+    for (let i = 0; i < count; i++) q.push(pick(w, W, rnd(), !!R));
 
     // 사막·동굴: 숲 줄의 총 체력을 예산으로 그 스테이지 벌레를 다시 뽑기
     if (R)
