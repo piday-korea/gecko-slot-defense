@@ -529,6 +529,8 @@ export class Battle
         S.fl.push({ x: cx(e) + 4, y: e.y - 4, txt: '+' + g, c: '#ffc02e', t: 0.8 });
         sfx.coin();
 
+        S.fx.push({ k: 'die', b: e.t, x: e.x, y: e.y, t: 0.4, T: 0.4 }); // 죽는 그림 2칸(화면 연출만)
+
         for (let i = 0; i < 6; i++)
         {
             S.fx.push({ k: 'px', x: cx(e), y: cy(e), vx: (Math.random() - 0.5) * 60, vy: -Math.random() * 60, c: this.h.bugColor(e.t), t: 0.5, T: 0.5 });
