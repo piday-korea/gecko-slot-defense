@@ -76,6 +76,8 @@ const OUT_Y = WIN_Y + WIN_H + 10;
 const SPIN_Y = OUT_Y + 72;
 const SPIN_H = 60; // 폰에서도 누르기 쉬운 높이
 const SYM_FONT = 14; // 심볼 이름 글자 (폰에서도 읽히게 줄이지 않음)
+const AUTOSPIN_W = 112; // [자동] 돌리기 버튼 폭 (돌리기 버튼 오른쪽)
+const AUTOSPIN_GAP = 8; // [돌리기]와 [자동] 사이
 
 // 전장: v4의 224×126 전장을 확대해서 보여 준다. 전장 그림은 화면 밖(FX0) 자리에 그리고 전용 카메라로 비춘다.
 // 전장의 크기(224×126)는 규칙이라 그대로 두고, 화면이 넓어지면 확대 배율(Z)만 커진다.
@@ -286,6 +288,7 @@ export class Game extends Scene
                 initSound(this);
                 if (this.eggUi) { this.eggUi.key(); return; }
                 if (this.modal) return;
+                if (this.autoSpin) { this.autoSpinBtn.press(); return; } // 자동 돌리기 중이면 "멈춤"
                 this.spinBtn.press();
             });
             kb.on('keydown-LEFT', () => { if (this.eggUi && this.eggUi.move) this.eggUi.move(-1); });
@@ -397,7 +400,7 @@ export class Game extends Scene
         const c = this.add.container(x, y);
         const g = this.add.graphics();
         const t = this.add.text(w / 2, h / 2, label, {
-            fontFamily: FONT, fontSize: `${style.size || 15}px`, color: style.color || C.ink
+            fontFamily: FONT, fontSize: `${style.size || 15}px`, color: style.color || C.ink, align: 'center'
         }).setOrigin(0.5);
         let enabled = true;
         let why = null; // 흐릴 때 눌러서 보여 줄 이유 (setEnabled(false, 이유))
@@ -614,10 +617,19 @@ export class Game extends Scene
             align: 'center', wrap: LEFT.w - 30, shadow: 1
         }).setOrigin(0.5);
 
-        // 돌리기 버튼
-        this.spinBtn = this.button(MACH_X, SPIN_Y, MACH_W, SPIN_H, '', () => this.pull(), {
+        // 돌리기 버튼 + 오른쪽 [자동] 버튼 (누르면 횟수 고르기, 자동 중에는 "자동 23/50 · 멈춤"이고 누르면 바로 멈춤)
+        const spinW = MACH_W - AUTOSPIN_W - AUTOSPIN_GAP;
+
+        this.spinBtn = this.button(MACH_X, SPIN_Y, spinW, SPIN_H, '', () => this.pull(), {
             size: 18, color: '#3a1d00', grad: SPIN_GRAD
         });
+        this.autoSpin = null; // 자동 돌리기 중이면 { n 고른 횟수, done 돌린 횟수 }
+        this.autoSpinBtn = this.button(MACH_X + spinW + AUTOSPIN_GAP, SPIN_Y, AUTOSPIN_W, SPIN_H, '자동', () =>
+        {
+            initSound(this);
+            if (this.autoSpin) this.stopAutoSpin('');
+            else this.openAutoSpinPicker();
+        }, { size: 15, color: '#3a1d00', grad: SPIN_GRAD });
 
         // 돌리기 가격 안내 (#16 규칙: 기본 + 돌린 횟수 + 웨이브, 상한 없음). 숫자는 refreshHud에서 채움
         this.costNote = this.text(this.ui, MACH_X + MACH_W / 2, SPIN_Y + SPIN_H + 8, '', 12, C.mut, { align: 'center', shadow: 0 }).setOrigin(0.5, 0);
@@ -625,7 +637,7 @@ export class Game extends Scene
         // 키보드가 있는 PC에서만 버튼 오른쪽 아래에 작게 "Space" (스페이스바로도 돌릴 수 있다는 표시)
         if (this.sys.game.device.os.desktop)
         {
-            this.spinBtn.c.add(this.add.text(MACH_W - 10, SPIN_H - 7, 'Space', {
+            this.spinBtn.c.add(this.add.text(spinW - 10, SPIN_H - 7, 'Space', {
                 fontFamily: FONT, fontSize: '11px', color: '#3a1d00', backgroundColor: '#ffffff55', padding: { x: 4, y: 1 }
             }).setOrigin(1, 1).setAlpha(0.8));
         }
@@ -1372,6 +1384,7 @@ export class Game extends Scene
             S.awakeT = AW.bigSeconds;
             sfx.awake();
             this.jackpot('대각성!');
+            this.stopAutoSpin('스킬 카드를 골라요');
             this.time.delayedCall(900, () => { if (this.S === S) this.openCards(true); });
         }
         else if (!free && r.awake)
@@ -1395,7 +1408,7 @@ export class Game extends Scene
                 this.showBanner(`알 ${r.eggs}개! 무료 스핀 +${add}`);
                 sfx.drop();
             }
-            else startEggBonus(this, r.eggs); // 유료 스핀, 또는 판 시작 무료 스핀 중 (남은 무료 스핀은 알 보너스 뒤로)
+            else { this.stopAutoSpin('알 보너스! 알을 직접 골라요'); startEggBonus(this, r.eggs); } // 유료 스핀, 또는 판 시작 무료 스핀 중 (남은 무료 스핀은 알 보너스 뒤로)
         }
 
         this.out.setText(r.messages.join(' · '));
@@ -1412,6 +1425,131 @@ export class Game extends Scene
         }
 
         this.autoNext();
+        if (this.autoSpin) this.nextAutoSpin();
+    }
+
+    // ---------- 슬롯 자동 돌리기 (slot.json autoSpin) ----------
+    // 횟수 고르기 창: 10 / 30 / 50 / 100 / 200회. 마지막에 고른 횟수는 저장해서 다음에도 밝게 표시
+    openAutoSpinPicker ()
+    {
+        const S = this.S;
+
+        if (S.over || this.modal) return;
+
+        const A = SLOT.autoSpin;
+        const last = SV.autoSpinN || A.default;
+        const bw = 96;
+        const gap = 10;
+        const w = A.counts.length * (bw + gap) - gap + 56;
+        const m = this.openModal(w, 250);
+        const c = m.c;
+
+        this.text(c, m.x + w / 2, m.y + 28, '자동 돌리기', 22, C.amb, { big: true }).setOrigin(0.5, 0);
+        this.text(c, m.x + w / 2, m.y + 62, '몇 번 돌릴까요? 무료 스핀은 따로 돌고 이어서 돌아요.\n골드 부족·칸 가득·알 보너스·스킬 카드가 뜨면 멈춰요.', 13, C.mut, { align: 'center', shadow: 0 }).setOrigin(0.5, 0);
+
+        A.counts.forEach((n, i) =>
+        {
+            const on = n === last;
+
+            this.button(m.x + 28 + i * (bw + gap), m.y + 118, bw, 64, `${n}회`, () =>
+            {
+                this.closeModal();
+                this.startAutoSpin(n);
+            }, { parent: c, size: 18, color: on ? '#3a1d00' : C.ink, ...(on ? { grad: SPIN_GRAD } : { bg: 0x3b2c20 }) });
+        });
+
+        this.button(m.x + w / 2 - 70, m.y + 194, 140, 44, '취소', () => this.closeModal(), { parent: c, size: 15 });
+    }
+
+    startAutoSpin (n)
+    {
+        SV.autoSpinN = n;
+        saveSV();
+        this.autoSpin = { n, done: 0 };
+        this.showAutoSpin();
+        this.nextAutoSpin(60);
+    }
+
+    // 자동 멈춤. reason = 짧은 이유(빈 글자면 직접 멈춤, null이면 알림 없이)
+    stopAutoSpin (reason = null)
+    {
+        if (!this.autoSpin) return;
+        this.autoSpin = null;
+        if (this.autoTimer) { this.autoTimer.remove(); this.autoTimer = null; }
+        this.showAutoSpin();
+        if (reason !== null) this.showBanner(reason ? `자동 멈춤 · ${reason}` : '자동 돌리기 멈춤');
+    }
+
+    showAutoSpin ()
+    {
+        const A = this.autoSpin;
+
+        if (!this.autoSpinBtn) return;
+        this.autoSpinBtn.setLabel(A ? `자동 ${A.done}/${A.n}\n멈춤` : '자동');
+        this.autoSpinBtn.setGrad(A ? SPIN_GRAD_FS : SPIN_GRAD, A ? '#ffffff' : '#3a1d00');
+    }
+
+    // 다음 자동 스핀 예약: 결과를 본 뒤 gapMs(배속만큼 짧게)
+    nextAutoSpin (ms)
+    {
+        if (!this.autoSpin) return;
+        if (this.autoTimer) this.autoTimer.remove();
+        this.autoTimer = this.time.delayedCall(ms ?? SLOT.autoSpin.gapMs / this.S.speed, () => { this.autoTimer = null; this.autoSpinTick(); });
+    }
+
+    autoSpinTick ()
+    {
+        const A = this.autoSpin;
+        const S = this.S;
+        const wait = () => this.nextAutoSpin(250);
+
+        if (!A) return;
+        if (S.over) { this.stopAutoSpin(null); return; }
+
+        // 기다림: 릴이 도는 중, 멈춤, 설명서 같은 창
+        if (this.busy || S.paused || this.modal) { wait(); return; }
+        if (S.egg) { this.stopAutoSpin('알 보너스! 알을 직접 골라요'); return; }
+
+        // 새 딜러: 칸이 다 찼으면(교체 창을 띄워야 함) 멈춤, 빈 칸이 있으면 알아서 놓기
+        if (S.pending)
+        {
+            if (this.battle.full()) { this.stopAutoSpin('딜러 칸이 다 찼어요. 교체하거나 먹이로 바꿔요'); return; }
+            this.autoPlace();
+            this.nextAutoSpin(300 / S.speed);
+
+            return;
+        }
+
+        // ×1에서는 당첨 줄을 다 보여 준 뒤에
+        if (this.lineTimer && S.speed === 1) { wait(); return; }
+
+        // 무료 스핀이 남았으면 그것부터 돌림(횟수에 안 셈). 판 시작 무료 스핀처럼 아직 안 돌기 시작한 것도
+        if (S.fs > 0) { this.pull(); if (!this.busy) wait(); return; }
+
+        if (A.done >= A.n) { this.stopAutoSpin(`${A.n}회 다 돌렸어요`); return; }
+
+        if (S.gold < spinCost(S.spins, S.wave) && !SLOT.testFreeSpin) { this.stopAutoSpin('골드가 모자라요'); return; }
+
+        A.done++;
+        this.showAutoSpin();
+        this.pull();
+    }
+
+    // 자동 돌리기 중 새 딜러를 빈 칸에: 근접 딜러는 앞 칸(오른쪽)부터, 원거리는 뒤 칸(왼쪽)부터, 줄은 가운데부터
+    autoPlace ()
+    {
+        const S = this.S;
+        const D = DL[S.pending.t];
+        const cols = D.melee ? [ 2, 1, 0 ] : [ 0, 1, 2 ];
+
+        for (const c of cols) for (const r of [ 1, 0, 2 ])
+        {
+            if (this.battle.occ(c, r)) continue;
+            this.battle.place(c, r);
+            this.refreshHud();
+
+            return;
+        }
     }
 
     // 무료 스핀이 남아 있으면 1.1초 뒤 저절로 돌림 (배치 대기·팝업·멈춤이면 기다림)
@@ -2691,6 +2829,7 @@ export class Game extends Scene
     // 스킬 카드 3장 중 하나 고르기 (v4 openCards). free = 대각성 보상(슈퍼푸드 안 씀)
     openCards (free)
     {
+        this.stopAutoSpin('스킬 카드를 골라요');
         const S = this.S;
 
         initSound(this);
@@ -2881,6 +3020,7 @@ export class Game extends Scene
     // 스킬 칸이 가득 찼을 때 바꿀 칸 고르기 (v4 openReplace)
     openReplace (k, lv)
     {
+        this.stopAutoSpin('스킬 칸이 다 찼어요');
         const S = this.S;
         const was = S.paused;
         const K = SK[k];
@@ -2911,6 +3051,7 @@ export class Game extends Scene
     // 마지막 웨이브를 깼을 때: "정산하기 / 계속 버티기"
     openEndlessChoice ()
     {
+        this.stopAutoSpin('계속 버틸지 골라요');
         if (this.modal) { this.modal.destroy(); this.modal = null; }
         sfx.lvl();
 
@@ -2964,6 +3105,7 @@ export class Game extends Scene
     // 모프 슬롯·도감에서 돌아올 때도 다시 부른다(again = true면 소리 없이)
     showEnd (r, again)
     {
+        this.stopAutoSpin(null);
         if (this.modal) { this.modal.destroy(); this.modal = null; }
         this.lastEnd = r;
 
@@ -3108,6 +3250,7 @@ export class Game extends Scene
     // 정산의 [다시 하기]: 출발 준비가 열렸으면 둥지에서처럼 준비 창을 거쳐 같은 스테이지를 다시 시작
     restart ()
     {
+        this.stopAutoSpin(null);
         const go = (prep) =>
         {
             this.closeModal();
