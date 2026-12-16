@@ -210,7 +210,8 @@ export class Battle
             fs: B.freeSpins + UD.startFreeSpins, fsMult: 1, fsGold: 0, hunt: null, nc4: false,
             stage, endless: false, choosing: false, // 무한 모드 중인지, "정산하기 / 계속 버티기"를 고르는 중인지
             daily, lastWave: daily ? DAILY.boss.waves : WAVES.totalWaves, // 일일 보스 정보, 마지막 웨이브
-            rolls: 0, merges: 0, casts: 0 // 일일 미션용: 슬롯 돌린 수(무료 포함), 합체 수, 스킬 쓴 수
+            rolls: 0, merges: 0, casts: 0, // 일일 미션용: 슬롯 돌린 수(무료 포함), 합체 수, 스킬 쓴 수
+            wavesDone: 0 // 곤충을 다 막아 실제로 끝낸 웨이브 수 (일일 보스 보상은 이것으로 정함)
         };
 
         // 먹이 버프: 판 시작 때 랜덤 ★2 딜러를 빈 칸에 놓는다
@@ -376,8 +377,16 @@ export class Battle
         const S = this.S;
 
         if (S.active || S.over || S.choosing) return;
+        // 일일 보스: 마지막 웨이브(3/3)를 넘기지 않고, 남은 곤충이 있으면 다음 웨이브로 넘기지 않는다
+        if (S.daily && (S.wave >= S.lastWave || S.queue.length || S.en.length)) return;
+
+        // 곤충 줄을 먼저 만들고 나서 웨이브 숫자를 올린다. 줄이 비면(만들 수 없으면) 시작하지 않는다
+        // (예전에는 줄 만들기가 실패해도 숫자만 오르고 곤충이 안 나왔음)
+        const q = this.buildWave(S.wave + 1);
+
+        if (!q.length) return;
         S.wave++;
-        S.queue = this.buildWave(S.wave);
+        S.queue = q;
         S.active = true;
         S.spawnT = 0;
         S.breakT = -1;
@@ -391,6 +400,7 @@ export class Battle
         const b = Math.round(WAVES.clearGoldBase + S.wave * WAVES.clearGoldPerWave);
 
         S.active = false;
+        S.wavesDone++;
         S.gold += b;
         // 일일 보스: 마지막 웨이브를 버티면 바로 정산
         if (S.daily && S.wave >= S.lastWave) return this.endRun(true);
@@ -1356,7 +1366,9 @@ export class Battle
         // 무한 모드: 승리 보상은 계속 버티기를 고른 순간 확정 (둥지가 무너져도 승리로 정산)
         if (S.endless) win = true;
         S.choosing = false;
-        const cleared = S.endless ? (S.active ? S.wave - 1 : S.wave) : win ? S.lastWave : S.active ? S.wave - 1 : S.wave;
+        // 일일 보스는 웨이브 숫자가 아니라 실제로 끝낸 웨이브 수로 (싸우지 않고 끝내면 0 → 일일 보상 없음)
+        const cleared = S.daily ? Math.min(S.wavesDone, S.lastWave)
+            : S.endless ? (S.active ? S.wave - 1 : S.wave) : win ? S.lastWave : S.active ? S.wave - 1 : S.wave;
         const bf = S.dl.reduce((a, d) => a + this.foodOf(d), 0);
         const kf = S.sk.reduce((a, s) => a + s.lv * SKILLS.foodPerLevel, 0);
         const rows = [

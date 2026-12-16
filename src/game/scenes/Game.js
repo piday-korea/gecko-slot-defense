@@ -2026,7 +2026,7 @@ export class Game extends Scene
         }
 
         this.sfShown = S.sf;
-        set(this.waveText, S.endless ? `무한 ${S.wave}` : `${S.wave}/${S.lastWave}`);
+        set(this.waveText, S.endless ? `무한 ${S.wave}` : `${Math.min(S.wave, S.lastWave)}/${S.lastWave}`); // 3/3·20/20을 넘겨 보이지 않게
 
         // 크레 레벨·경험치
         set(this.profText, `${S.frog ? '프로그버트' : '크레'} Lv.${SV.lv} · ${stageName(SV.lv)}`);
@@ -2078,7 +2078,7 @@ export class Game extends Scene
         this.quitBtn.c.setVisible(S.endless && !S.active && !S.over && !this.modal);
 
         // 아래 막대 버튼
-        this.waveBtn.setEnabled(!S.active && !S.over && !S.choosing);
+        this.waveBtn.setEnabled(!S.active && !S.over && !S.choosing && !(S.daily && (S.wave >= S.lastWave || S.en.length > 0)));
         this.waveBtn.setLabel(S.over ? '종료' : S.active ? '전투 중' : S.choosing ? '고르는 중' : S.wave === 0 ? '첫 웨이브' : `다음 · ${Math.ceil(Math.max(0, S.breakT))}초`);
         // 먹이 버프 "첫 스킬 카드 무료"가 남아 있으면 슈퍼푸드 없이도 열 수 있음
         this.cardBtn.setLabel(S.freeCards > 0 ? `스킬 카드 무료 ${S.freeCards}` : `스킬 카드 ${S.sf}`);
