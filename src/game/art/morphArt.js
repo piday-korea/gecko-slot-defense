@@ -118,3 +118,218 @@ export function registerMorphTextures (scene)
         add(morphSilKey(m.id), cut(tmp, 0, adultRow, adult, 2, true));
     }
 }
+
+// ---------- 스킬 연출용 크레 그림 (판을 시작할 때 지금 모프 것만 만든다) ----------
+// 새끼 크레(알 낳기): 베이비 그림을 반 크기로 줄인 것. 2×2 칸마다 가장 많은 색을 고르고,
+// 가장자리 칸은 그 안에서 가장 어두운 색(= 외곽선 색)을 골라 그림체 규칙(같은 계열 어두운 외곽선)을 지킨다.
+// 동작 3칸: 0 대기0 · 1 대기1 · 2 덮치기
+export const babyKey = (morph, f) => `herobaby-${morph}-${f}`;
+const BABY_FRAMES = [ HERO_FRAME.idle0, HERO_FRAME.idle1, HERO_FRAME.atk1 ];
+
+// 파이어업: 지금 모프 색을 더 어둡고 진하게 + 크레스트(등 돌기)가 1칸 섬. 위로 FIRE_PAD칸 늘어난 그림
+export const fireKey = (morph, stage, frog, f) => `herofire-${morph}-${stage}-${frog}-${f}`;
+export const FIRE_PAD = 1;
+
+const pixelsOf = (scene, key) =>
+{
+    const src = scene.textures.get(key).getSourceImage();
+    const c = document.createElement('canvas');
+
+    c.width = src.width;
+    c.height = src.height;
+    const g = c.getContext('2d');
+
+    g.drawImage(src, 0, 0);
+
+    return { c, g, w: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height) };
+};
+
+const lum = (d, i) => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+
+function shrinkHalf (P)
+{
+    const { w, h, d } = P;
+    const W = Math.ceil(w / 2);
+    const H = Math.ceil(h / 2);
+    const out = document.createElement('canvas');
+
+    out.width = W;
+    out.height = H;
+    const og = out.getContext('2d');
+    const od = og.createImageData(W, H);
+    const blocks = [];
+
+    // 1) 칸마다 불투명 픽셀 모으기 (2개 이상이면 칠함)
+    for (let y = 0; y < H; y++)
+    {
+        for (let x = 0; x < W; x++)
+        {
+            const px = [];
+
+            for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++)
+            {
+                const sx = x * 2 + i;
+                const sy = y * 2 + j;
+
+                if (sx >= w || sy >= h) continue;
+                const k = (sy * w + sx) * 4;
+
+                if (d.data[k + 3] > 128) px.push(k);
+            }
+
+            blocks.push(px.length >= 2 ? px : null);
+        }
+    }
+
+    const solid = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !!blocks[y * W + x];
+
+    // 2) 가장자리 = 가장 어두운 색, 안쪽 = 가장 많은 색
+    for (let y = 0; y < H; y++)
+    {
+        for (let x = 0; x < W; x++)
+        {
+            const px = blocks[y * W + x];
+
+            if (!px) continue;
+            const edge = !solid(x - 1, y) || !solid(x + 1, y) || !solid(x, y - 1) || !solid(x, y + 1);
+            let pick = px[0];
+
+            if (edge) { for (const k of px) if (lum(d.data, k) < lum(d.data, pick)) pick = k; }
+            else
+            {
+                let bestN = 0;
+
+                for (const k of px)
+                {
+                    let n = 0;
+
+                    for (const k2 of px) if (d.data[k] === d.data[k2] && d.data[k + 1] === d.data[k2 + 1] && d.data[k + 2] === d.data[k2 + 2]) n++;
+                    if (n > bestN || (n === bestN && lum(d.data, k) < lum(d.data, pick))) { bestN = n; pick = k; }
+                }
+            }
+
+            const o = (y * W + x) * 4;
+
+            od.data[o] = d.data[pick];
+            od.data[o + 1] = d.data[pick + 1];
+            od.data[o + 2] = d.data[pick + 2];
+            od.data[o + 3] = 255;
+        }
+    }
+
+    og.putImageData(od, 0, 0);
+
+    return out;
+}
+
+// 색을 어둡고 진하게 (HSL: 밝기 ×0.72, 채도 ×1.3)
+function fireColor (r, g, b)
+{
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b);
+    const mn = Math.min(r, g, b);
+    let h = 0;
+    let s = 0;
+    let l = (mx + mn) / 2;
+
+    if (mx !== mn)
+    {
+        const dd = mx - mn;
+
+        s = l > 0.5 ? dd / (2 - mx - mn) : dd / (mx + mn);
+        h = mx === r ? (g - b) / dd + (g < b ? 6 : 0) : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4;
+        h /= 6;
+    }
+
+    l *= 0.72;
+    s = Math.min(1, s * 1.3 + 0.04);
+    // 흰 모프도 흥분하면 살짝 따뜻한 색이 돌게(채도가 거의 없으면 주황 쪽으로)
+    if (s < 0.12) h = 0.07;
+
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    const f = (t) =>
+    {
+        if (t < 0) t += 1;
+        if (t > 1) t -= 1;
+        if (t < 1 / 6) return p + (q - p) * 6 * t;
+        if (t < 1 / 2) return q;
+        if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+
+        return p;
+    };
+
+    return s === 0 ? [ l * 255, l * 255, l * 255 ] : [ f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255 ];
+}
+
+function fireCanvas (P)
+{
+    const { w, h, d } = P;
+    const out = document.createElement('canvas');
+
+    out.width = w;
+    out.height = h + FIRE_PAD;
+    const og = out.getContext('2d');
+    const od = og.createImageData(w, h + FIRE_PAD);
+    const at = (x, y) => (y * w + x) * 4;
+
+    for (let y = 0; y < h; y++)
+    {
+        for (let x = 0; x < w; x++)
+        {
+            const k = at(x, y);
+
+            if (d.data[k + 3] < 128) continue;
+            const [ r, g, b ] = fireColor(d.data[k], d.data[k + 1], d.data[k + 2]);
+            const o = at(x, y + FIRE_PAD);
+
+            od.data[o] = r; od.data[o + 1] = g; od.data[o + 2] = b; od.data[o + 3] = 255;
+        }
+    }
+
+    // 크레스트가 섬: 윗선에서 양옆보다 튀어나온 돌기(1칸짜리)를 FIRE_PAD칸 더 위로 늘인다
+    const top = [];
+
+    for (let x = 0; x < w; x++)
+    {
+        top[x] = -1;
+        for (let y = 0; y < h; y++) if (d.data[at(x, y) + 3] >= 128) { top[x] = y; break; }
+    }
+
+    for (let x = 1; x < w - 1; x++)
+    {
+        const t = top[x];
+
+        if (t < 0 || top[x - 1] < 0 || top[x + 1] < 0) continue;
+        if (!(t < top[x - 1] && t < top[x + 1])) continue;
+        const src = at(x, t + FIRE_PAD);
+
+        for (let i = 1; i <= FIRE_PAD; i++)
+        {
+            const o = at(x, t + FIRE_PAD - i);
+
+            od.data[o] = od.data[src]; od.data[o + 1] = od.data[src + 1]; od.data[o + 2] = od.data[src + 2]; od.data[o + 3] = 255;
+        }
+    }
+
+    og.putImageData(od, 0, 0);
+
+    return out;
+}
+
+// 판을 시작할 때 부름: 지금 모프의 새끼 크레·파이어업 그림이 없으면 만든다
+export function ensureSkillTextures (scene, morph)
+{
+    const add = (key, canvas) => { if (!scene.textures.exists(key)) scene.textures.addCanvas(key, canvas); };
+
+    if (!scene.textures.exists(heroKey(morph, 0, 0, 0))) return;
+
+    BABY_FRAMES.forEach((f, i) => { if (!scene.textures.exists(babyKey(morph, i))) add(babyKey(morph, i), shrinkHalf(pixelsOf(scene, heroKey(morph, 0, 0, f)))); });
+
+    for (let st = 0; st < STAGE_COUNT; st++) for (let frog = 0; frog < 2; frog++) for (let f = 0; f < FRAME_COUNT; f++)
+    {
+        const k = fireKey(morph, st, frog, f);
+
+        if (!scene.textures.exists(k)) add(k, fireCanvas(pixelsOf(scene, heroKey(morph, st, frog, f))));
+    }
+}

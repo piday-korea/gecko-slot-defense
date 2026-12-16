@@ -5,8 +5,14 @@
     "tongue": { "name": "혀 날름", "short": "혀", "cd": 6, "weight": 26, "color": "#ff6b9a", "damage": 28, "goldX": 3, "tip": "가장 앞선 적을 낚아채 피해, 처치하면 골드 3배" },
     "lash": { "name": "속눈썹 반짝임", "short": "반짝", "cd": 12, "weight": 22, "color": "#e8c93a", "damage": 8, "stun": 1, "stunPerLevel": 0.3, "tip": "모든 적 기절" },
     "night": { "name": "밤의 사냥꾼", "short": "밤", "weight": 16, "color": "#8f7cff", "passive": true, "bonusPerLevel": 0.3, "tip": "밤 웨이브에서 크레 공격력 증가 (패시브)" },
-    "tail": { "name": "꼬리 자르기", "short": "꼬리", "weight": 10, "color": "#e5483f", "ult": true, "damage": 150, "maxHpRatio": 0.2, "decoy": 4, "stun": 4, "tip": "궁극기. 한 판에 한 번. 꼬리 미끼로 모든 적을 묶고 큰 피해, 이후 프로그버트로 변신" }
+    "tail": { "name": "꼬리 자르기", "short": "꼬리", "weight": 10, "color": "#e5483f", "ult": true, "damage": 150, "maxHpRatio": 0.2, "decoy": 4, "stun": 4, "tip": "궁극기. 한 판에 한 번. 꼬리 미끼로 모든 적을 묶고 큰 피해, 이후 프로그버트로 변신" },
+    "egg": { "name": "알 낳기", "short": "알", "cd": 14, "weight": 16, "color": "#5fc59a", "babies": [12, 12, 13, 14, 15], "bite": 5, "bites": 2, "life": 4, "hatch": 0.35, "speed": 70, "biteGap": 0.35, "maxAlive": 20, "crowd": 4, "bossBounce": true, "tip": "둥지 앞에 알을 낳아 새끼 크레가 우르르! 가까운 적을 물고 사라져요" },
+    "fire": { "name": "파이어업", "short": "파이어", "cd": 16, "weight": 14, "color": "#d94a1e", "speed": [0.25, 0.3, 0.35, 0.4, 0.5], "seconds": [6, 7, 8, 9, 10], "tip": "크레가 흥분해 몸이 진해지고, 잠시 모든 딜러의 공격 속도가 올라요" }
   },
+  "_egg": "알 낳기: 새끼 수 babies[레벨-1]마리, 한 번 물 때 피해 = bite × 스킬 레벨 × 크레 공격 배수, bites번 물거나 life초가 지나면 사라짐(알이 깨지는 hatch초 포함). speed = 달리는 속도(전장 픽셀/초), biteGap = 무는 간격(초), maxAlive = 전장에 동시에 있을 수 있는 최대 마리 수(넘치면 오래된 것부터 사라짐), crowd = 한 적에게 먼저 몰리는 최대 마리 수(넘치면 다음으로 가까운 적), bossBounce = 보스를 물면 한 번 물고 튕겨 나가 사라짐. 날아다니는 벌레는 못 물어요",
+  "_fire": "파이어업: 스킬 레벨마다 speed[레벨-1]만큼 모든 딜러 공격 속도 증가(0.25 = +25%), seconds[레벨-1]초 동안. 먹이 버프·호주 시너지와 곱해짐",
+  "_ownedWeightMult": "스킬 카드: 이미 가진 스킬(최고 레벨 전)은 비중 × 이 값 (스킬 7종으로 늘며 원하는 스킬이 덜 나오는 것을 줄임, 2026-12-16)",
+  "ownedWeightMult": 1.5,
   "maxSlots": 4,
   "maxLevel": 5,
   "cardChoices": 3,
@@ -16,6 +22,10 @@
   "foodDiscardNew": 10,
   "foodDupUlt": 30,
 
-  "_auto": "스킬 자동 사용 조건 (기획서 10.10). jump: 가장 앞 적 주변 radius 안에 적이 near마리 이상(앞 적 포함)이거나, boss가 true면 보스가 있을 때 / tongue: 적 min마리 이상 / lash: 화면의 적 min마리 이상. 꼬리 자르기(궁극기)·밤의 사냥꾼(패시브)은 자동 없음",
-  "auto": { "jump": { "radius": 16, "near": 2, "boss": true }, "tongue": { "min": 1 }, "lash": { "min": 3 } }
+  "_auto": "스킬 자동 사용 조건 (기획서 10.10, 알 낳기·파이어업은 아래 _autoNew). jump: 가장 앞 적 주변 radius 안에 적이 near마리 이상(앞 적 포함)이거나, boss가 true면 보스가 있을 때 / tongue: 적 min마리 이상 / lash: 화면의 적 min마리 이상. 꼬리 자르기(궁극기)·밤의 사냥꾼(패시브)은 자동 없음",
+  "auto": { "jump": { "radius": 16, "near": 2, "boss": true }, "tongue": { "min": 1 }, "lash": { "min": 3 }, "egg": { "min": 3, "boss": true }, "fire": { "min": 4, "dealers": 2 } },
+  "_autoNew": "egg: 적 min마리 이상이거나 boss가 true면 보스가 있을 때 / fire: 적 min마리 이상이고 공격하는 딜러가 dealers마리 이상일 때",
+
+  "_test": "주소 뒤 ?test=skills (또는 ?test=skills&lv=5): 다음 판을 알 낳기·파이어업 Lv.lv(없으면 1)로 시작하고 판 안 골드 +gold, 슈퍼푸드 +sf (저장은 안 바뀜)",
+  "test": { "gold": 300, "sf": 10 }
 }

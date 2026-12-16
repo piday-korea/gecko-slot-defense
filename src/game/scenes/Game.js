@@ -6,7 +6,7 @@ import { Battle, DL, SK, EN, FW, FH, LANE, COLX, HXC, FRONT, cx, speciesName } f
 import { bugColor, bugFrameOffset } from '../art/bugArt';
 import { SV, saveSV, need, stageName, stageIndex, TEST } from '../save';
 import { ENDLESS, endlessBest } from '../battle/endlessLogic';
-import { HERO_FRAME, heroKey, heroIconKey } from '../art/morphArt';
+import { HERO_FRAME, heroKey, heroIconKey, babyKey, fireKey, FIRE_PAD, ensureSkillTextures } from '../art/morphArt';
 import { DEALER_FRAME } from '../art/dealerArt';
 import { morphName, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
 import { openDex } from './morphScreens';
@@ -246,6 +246,7 @@ export class Game extends Scene
         this.allCams = [ this.cameras.main, reelCam, this.fieldCam, fxCam ];
 
         this.S = this.battle.newRun();
+        ensureSkillTextures(this, SV.morph); // 알 낳기 새끼 크레·파이어업 크레 그림 (지금 모프)
 
         this.buildTopBar();
         this.buildCabinet();
@@ -325,6 +326,18 @@ export class Game extends Scene
             const S0 = this.S;
 
             this.time.delayedCall(900, () => { if (this.S === S0 && !S0.over && !S0.egg) startEggBonus(this, EGG.testEggs); });
+        }
+
+        // 확인용 ?test=skills: 알 낳기·파이어업을 바로 써 볼 수 있게 (한 번만, skills.json test)
+        if (TEST.skills)
+        {
+            const lv = TEST.skills;
+
+            TEST.skills = 0;
+            for (const k of [ 'egg', 'fire' ]) this.S.sk.push({ k, lv, cdT: 0 });
+            this.S.gold += SKILLS.test.gold;
+            this.S.sf += SKILLS.test.sf;
+            this.time.delayedCall(400, () => this.showBanner(`확인용: 알 낳기·파이어업 Lv.${lv}`));
         }
 
         this.sfShown = null; // 새 판 시작 숫자에는 +N을 띄우지 않음
@@ -1625,6 +1638,7 @@ export class Game extends Scene
         }
 
         if (im.texture.key !== key) im.setTexture(key);
+        if (im.flipX) im.setFlipX(false);
 
         return im.setPosition(FX0 + x, y).setDepth(depth).setAlpha(alpha).setVisible(true);
     }
@@ -1725,6 +1739,9 @@ export class Game extends Scene
                 R(go, '#000000', sx - 1, sy - 1, 5, 5);
                 R(go, '#ffd23f', sx, sy, 3, 3);
             }
+
+            // 파이어업 중: ★ 왼쪽에 작은 불꽃 (공격하는 딜러만)
+            if (S.fire && !D.wall) this.drawFlame(go, COLX[d.c] - d.star * 2 - 7, y - 6, t + d.c * 0.3 + d.r * 0.7);
 
             if (S.sel === d && D.range) R(go, '#ffc04a88', COLX[d.c], LANE[d.r] + 2, Math.min(FW, D.range), 1);
 
@@ -1844,10 +1861,11 @@ export class Game extends Scene
         const hframe = t - (this.heroHitAt ?? -9) < 0.1 ? HERO_FRAME.hit
             : S.sq > 0 ? (S.sq > 0.11 ? HERO_FRAME.atk0 : HERO_FRAME.atk1)
                 : hf ? HERO_FRAME.idle1 : HERO_FRAME.idle0;
-        const hkey = heroKey(SV.morph, stageIndex(SV.lv), frog, hframe);
+        const fired = S.fire && this.textures.exists(fireKey(SV.morph, 0, 0, 0));
+        const hkey = (fired ? fireKey : heroKey)(SV.morph, stageIndex(SV.lv), frog, hframe);
         const hs = this.texSize(hkey);
         let hx = HXC - hs.w / 2;
-        let hy = LANE[1] - hs.h + 1;
+        let hy = LANE[1] - hs.h + 1; // 파이어업 그림은 크레스트가 선 만큼 위로 FIRE_PAD칸 크다(발 위치는 같음)
 
         if (S.jump)
         {
@@ -1870,7 +1888,41 @@ export class Game extends Scene
             R(gu, c0, rx + hs.w - 8, ry - 3, 2, 2);
         }
 
+        // 파이어업: 몸 주변에 붉은 기운이 아래에서 위로 일렁임 (뒤쪽은 크레 뒤, 앞쪽 몇 개는 크레 앞)
+        if (fired)
+        {
+            const rx = Math.round(hx);
+            const ry = Math.round(hy) + FIRE_PAD;
+            const fade = Math.min(1, S.fire.t / 0.6); // 끝날 때 서서히
+
+            for (let i = 0; i < 12; i++)
+            {
+                const k = ((t * 1.6 + i * 0.37) % 1);
+                const fx = rx + 1 + Math.round((i / 11) * (hs.w - 2) + Math.sin(t * 5 + i) * 1.5);
+                const fy = ry + hs.h - 2 - Math.round(k * (hs.h + 4));
+                const col = k < 0.35 ? '#ffb13b' : k < 0.7 ? '#ff5a2a' : '#c8202a';
+
+                R(i % 3 ? gu : go, col + a2((1 - k) * 0.9 * fade), fx, fy, i % 2 ? 2 : 1, 2);
+            }
+
+        }
+
         this.spr(hkey, Math.round(hx), Math.round(hy), 10 + LANE[1] + 0.5);
+
+        // 알 낳기: 새끼 크레들 (지금 모프를 그대로 작게). 달릴 때 통통 뛰고, 물 때 덮치기 그림
+        for (const k of S.kids)
+        {
+            if (k.hatch > 0) continue;
+            const f = k.atk > 0 ? 2 : Math.floor(t * 8 + k.ph) % 2;
+            const key = babyKey(SV.morph, f);
+
+            if (!this.textures.exists(key)) continue;
+            const ks = this.texSize(key);
+            const hop = k.atk > 0 ? 0 : Math.round(Math.abs(Math.sin(t * 14 + k.ph)) * 2);
+            const fade = k.life < 0.3 ? k.life / 0.3 : 1;
+
+            this.spr(key, Math.round(k.x - ks.w / 2), Math.round(k.y - ks.h + 1 - hop), 10 + k.y + 0.2, fade).setFlipX(k.face < 0);
+        }
 
         // 꼬리 미끼
         if (S.decoy > 0) this.spr('tail', FRONT + 4, LANE[1] - 8 + (Math.floor(t * 10) % 2), 10 + LANE[1] + 1);
@@ -1914,6 +1966,62 @@ export class Game extends Scene
                     R(go, f.c, Math.round(f.x + Math.cos(an) * r), Math.round(f.y + Math.sin(an) * r * 0.5), 2, 2);
                 }
             }
+            else if (f.k === 'egg')
+            {
+                // 알 낳기: 크림색 점박이 알이 톡 놓였다가 금이 가며 깨짐 → 껍데기 조각
+                const p = 1 - a; // 0 → 1
+                const hatch = SK.egg.hatch / f.T;
+                const x = Math.round(f.x);
+                const y = Math.round(f.y);
+
+                if (p < hatch)
+                {
+                    const wob = p > hatch * 0.5 ? (Math.floor(t * 30) % 2 ? 1 : -1) : 0;
+                    const ex = x - 3 + wob;
+                    const ey = y - 8 - (p < 0.12 ? Math.round((0.12 - p) * 40) : 0);
+
+                    R(go, '#b89a6a', ex + 1, ey, 5, 1); R(go, '#b89a6a', ex, ey + 1, 1, 6); R(go, '#b89a6a', ex + 6, ey + 1, 1, 6); R(go, '#b89a6a', ex + 1, ey + 7, 5, 1);
+                    R(go, '#fff4dc', ex + 1, ey + 1, 5, 6);
+                    R(go, '#e8d6b0', ex + 4, ey + 4, 2, 3); // 아래·오른쪽 어둠
+                    R(go, '#ffffff', ex + 2, ey + 2, 1, 1); // 반짝
+                    R(go, '#9bc77a', ex + 3, ey + 3, 1, 1); R(go, '#9bc77a', ex + 2, ey + 5, 1, 1);
+                    if (p > hatch * 0.5) { R(go, '#8a6a3a', ex + 2, ey + 3, 1, 1); R(go, '#8a6a3a', ex + 3, ey + 4, 1, 1); R(go, '#8a6a3a', ex + 4, ey + 3, 1, 1); }
+                }
+                else
+                {
+                    const q = (p - hatch) / (1 - hatch);
+
+                    for (let i = 0; i < 4; i++)
+                    {
+                        const dx = [ -1, 1, -1, 1 ][i] * (2 + Math.round(q * 6));
+                        const dy = -4 - Math.round(Math.sin(q * Math.PI) * (5 + i)) + (i > 1 ? 2 : 0);
+
+                        R(go, '#fff4dc' + a2(1 - q), x + dx, y + dy, 2, 2);
+                        R(go, '#b89a6a' + a2(1 - q), x + dx, y + dy + 2, 2, 1);
+                    }
+                }
+            }
+            else if (f.k === 'kidfly')
+            {
+                // 보스에게 튕겨 나간 새끼 크레 (포물선 + 사라짐)
+                const e = f.T - f.t;
+                const key = babyKey(SV.morph, 0);
+
+                if (this.textures.exists(key))
+                {
+                    const ks = this.texSize(key);
+
+                    this.spr(key, Math.round(f.x + f.vx * e - ks.w / 2), Math.round(f.y + f.vy * e + 140 * e * e - ks.h), 10 + f.y + 0.2, a).setFlipX(true);
+                }
+            }
+            else if (f.k === 'bite' && f.small)
+            {
+                const x = Math.round(f.x);
+                const y = Math.round(f.y);
+
+                R(go, '#ffffff', x - 1, y - 2, 1, 1); R(go, '#ffffff', x + 1, y - 2, 1, 1);
+                R(go, '#ffffff', x - 1, y + 1, 1, 1); R(go, '#ffffff', x + 1, y + 1, 1, 1);
+            }
             else if (f.k === 'bite')
             {
                 const sz = f.big ? 6 : 4;
@@ -1945,6 +2053,17 @@ export class Game extends Scene
         for (let i = this.pi; i < this.pool.length; i++) this.pool[i].setVisible(false);
 
         this.drawFloats();
+    }
+
+    // 파이어업 작은 불꽃 (5×5, 끝이 좌우로 흔들림). (x, y) = 왼쪽 위. 외곽선은 같은 계열의 진한 밤색
+    drawFlame (g, x, y, t)
+    {
+        const rows = Math.floor(t * 8) % 2
+            ? [ '..o..', '.oro.', 'oryro', 'orYro', '.ooo.' ]
+            : [ '...o.', '.oro.', 'oryro', 'orYro', '.ooo.' ];
+        const col = { o: '#8a2412', r: '#ff5a2a', y: '#ffb13b', Y: '#ffe066' };
+
+        rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (col[row[i]]) this.rect(g, col[row[i]], x + i, y + j, 1, 1); });
     }
 
     // 딜러 합체 연출 (약 0.7초): ① 합쳐지는 딜러들이 결과 칸으로 미끄러져 모이고 ② 결과 칸이 번쩍 빛난다.

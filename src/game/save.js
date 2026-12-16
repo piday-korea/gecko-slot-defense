@@ -126,13 +126,15 @@ export function saveSV ()
 
 // 확인용 표시 (저장하지 않음). endless = 다음 판을 무한 모드 확인용 웨이브에서 시작 (battle.js newRun이 한 번 쓰고 끔)
 // egg = 다음 판 시작하자마자 알 보너스(알 고르기)를 띄움 (Game.startRun이 한 번 쓰고 끔), eggAlbino = 랜덤 알이 늘 알비노
-export const TEST = { endless: false, egg: false, eggAlbino: false };
+// skills = 다음 판을 알 낳기·파이어업 이 레벨로 시작 (0 = 끔, Game.startRun이 한 번 쓰고 끔, skills.json test)
+export const TEST = { endless: false, egg: false, eggAlbino: false, skills: 0 };
 
 // 확인용: 주소 뒤에 ?test=adult → 성체 레벨 + 둥지 슈퍼푸드
 //         ?test=endless → 숲을 깬 것으로 + 다음 판을 waves.json endless.testStartWave 웨이브 직후에서 시작
 //         ?test=stages → 숲·사막을 깬 것으로 저장 (사막·동굴과 그 무한 모드가 바로 열림)
 //         ?test=egg → 다음 판을 시작하자마자 알 보너스(알 고르기)가 뜸 (저장은 안 바뀜)
 //         ?test=albino → ?test=egg와 같고, 랜덤 알을 고르면 반드시 알비노
+//         ?test=skills (&lv=1~5) → 다음 판을 알 낳기·파이어업 그 레벨(없으면 1)로 시작 + 판 안 골드·슈퍼푸드 조금 (저장은 안 바뀜)
 try
 {
     const url = new URL(window.location.href);
@@ -160,6 +162,14 @@ try
         TEST.egg = true;
         TEST.eggAlbino = url.searchParams.get('test') === 'albino';
         url.searchParams.delete('test');
+        window.history.replaceState(null, '', url);
+    }
+
+    if (url.searchParams.get('test') === 'skills')
+    {
+        TEST.skills = Math.max(1, Math.min(5, parseInt(url.searchParams.get('lv'), 10) || 1));
+        url.searchParams.delete('test');
+        url.searchParams.delete('lv');
         window.history.replaceState(null, '', url);
     }
 
