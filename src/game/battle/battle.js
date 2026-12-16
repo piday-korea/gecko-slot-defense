@@ -211,6 +211,7 @@ export class Battle
             stage, endless: false, choosing: false, // 무한 모드 중인지, "정산하기 / 계속 버티기"를 고르는 중인지
             daily, lastWave: daily ? DAILY.boss.waves : WAVES.totalWaves, // 일일 보스 정보, 마지막 웨이브
             rolls: 0, merges: 0, casts: 0, // 일일 미션용: 슬롯 돌린 수(무료 포함), 합체 수, 스킬 쓴 수
+            miss: 0, // 꽝 보정: 딜러가 안 나온 유료 스핀이 몇 번 이어졌는지 (slot.json pity)
             wavesDone: 0 // 곤충을 다 막아 실제로 끝낸 웨이브 수 (일일 보스 보상은 이것으로 정함)
         };
 

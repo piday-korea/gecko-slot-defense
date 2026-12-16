@@ -1,7 +1,7 @@
 import { Scene } from 'phaser';
 import { FONT, FONT_BIG } from '../fonts';
 import { initSound, isMuted, setMuted, sfx, startTick, stopTick } from '../audio/sfx';
-import { SLOT, genGrid, resolveSpin, spinCost, symbolLabel, randomSymbol } from '../slot/slotLogic';
+import { SLOT, genGrid, evalGrid, isFamily, resolveSpin, spinCost, symbolLabel, randomSymbol } from '../slot/slotLogic';
 import { Battle, DL, SK, EN, FW, FH, LANE, COLX, HXC, FRONT, cx, speciesName } from '../battle/battle';
 import { bugColor } from '../art/pixelArt';
 import { SV, saveSV, need, stageName, stageIndex, TEST } from '../save';
@@ -1266,23 +1266,32 @@ export class Game extends Scene
         this.out.setText('두근두근…');
         this.refreshHud();
 
-        const grid = genGrid();
+        // 꽝 보정(slot.json pity): 딜러가 안 나온 유료 스핀이 pity번 이어졌으면 이번 유료 스핀은 딜러가 나오는 결과로
+        const forced = !free && SLOT.pity > 0 && S.miss >= SLOT.pity;
+        let grid = genGrid();
+
+        if (forced) for (let i = 0; i < 1000 && !evalGrid(grid).hits.some((h) => isFamily(h.symbol)); i++) grid = genGrid();
 
         this.time.delayedCall(150, () => this.spinReels(grid, () =>
         {
             this.busy = false;
             if (this.S !== S || S.over) return;
-            this.showResult(grid, free);
+            this.showResult(grid, free, forced);
             this.refreshHud();
         }));
     }
 
     // v4 resolve: 결과를 정하고 전투에 반영한다
-    showResult (grid, free)
+    showResult (grid, free, forced = false)
     {
         const S = this.S;
         const r = resolveSpin(grid, Math.random, { free, mult: S.fsMult });
         const AW = BATTLE.awake;
+
+        // 꽝 보정 세기: 딜러가 나오면(무료 스핀 포함) 0으로, 딜러 없는 유료 스핀이면 +1
+        if (r.best) S.miss = 0;
+        else if (!free) S.miss++;
+        if (forced && r.best) this.showBanner('꽝 보정! 딜러가 나왔어요');
 
         S.gold += r.gold;
         S.food += r.food;

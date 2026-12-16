@@ -30,9 +30,9 @@
     "escortBase": 3,
     "escortPerWave": 2,
     "rewards": [
-      { "gold": 50, "sf": 3 },
-      { "gold": 100, "sf": 6 },
-      { "gold": 200, "sf": 10 }
+      { "gold": 30, "sf": 3 },
+      { "gold": 60, "sf": 6 },
+      { "gold": 100, "sf": 10 }
     ]
   },
 
@@ -41,7 +41,7 @@
     "minMinutes": 10,
     "maxHours": 8,
     "goldBase": 20,
-    "goldPerWave": 2,
+    "goldPerWave": 0.5,
     "expPerHour": 50,
     "sfEveryHours": 2,
     "saveEverySec": 60
