@@ -1,0 +1,110 @@
+// 만든 사람 표시와 홍보 배너(내 블로그·인스타그램 홍보, 외부 광고 아님).
+// 타이틀 화면과 둥지 화면 아래쪽에만 그린다. 전투 화면(Game 씬)에서는 쓰지 않는다.
+// 문구·링크·배너 경로는 src/data/promo.json에 있다.
+// 버튼은 UI_KIT의 button(손가락을 뗄 때 실행)을 쓴다. 폰 브라우저는 "손가락을 뗄 때"에만 새 탭 열기를 허락하기 때문.
+import { Textures } from 'phaser';
+import PROMO from '../../data/promo.json';
+import { initSound } from '../audio/sfx';
+import { C } from './uiKit';
+
+export { PROMO };
+
+export const BANNER_KEY = 'piday-banner';
+
+// Boot 씬 preload에서 한 번. 파일이 없어도 게임은 그대로 시작하고 배너만 빠진다
+export function loadPromo (scene)
+{
+    scene.load.image(BANNER_KEY, PROMO.banner);
+}
+
+export const hasBanner = (scene) => scene.textures.exists(BANNER_KEY);
+
+// 링크를 새 탭으로 (게임 화면은 그대로 둔다)
+export function openLink (url)
+{
+    window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+// 배너 그림을 (x, y) 왼쪽 위 기준으로, 가로 maxW·세로 maxH 안에 비율 그대로 맞춰 넣는다. 그림이 없으면 null
+export function bannerImage (scene, layer, x, y, maxW, maxH)
+{
+    if (!hasBanner(scene) || maxW < 8 || maxH < 8) return null;
+
+    const img = scene.add.image(x, y, BANNER_KEY).setOrigin(0, 0);
+    const sc = Math.min(maxW / img.width, maxH / img.height);
+
+    img.setScale(sc);
+    // 도트 화면이라 기본은 픽셀을 살리는 방식인데, 사진 배너는 줄일 때 부드럽게
+    img.texture.setFilter(Textures.FilterMode.LINEAR);
+    layer.add(img);
+
+    return img;
+}
+
+// 링크 버튼들 [블로그] [인스타그램] (+ opts.credits면 [만든 사람])을 (x, y)부터 가로로 한 줄. 반환 = 쓴 폭
+export function linkButtons (scene, layer, x, y, w, h, opts = {})
+{
+    const items = PROMO.links.map((l) => ({ label: l.label, run: () => openLink(l.url) }));
+
+    if (opts.credits) items.push({ label: PROMO.creditsButton, run: opts.credits, bg: 0x2f4a3a });
+
+    const gap = 8;
+    const bw = Math.floor((w - gap * (items.length - 1)) / items.length);
+
+    items.forEach((it, i) =>
+    {
+        scene.button(x + i * (bw + gap), y, bw, h, it.label, () =>
+        {
+            initSound(scene);
+            if (scene.modal && !opts.inModal) return; // 다른 창이 떠 있으면 무시
+            it.run();
+        }, { parent: layer, size: opts.size || 15, up: true, bg: it.bg ?? 0x3b2c20 });
+    });
+
+    return w;
+}
+
+// 오른쪽 아래 홍보 칸: 아래에 버튼 한 줄, 그 위에 배너(남는 높이에 맞춰 작게).
+// 영역 { x, y, w, h } 안에 그린다. 높이가 모자라면 배너는 빼고 버튼만
+export function promoBlock (scene, layer, area, opts = {})
+{
+    const BH = opts.btnH || 44;
+    const by = area.y + area.h - BH;
+
+    linkButtons(scene, layer, area.x, by, area.w, BH, opts);
+
+    const bh = area.h - BH - 8;
+
+    if (bh >= (opts.minBanner || 40))
+    {
+        const img = bannerImage(scene, layer, area.x, area.y, area.w, bh);
+
+        // 버튼 줄 오른쪽 끝에 맞추고, 버튼 바로 위에 붙인다
+        if (img) img.setPosition(area.x + area.w - img.displayWidth, by - 8 - img.displayHeight);
+    }
+}
+
+// [만든 사람] 창: 개발자 이름 + 배너 + [블로그] [인스타그램] + [닫기]. 둥지(UI_KIT 씬)에서 띄운다
+export function openCredits (scene)
+{
+    if (scene.modal) return;
+
+    const MW = 640;
+    const MH = 560;
+    const m = scene.openModal(MW, MH);
+    const c = m.c;
+
+    scene.text(c, m.x + 32, m.y + 26, PROMO.creditsTitle, 26, C.amb, { big: true });
+    scene.text(c, m.x + MW / 2, m.y + 92, PROMO.creditLine, 24, C.ink, { shadow: 2 }).setOrigin(0.5, 0);
+
+    // 배너: 이름 아래 ~ 버튼 위 사이에 비율 그대로, 가운데
+    const top = m.y + 140;
+    const btnY = m.y + MH - 32 - 64 - 16 - 56;
+    const img = bannerImage(scene, c, m.x + 40, top, MW - 80, btnY - 34 - top);
+
+    if (img) img.x = m.x + (MW - img.displayWidth) / 2;
+
+    scene.text(c, m.x + MW / 2, btnY - 26, PROMO.creditsNote, 14, C.mut, { shadow: 0 }).setOrigin(0.5, 0);
+    linkButtons(scene, c, m.x + 40, btnY, MW - 80, 56, { inModal: true, size: 18 });
+    scene.button(m.x + (MW - 200) / 2, m.y + MH - 32 - 64, 200, 64, '닫기', () => scene.closeModal(), { parent: c, size: 18 });
+}
