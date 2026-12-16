@@ -13,6 +13,7 @@ import ENEMIES from '../../data/enemies.json';
 import NEST from '../../data/nest.json';
 import COLLECTION from '../../data/collection.json';
 import FEED from '../../data/feed.json';
+import DAILY from '../../data/daily.json';
 import STAGES from '../../data/stages.json';
 import { SV } from '../save';
 import { stageOpen, lockText } from '../battle/stageLogic';
@@ -33,7 +34,7 @@ const MW = 1180;
 const MH = 700;
 const TOP_Y = 112; // 탭 아래 내용이 시작하는 곳 (창 위에서부터)
 
-const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST, collection: COLLECTION, feed: FEED, enemies: ENEMIES, stages: STAGES };
+const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST, collection: COLLECTION, feed: FEED, enemies: ENEMIES, stages: STAGES, daily: DAILY };
 
 // 소수 둘째 자리까지, 끝의 0은 지움 (0.15 → 15, 0.003 → 0.3)
 const tidy = (v) => String(+v.toFixed(2));
@@ -146,7 +147,7 @@ export function openManual (scene, st = {})
 
     const ctx = { scene, c, x: m.x + 28, y: m.y + TOP_Y + 10, w: MW - 56, h: MH - TOP_Y - 30, was, tab, sub: st.sub || 0 };
 
-    [ basicTab, symbolTab, linesTab, synergyTab, growthTab, oddsTab, feedTab, bugTab ][tab](ctx);
+    [ basicTab, symbolTab, linesTab, synergyTab, growthTab, oddsTab, feedTab, bugTab, dailyTab ][tab](ctx);
 }
 
 // ---------- 기본 규칙 ----------
@@ -684,6 +685,36 @@ function bugTab ({ scene, c, x, y, w })
             const tt = scene.text(c, bx + 72, ry + 19, fill((B.text && B.text[k]) || T.desc), 12, INK, { shadow: 0, wrap: cw - 84 }).setLineSpacing(1);
 
             ry += Math.max(44, tt.height + 26);
+        }
+    });
+}
+
+// ---------- 일일·꾸미기 (기획서 10.8, 10.2-1) ----------
+// 네 칸(2×2): 일일 미션 · 일일 보스 사냥 · 오프라인 보상 · 둥지 꾸미기. 숫자는 daily.json
+function dailyTab ({ scene, c, x, y, w })
+{
+    const T = MANUAL.daily;
+    const intro = scene.text(c, x, y, fill(T.intro), 13, MUT, { shadow: 0, wrap: w }).setLineSpacing(2);
+    const top = y + intro.height + 12;
+    const GAP = 14;
+    const cw = Math.floor((w - GAP) / 2);
+    const ch = Math.floor((MH - TOP_Y - 30 - (top - y) - 4 - GAP) / 2);
+
+    T.sections.forEach((sec, i) =>
+    {
+        const bx = x + (i % 2) * (cw + GAP);
+        const by = top + Math.floor(i / 2) * (ch + GAP);
+        let ty = by + 40;
+
+        box(scene, c, bx, by, cw, ch);
+        scene.text(c, bx + 14, by + 10, sec.title, 17, AMB, { shadow: 0 });
+
+        for (const t of sec.rules)
+        {
+            const tt = scene.text(c, bx + 32, ty, fill(t), 13, INK, { shadow: 0, wrap: cw - 46 }).setLineSpacing(2);
+
+            scene.text(c, bx + 16, ty, '•', 13, AMB, { shadow: 0 });
+            ty += tt.height + 6;
         }
     });
 }
