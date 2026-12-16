@@ -148,6 +148,9 @@ export function openManual (scene, st = {})
     const ctx = { scene, c, x: m.x + 28, y: m.y + TOP_Y + 10, w: MW - 56, h: MH - TOP_Y - 30, was, tab, sub: st.sub || 0 };
 
     [ basicTab, symbolTab, linesTab, synergyTab, growthTab, oddsTab, feedTab, bugTab, dailyTab ][tab](ctx);
+
+    // 만든 사람 (manual.json 맨 끝 credit): [닫기] 버튼 왼쪽에 작게. 탭 내용이 창 아래까지 차도 겹치지 않는 자리
+    scene.text(c, m.x + MW - 216, m.y + 40, MANUAL.credit, 13, MUT, { shadow: 0 }).setOrigin(1, 0.5);
 }
 
 // ---------- 기본 규칙 ----------

@@ -175,5 +175,7 @@
       "centi": "보스 · 체력 {per:enemies.centi.split.at}%에서 두 마리로 갈라져요(각각 {per:enemies.centi.split.each}%). 범위 피해로",
       "widow": "큰 보스 · {enemies.widow.web.every}초마다 가장 가까운 딜러를 {enemies.widow.web.seconds}초 묶고 새끼거미 {enemies.widow.web.count}마리를 불러요. 딜러를 흩어 놓거나 꼬리 자르기로"
     }
-  }
+  },
+  "_credit": "설명서 창 위쪽 [닫기] 버튼 왼쪽에 작게 보이는 만든 사람 표시",
+  "credit": "개발자: k.pi_day"
 }

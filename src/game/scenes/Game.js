@@ -264,15 +264,23 @@ export class Game extends Scene
             if (!over.length) this.fieldTap(pointer);
         });
 
+        // 스페이스바: 사냥 보너스 중이면 혀 날리기, 아니면 [돌리기] 버튼을 누른 것과 똑같이 (골드 부족·돌아가는 중 같은 규칙 그대로).
+        // 창(스킬 카드·설명서·교체 창·정산 등)이 떠 있으면 아무것도 하지 않는다. 꾹 누르고 있어도 한 번만.
+        // 브라우저가 스페이스바로 화면을 내리거나, 눌려 있던 다른 버튼을 누르지 않게 기본 동작을 막는다(addCapture + preventDefault)
         if (this.input.keyboard)
         {
-            this.input.keyboard.on('keydown-SPACE', (ev) =>
+            const kb = this.input.keyboard;
+
+            kb.addCapture('SPACE');
+            this.events.once('shutdown', () => kb.removeCapture('SPACE'));
+            kb.on('keyup-SPACE', (ev) => ev.preventDefault());
+            kb.on('keydown-SPACE', (ev) =>
             {
-                if (this.S.hunt && !this.modal)
-                {
-                    ev.preventDefault();
-                    this.battle.huntTap();
-                }
+                ev.preventDefault();
+                if (ev.repeat || this.modal) return;
+                initSound(this);
+                if (this.S.hunt) this.battle.huntTap();
+                else this.spinBtn.press();
             });
         }
 
@@ -411,6 +419,16 @@ export class Game extends Scene
             c,
             setEnabled: (v, reason = null) => { why = v ? null : reason; if (enabled !== v) { enabled = v; draw(); } },
             setLabel: (s) => { if (t.text !== s) t.setText(s); },
+            // 손가락·마우스 없이 누르기 (키보드 단축키용): 눌렀을 때와 똑같이 흐리면 이유를 띄우고, 아니면 실행 + 잠깐 눌린 모양
+            press: () =>
+            {
+                if (!c.scene) return;
+                if (!enabled) { if (why) blockedTap(this, c, w, why); return; }
+                down = true;
+                draw();
+                this.time.delayedCall(90, () => { down = false; draw(); });
+                onPress();
+            },
             setGrad: (grad, color) =>
             {
                 if (style.grad === grad) return;
@@ -567,6 +585,17 @@ export class Game extends Scene
         this.spinBtn = this.button(MACH_X, SPIN_Y, MACH_W, SPIN_H, '', () => this.pull(), {
             size: 18, color: '#3a1d00', grad: SPIN_GRAD
         });
+
+        // 돌리기 가격 안내 (#16 규칙: 기본 + 돌린 횟수 + 웨이브, 상한 없음). 숫자는 refreshHud에서 채움
+        this.costNote = this.text(this.ui, MACH_X + MACH_W / 2, SPIN_Y + SPIN_H + 8, '', 12, C.mut, { align: 'center', shadow: 0 }).setOrigin(0.5, 0);
+
+        // 키보드가 있는 PC에서만 버튼 오른쪽 아래에 작게 "Space" (스페이스바로도 돌릴 수 있다는 표시)
+        if (this.sys.game.device.os.desktop)
+        {
+            this.spinBtn.c.add(this.add.text(MACH_W - 10, SPIN_H - 7, 'Space', {
+                fontFamily: FONT, fontSize: '11px', color: '#3a1d00', backgroundColor: '#ffffff55', padding: { x: 4, y: 1 }
+            }).setOrigin(1, 1).setAlpha(0.8));
+        }
     }
 
     // 무료 스핀·사냥 보너스 중에는 캐비닛이 보라색 (v4 .cab.fs)
@@ -1348,6 +1377,13 @@ export class Game extends Scene
         const cost = spinCost(S.spins, S.wave);
         const canPay = S.gold >= cost || SLOT.testFreeSpin;
 
+        // 가격이 오르는 이유를 짧게: 가격 = 기본 + 돌린 횟수 몫 + 웨이브 몫 (slot.json spinCost)
+        const SC = SLOT.spinCost;
+        const bySpin = Math.floor(S.spins / SC.addEvery) * SC.add;
+        const note = `가격 ${cost} = 기본 ${SC.base} + 돌린 횟수 ${bySpin} + 웨이브 ${cost - SC.base - bySpin}\n${SC.addEvery}번 돌릴 때마다 +${SC.add}, 웨이브마다 +${SC.perWave || 0} (상한 없음)`;
+
+        if (this.costNote.text !== note) this.costNote.setText(note);
+
         this.spinBtn.setLabel(S.hunt || S.huntWait ? '사냥 보너스 중' : S.pending ? '먼저 배치하세요' : S.fs > 0 ? `무료 스핀 ${S.fs}회 · ×${S.fsMult}` : `돌리기 · ${cost} 골드`);
         // 골드가 모자라 흐릴 때 누르면 얼마나 모자란지 알려 줌
         const short = !this.busy && !S.over && !S.pending && !S.hunt && !S.huntWait && S.fs <= 0 && !canPay ? `골드가 ${cost - S.gold} 모자라요` : null;
@@ -1457,6 +1493,7 @@ export class Game extends Scene
         const y0 = this.stage.y + this.stage.h * 0.4;
 
         b.setText(str);
+        this.over.bringToTop(b); // 정보창(딜러 설명)이 나중에 그려져도 안내 글자가 가려지지 않게
         this.tweens.killTweensOf(b);
         this.tweens.addCounter({
             from: 0,
@@ -2000,7 +2037,7 @@ export class Game extends Scene
         }
 
         this.sfShown = S.sf;
-        set(this.waveText, S.endless ? `무한 ${S.wave}` : `${S.wave}/${S.lastWave}`);
+        set(this.waveText, S.endless ? `무한 ${S.wave}` : `${Math.min(S.wave, S.lastWave)}/${S.lastWave}`); // 3/3·20/20을 넘겨 보이지 않게
 
         // 크레 레벨·경험치
         set(this.profText, `${S.frog ? '프로그버트' : '크레'} Lv.${SV.lv} · ${stageName(SV.lv)}`);
@@ -2052,7 +2089,7 @@ export class Game extends Scene
         this.quitBtn.c.setVisible(S.endless && !S.active && !S.over && !this.modal);
 
         // 아래 막대 버튼
-        this.waveBtn.setEnabled(!S.active && !S.over && !S.choosing);
+        this.waveBtn.setEnabled(!S.active && !S.over && !S.choosing && !(S.daily && (S.wave >= S.lastWave || S.en.length > 0)));
         this.waveBtn.setLabel(S.over ? '종료' : S.active ? '전투 중' : S.choosing ? '고르는 중' : S.wave === 0 ? '첫 웨이브' : `다음 · ${Math.ceil(Math.max(0, S.breakT))}초`);
         // 먹이 버프 "첫 스킬 카드 무료"가 남아 있으면 슈퍼푸드 없이도 열 수 있음
         this.cardBtn.setLabel(S.freeCards > 0 ? `스킬 카드 무료 ${S.freeCards}` : `스킬 카드 ${S.sf}`);
@@ -2420,9 +2457,24 @@ export class Game extends Scene
         {
             if (S.pending)
             {
-                if (!B.occ(c, r)) { B.place(c, r); this.autoNext(); }
-                else if (B.full()) this.openSwapDealer(c, r);
-                else { this.showBanner('이미 자리가 찼어요'); sfx.no(); missAt(true); }
+                const o = B.occ(c, r);
+                const P = S.pending;
+                const same = o && o.t === P.t; // 대기 중인 딜러와 같은 종류를 눌렀는지
+
+                if (!o) { B.place(c, r); this.autoNext(); }
+                // 합체 우선(기획서 3장): 같은 딜러·같은 ★이 합체 수만큼 모이면 칸이 남아 있어도 눌러서 바로 합체
+                else if (same && o.star === P.star && B.mergePending()) this.autoNext();
+                else
+                {
+                    // 같은 종류인데 합체가 안 되면 이유를 알려 준다 (★이 다르거나, 아직 마릿수가 모자람)
+                    const why = !same ? null
+                        : P.star >= DEALERS.maxStar ? `★${P.star}은 더 합체할 수 없어요`
+                            : o.star !== P.star ? `합체는 같은 ★끼리만 돼요 (★${P.star} ${DEALERS.mergeCount}마리)`
+                                : `합체하려면 ★${P.star} ${DEALERS.mergeCount}마리가 필요해요 (지금 ${B.sameOnBoard().length + 1}마리)`;
+
+                    if (B.full()) this.openSwapDealer(c, r, why);
+                    else { this.showBanner(why || '이미 자리가 찼어요'); sfx.no(); missAt(true); }
+                }
 
                 return;
             }
@@ -2651,7 +2703,8 @@ export class Game extends Scene
     }
 
     // 딜러 칸이 꽉 찼을 때 교체 배치 확인: (c, r) 칸의 딜러를 먹이로 바꾸고 그 자리에 새 딜러
-    openSwapDealer (c, r)
+    // note = 창 아래에 덧붙일 한 줄 (예: 같은 딜러인데 합체가 안 되는 이유)
+    openSwapDealer (c, r, note = null)
     {
         const S = this.S;
         const B = this.battle;
@@ -2668,6 +2721,7 @@ export class Game extends Scene
         S.paused = true;
         this.text(m.c, m.x + 24, m.y + 22, '딜러 교체', 23, C.amb, { big: true });
         this.text(m.c, m.x + 24, m.y + 62, `${oldName}을(를) 먹이(+${B.foodOf(old)})로 바꾸고 교체할까요?\n그 자리에 ${newName}이(가) 들어가요.`, 14, C.ink, { shadow: 0, wrap: 470 });
+        if (note) this.text(m.c, m.x + 24, m.y + 112, note, 14, C.amb, { shadow: 0, wrap: 470 });
         this.button(m.x + 24, m.y + 152, 220, 52, '교체', () =>
         {
             const food = B.replaceAt(c, r);

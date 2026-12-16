@@ -1,0 +1,15 @@
+{
+  "_설명": "만든 사람 표시와 홍보(내 블로그·인스타그램) 배너. 외부 광고가 아니다. 타이틀·둥지 화면 아래쪽에만 보이고 전투 화면에는 넣지 않는다. banner = public 폴더 안 배너 그림 경로(파일이 없으면 배너만 빠지고 버튼은 그대로 보임). links = 누르면 새 탭으로 여는 버튼(왼쪽부터 순서대로)",
+  "developer": "k.pi_day",
+  "creditLine": "개발자: k.pi_day",
+  "banner": "promo/piday-banner.png",
+  "links": [
+    { "id": "blog", "label": "블로그", "url": "https://blog.naver.com/pi-day" },
+    { "id": "insta", "label": "인스타그램", "url": "https://www.instagram.com/pi_day_cre/" }
+  ],
+  "_bannerLink": "배너 그림 자체를 누르면 열 링크(links의 id). 마우스를 올리면 손가락 커서",
+  "bannerLink": "insta",
+  "creditsButton": "만든 사람",
+  "creditsTitle": "만든 사람",
+  "creditsNote": "버튼을 누르면 새 탭으로 열려요"
+}
