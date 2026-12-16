@@ -80,3 +80,28 @@ export function buildQueue (w, W, EN, o = {})
 
     return q2;
 }
+
+// 일일 보스 사냥 웨이브 i(1부터)의 줄 (기획서 10.8): 호위 잡몹 조금 + 보스 한 마리.
+// DB = daily.json boss. 웨이브 i는 일반 판 eqWaves[i-1] 웨이브의 세기로 친다:
+//   잡몹 체력 = 그 웨이브 잡몹 배수 × 스테이지 hpMult, 보스 체력 = 같은 자리 숲 보스 체력 × 그 웨이브 보스 배수 × hpMult.
+// o.stage = { id, hpMult }, o.boss = 보스 키, o.big = 큰 보스 자리인지, o.rnd = 난수 함수
+export function buildDailyQueue (i, W, EN, DB, o)
+{
+    const rnd = o.rnd || Math.random;
+    const st = o.stage || { id: 'forest', hpMult: 1 };
+    const R = (W.stages && W.stages[st.id]) || W;
+    const sm = st.hpMult || 1;
+    const eq = DB.eqWaves[Math.min(i, DB.eqWaves.length) - 1];
+    const m = (1 + W.hpPerWave * (eq - 1)) * sm;
+    const bm = (1 + W.bossHpPerWave * (eq - 1)) * sm;
+    const n = DB.escortBase + i * DB.escortPerWave;
+    const q = [];
+
+    for (let k = 0; k < n; k++) q.push({ t: pick(eq, R, rnd()), m, mm: m });
+
+    const fb = o.big ? W.boss.bigBoss : W.boss.boss; // 같은 자리 숲 보스 (체력 기준)
+
+    q.push({ t: o.boss, m: bm * EN[fb].hp / EN[o.boss].hp, mm: m });
+
+    return q;
+}

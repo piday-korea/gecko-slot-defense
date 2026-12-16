@@ -28,9 +28,12 @@ const oldNeed = (l) => BATTLE.oldLevels.base + l * BATTLE.oldLevels.perLevel;
 // slotLv = 슬롯 강화 레벨 { dealer, skill } (1~10, slot/upgradeLogic.js). 예전 저장도 둘 다 Lv1에서 시작
 // bestBy = 스테이지별 최고 웨이브 { 스테이지id: 웨이브 } (마지막 웨이브까지만, 기획서 10.5). best는 모든 스테이지 중 최고
 // seenBug = 벌레 도감: { 벌레id: 잡은 수 } (키가 있으면 만난 벌레, 처음 만나면 화면 위에 안내를 한 번 띄움)
+// daily = 일일 콘텐츠 { day 날짜, missions [{ id, n 진행, got 받음 }], allGot 다 함 보너스 받음, bossUsed 오늘 일일 보스 도전 수 } (daily/dailyLogic.js)
+// lastSeen = 마지막으로 게임이 켜져 있던 시간(ms), offMin = 쌓인 오프라인 보상 시간(분), deco = 둥지 꾸미기 { own 산 것, on 켠 것 }
 export const SV = {
     lv: 1, exp: 0, runs: 0, best: 0, morph: MORPHS.startMorph, dex: {}, stamps: {}, bonus: 0, unlocked: false, seenDl: {}, seenBug: undefined, autoSkill: false,
-    nestGold: 0, nestSf: 0, prepOpen: false, feedOpen: false, buffs: [], slotLv: { dealer: 1, skill: 1 }, cleared: {}, endless: {}, bestBy: {}, v: VERSION
+    nestGold: 0, nestSf: 0, prepOpen: false, feedOpen: false, buffs: [], slotLv: { dealer: 1, skill: 1 }, cleared: {}, endless: {}, bestBy: {},
+    daily: {}, lastSeen: 0, offMin: 0, deco: { own: {}, on: {} }, v: VERSION
 };
 
 try

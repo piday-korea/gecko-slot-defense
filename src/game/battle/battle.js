@@ -15,7 +15,9 @@ import { totals as colTotals, claimFor, pctStr } from '../morph/collection';
 import NEST from '../../data/nest.json';
 import { stageById, endlessBossPool } from './stageLogic';
 import { endlessOpen, endlessBest, endlessHpMult, endlessSf, recordEndless } from './endlessLogic';
-import { buildQueue } from './waveLogic';
+import { buildQueue, buildDailyQueue } from './waveLogic';
+import DAILY from '../../data/daily.json';
+import { addRunProgress, bossReward } from '../daily/dailyLogic';
 import { buffTotals, rollStar2Dealer, STAR2_STAR, MIN_SKILL_CD } from '../feed/feedLogic';
 import { dealerOpts, skillOpts, skillOpen, maxSkillSlots, GOLD_LEVELS, RAINBOW_LEVELS } from '../slot/upgradeLogic';
 
@@ -189,7 +191,8 @@ export class Battle
     // 새 판. prep = 출발 준비로 산 것 { gold, nest, sf } (더해 줄 양, 없으면 0)
     // buffs = 먹이주기 버프 id 목록 (이번 판에만, feed/feedLogic.js). 합계는 S.buff에 두고 전투 곳곳에서 읽는다
     // stage = 이번 판 스테이지 id (벌레·체력 배수·밤 주기·무한 모드 해금·기록에 씀, stages.json)
-    newRun (prep = {}, buffs = [], stage = 'forest')
+    // daily = 일일 보스 사냥이면 { boss 보스 키, big 큰 보스 자리인지, name } (기획서 10.8): 웨이브 daily.json boss.waves개, 시작 골드 boss.startGold
+    newRun (prep = {}, buffs = [], stage = 'forest', daily = null)
     {
         const old = this.S;
         const B = buffTotals(buffs);
@@ -197,7 +200,7 @@ export class Battle
         const US = skillOpts(); // 슬롯 강화: 스킬 슬롯 레벨 (시작 슈퍼푸드)
 
         this.S = {
-            gold: SLOT.startGold + (prep.gold || 0) + B.startGold, sf: BATTLE.startSuperfood + (prep.sf || 0) + US.startSf, nest: BATTLE.nestHp + (prep.nest || 0) + B.nestHp,
+            gold: daily ? DAILY.boss.startGold : SLOT.startGold + (prep.gold || 0) + B.startGold, sf: BATTLE.startSuperfood + (prep.sf || 0) + US.startSf, nest: BATTLE.nestHp + (prep.nest || 0) + B.nestHp,
             buff: B, buffIds: buffs.slice(), freeCards: B.freeCard,
             barrier: 0, wave: 0, active: false,
             queue: [], spawnT: 0, breakT: -1, en: [], dl: [], sk: [], pr: [], kills: 0, bossKills: 0, food: 0,
@@ -205,7 +208,9 @@ export class Battle
             heroCd: 0, fx: [], fl: [], spins: 0, t: 0, sq: 0, jump: null, decoy: 0, chewT: 0, awakeT: 0,
             maxSk: maxSkillSlots(), // 스킬 칸 수 (스킬 슬롯 Lv10이면 +1)
             fs: B.freeSpins + UD.startFreeSpins, fsMult: 1, fsGold: 0, hunt: null, nc4: false,
-            stage, endless: false, choosing: false // 무한 모드 중인지, "정산하기 / 계속 버티기"를 고르는 중인지
+            stage, endless: false, choosing: false, // 무한 모드 중인지, "정산하기 / 계속 버티기"를 고르는 중인지
+            daily, lastWave: daily ? DAILY.boss.waves : WAVES.totalWaves, // 일일 보스 정보, 마지막 웨이브
+            rolls: 0, merges: 0, casts: 0 // 일일 미션용: 슬롯 돌린 수(무료 포함), 합체 수, 스킬 쓴 수
         };
 
         // 먹이 버프: 판 시작 때 랜덤 ★2 딜러를 빈 칸에 놓는다
@@ -308,6 +313,9 @@ export class Battle
     {
         // 스테이지 벌레·체력 배수(stages.json hpMult). 무한 모드: 웨이브마다 곱으로 더 늘어나고(마지막 웨이브까지는 1), 처음 깬 스테이지 보스가 섞임
         const stage = stageById(this.S.stage);
+
+        if (this.S.daily) return buildDailyQueue(w, WAVES, EN, DAILY.boss, { stage, boss: this.S.daily.boss, big: this.S.daily.big });
+
         const bossPool = w > WAVES.totalWaves ? endlessBossPool(stage.id) : null;
 
         return buildQueue(w, WAVES, EN, { em: endlessHpMult(w), stage, bossPool });
@@ -384,6 +392,9 @@ export class Battle
 
         S.active = false;
         S.gold += b;
+        // 일일 보스: 마지막 웨이브를 버티면 바로 정산
+        if (S.daily && S.wave >= S.lastWave) return this.endRun(true);
+
         if (S.wave === WAVES.totalWaves && !S.endless)
         {
             // 첫 클리어 기록은 그 자리에서 저장 (무한 모드 해금)
@@ -969,6 +980,7 @@ export class Battle
             this.h.banner('꼬리 자르기! 프로그버트로 변신');
         }
 
+        S.casts++; // 일일 미션: 스킬 사용 (자동 포함)
         s.cdT = (K.cd || 0) * (this.SY.as ? SYN.asSkillCooldown : 1) * (this.SY.nc >= 4 ? SYN.ncSkillCooldown4 : 1) * Math.max(MIN_SKILL_CD, 1 - S.buff.skillCd); // 먹이 버프: 대기시간
     }
 
@@ -1131,6 +1143,7 @@ export class Battle
 
             S.dl = S.dl.filter((x) => x !== same[0] && x !== same[1]);
             d.star++;
+            S.merges++;
             sfx.merge();
             S.fx.push({ k: 'ring', x: COLX[c], y: LANE[r] - 5, r: 24, c: '#ffffff', t: 0.6, T: 0.6 });
             this.h.banner(`${speciesName(d.t)} ★${d.star} 합체!`);
@@ -1324,7 +1337,7 @@ export class Battle
         // 무한 모드: 승리 보상은 계속 버티기를 고른 순간 확정 (둥지가 무너져도 승리로 정산)
         if (S.endless) win = true;
         S.choosing = false;
-        const cleared = S.endless ? (S.active ? S.wave - 1 : S.wave) : win ? WAVES.totalWaves : S.active ? S.wave - 1 : S.wave;
+        const cleared = S.endless ? (S.active ? S.wave - 1 : S.wave) : win ? S.lastWave : S.active ? S.wave - 1 : S.wave;
         const bf = S.dl.reduce((a, d) => a + this.foodOf(d), 0);
         const kf = S.sk.reduce((a, s) => a + s.lv * SKILLS.foodPerLevel, 0);
         const rows = [
@@ -1337,8 +1350,8 @@ export class Battle
 
         if (win) rows.push([ '둥지 방어 성공', '', R.win ]);
 
-        // 스테이지 보상 배수: 크레 경험치와 둥지 골드에 곱한다 (숲은 ×1이라 줄을 보이지 않음)
-        const mult = this.rewardMult || 1;
+        // 스테이지 보상 배수: 크레 경험치와 둥지 골드에 곱한다 (숲은 ×1이라 줄을 보이지 않음, 일일 보스는 곱하지 않음)
+        const mult = S.daily ? 1 : this.rewardMult || 1;
         const sum = rows.reduce((a, r) => a + r[2], 0);
 
         if (mult !== 1) rows.push([ '스테이지 보상', '×' + mult, sum * (mult - 1) ]);
@@ -1359,10 +1372,16 @@ export class Battle
 
         addExp(tot);
         SV.runs++;
-        SV.best = Math.max(SV.best, Math.min(cleared, WAVES.totalWaves)); // 일반 최고 기록은 마지막 웨이브까지만 (무한은 따로)
-        if (win) SV.cleared[S.stage] = true;
-        SV.bestBy[S.stage] = Math.max(SV.bestBy[S.stage] || 0, Math.min(cleared, WAVES.totalWaves)); // 스테이지별 최고 기록 (기획서 10.5)
+        // 일일 보스는 최고 기록·스테이지 클리어를 바꾸지 않는다
+        if (!S.daily)
+        {
+            SV.best = Math.max(SV.best, Math.min(cleared, WAVES.totalWaves)); // 일반 최고 기록은 마지막 웨이브까지만 (무한은 따로)
+            if (win) SV.cleared[S.stage] = true;
+            SV.bestBy[S.stage] = Math.max(SV.bestBy[S.stage] || 0, Math.min(cleared, WAVES.totalWaves)); // 스테이지별 최고 기록 (기획서 10.5)
+        }
+
         recordBest();
+        addRunProgress(S); // 일일 미션 진행 (기획서 10.8)
 
         // 모프 수집 보너스: 이 모프가 새 성장 단계에 처음 도달했으면 도장(영구 보너스)
         const col = claimFor(SV.morph, SV.lv);
@@ -1374,6 +1393,16 @@ export class Battle
             gold: Math.round((cleared * NR.goldPerWave + S.bossKills * NR.goldPerBoss + (win ? NR.goldWin : 0)) * mult),
             sf: S.bossKills * NR.sfPerBoss + (win ? NR.sfWin : 0)
         };
+
+        // 일일 보스 사냥: 둥지 지갑은 버틴 웨이브에 따른 일일 보상 표로 (daily.json boss.rewards)
+        if (S.daily)
+        {
+            const dr = bossReward(cleared);
+
+            nest.gold = dr.gold;
+            nest.sf = dr.sf;
+            nest.daily = true;
+        }
 
         // 무한 모드: 무한 구간 10웨이브마다 둥지 슈퍼푸드 + 스테이지별 최고 웨이브
         let endless = null;
