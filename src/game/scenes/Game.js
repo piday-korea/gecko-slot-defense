@@ -3,7 +3,7 @@ import { FONT, FONT_BIG } from '../fonts';
 import { initSound, isMuted, setMuted, sfx, startTick, stopTick } from '../audio/sfx';
 import { SLOT, genGrid, evalGrid, isFamily, resolveSpin, spinCost, symbolLabel, randomSymbol } from '../slot/slotLogic';
 import { Battle, DL, SK, EN, FW, FH, LANE, COLX, HXC, FRONT, cx, speciesName } from '../battle/battle';
-import { bugColor } from '../art/pixelArt';
+import { bugColor, bugFrameOffset } from '../art/bugArt';
 import { SV, saveSV, need, stageName, stageIndex, TEST } from '../save';
 import { ENDLESS, endlessBest } from '../battle/endlessLogic';
 import { HERO_FRAME, heroKey, heroIconKey } from '../art/morphArt';
@@ -671,7 +671,10 @@ export class Game extends Scene
         // 전장 그림 (전장 카메라가 확대해서 보여 줌)
         const L = this.fieldLayer;
 
-        L.add(this.add.image(FX0, 0, 'field-bg-' + stageById(this.stageId).id).setOrigin(0).setDepth(0)); // 스테이지마다 배경색·바닥이 다름 (stages.json field)
+        // 스테이지마다 배경 그림이 다름(낮·밤 두 장, art/bugArt.js). 밤 웨이브에는 밤 그림으로 바꾼다(drawField)
+        this.fieldBgKey = 'field-bg-' + stageById(this.stageId).id;
+        this.fieldBg = this.add.image(FX0, 0, this.fieldBgKey).setOrigin(0).setDepth(0);
+        L.add(this.fieldBg);
         this.gUnder = this.add.graphics().setDepth(1);
         this.gOver = this.add.graphics().setDepth(1000);
         this.gNight = this.add.graphics().setDepth(2000);
@@ -1702,16 +1705,23 @@ export class Game extends Scene
         {
             const T = EN[e.t];
             const held = e.stunT > 0 || e.grabT > 0;
-            const key = `bug-${e.t}-${held ? 0 : Math.floor(e.wob) % 2}`;
+            // 벌레 동작 그림: 걷기 3칸(0·1·2·1 순서), 맞으면 하얗게 번쩍, 특수 능력을 쓰는 순간은 특수 칸
+            // (메뚜기·꼽등이 점프, 장수풍뎅이 돌진, 말벌 여왕 부르기, 왕거미 거미줄, 바퀴벌레 되살아남)
+            if (T.revive && e.revived && e.revAt === undefined) e.revAt = t;
+            const special = (T.hop && e.air > 0) || e.chargeT > 0 ||
+                (T.summon && e.sumT > T.summon.every - 0.6 && e.x < 200) || (T.web && e.webT > T.web.every - 0.6 && e.x < 200) ||
+                (e.revAt !== undefined && t - e.revAt < 0.6);
+            const frame = special ? 'sp' : e.hurt > 0 ? 'hit' : held ? 0 : [ 0, 1, 2, 1 ][Math.floor(e.wob) % 4];
+            const key = `bug-${e.t}-${frame}`;
             const sz = this.texSize(key);
-            const x = Math.round(e.x) + (e.grabT > 0 ? Math.floor(t * 20) % 2 : 0); // 붙잡히면 버둥버둥
+            const x = Math.round(e.x) - (bugFrameOffset[key] || 0) + (e.grabT > 0 ? Math.floor(t * 20) % 2 : 0); // 붙잡히면 버둥버둥
             // 비행: 땅에서 떠 있음(살랑살랑), 점프: 포물선
             const lift = (T.fly ? 7 + Math.round(Math.sin(e.wob * 0.8)) : 0) + (e.air > 0 ? Math.round(Math.sin(Math.PI * (1 - e.air / (e.airT || 1))) * 9) : 0);
             const y = Math.round(e.y - sz.h + 1 - lift - (e.x <= e.stopX && !held && !lift ? Math.floor(e.wob * 1.5) % 2 : 0));
             const invuln = e.air > 0 && T.hop && T.hop.invuln;
 
             if (lift) R(gu, '#00000055', x + 2, Math.round(e.y), Math.max(2, sz.w - 4), 1); // 땅 그림자
-            this.spr(key, x, y, 10 + e.y, e.hurt > 0 || invuln ? 0.5 : 1);
+            this.spr(key, x, y, 10 + e.y, invuln ? 0.5 : 1);
             if (invuln) { R(go, '#cfe8ff', x - 1, y - 1, 1, 1); R(go, '#cfe8ff', x + sz.w, y + 2, 1, 1); R(go, '#cfe8ff', x + 2, y + sz.h, 1, 1); }
             if (T.fly && Math.floor(t * 12) % 2) R(go, '#ffffffaa', x + Math.round(sz.w / 2) - 2, y, 4, 1); // 날갯짓
             if (e.chargeT > 0) for (let i = 0; i < 3; i++) R(go, '#ff6b5a', x + sz.w + 1 + (Math.floor(t * 20) + i) % 3, y + 4 + i * 4, 5, 1); // 돌진
@@ -1875,18 +1885,20 @@ export class Game extends Scene
                 }
             }
             else if (f.k === 'px') R(go, f.c, Math.round(f.x), Math.round(f.y), 2, 2);
+            else if (f.k === 'die')
+            {
+                // 죽음 2칸: 뒤집혀 발라당 → 납작하게 흩어짐
+                const key = `bug-${f.b}-${a > 0.5 ? 'die0' : 'die1'}`;
+                const sz = this.texSize(key);
+
+                this.spr(key, Math.round(f.x) - (bugFrameOffset[key] || 0), Math.round(f.y - sz.h + 1), 10 + f.y);
+            }
         }
 
-        // 밤 웨이브: 어둡게 + 달
-        const gn = this.gNight;
+        // 밤 웨이브: 배경을 밤 그림(어둡고 푸른 색 + 달·별, 동굴은 반딧불)으로. 벌레·딜러는 어둡게 하지 않아 또렷하게 보인다
+        const bgKey = this.fieldBgKey + (this.battle.isNight() ? '-night' : '');
 
-        if (this.battle.isNight())
-        {
-            gn.fillStyle(0x100c3c, 0.45).fillRect(FX0, 0, FW, FH);
-            R(gn, '#fff6c8', FW - 26, 8, 8, 8);
-            R(gn, '#fff6c8', FW - 27, 9, 10, 6);
-            R(gn, '#1b1838', FW - 22, 7, 6, 7);
-        }
+        if (this.fieldBg.texture.key !== bgKey) this.fieldBg.setTexture(bgKey);
 
         if (S.hunt) this.drawHunt();
 

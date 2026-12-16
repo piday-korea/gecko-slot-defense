@@ -1,7 +1,7 @@
 // 딜러·슬롯 심볼 그림 만들기: `npm run art:dealers`
 // - public/sprites/dealers/딜러id.png : 딜러마다 1장, 칸 48×48 가로 5칸 = 대기0·대기1·공격0·공격1·맞음
 // - public/sprites/symbols/심볼id.png : 슬롯 심볼(게코·도마뱀·뱀·카멜레온·거북·전설·크레 와일드·알)
-// - docs/art/dealers-preview.png, docs/art/symbols-preview.png : 미리보기
+// - docs/art/dealers-preview.png : 미리보기 (심볼 미리보기는 npm run art:bugs)
 // 외부 그림·AI 그림 없이, 이 폴더의 코드가 픽셀을 직접 찍는다. 규칙은 docs/ART_STYLE.md.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -205,33 +205,7 @@ field(10, fy, [ 'leo', 'leo', 'leo', 'gar', 'tok', 'day', 'knob', 'cha', 'lea', 
 field(10 + fieldW * FIELD_SC + 20, fy, [ 'bea', 'btg', 'vei', 'hor', 'mon', 'corn', 'bal', 'sul', 'croc', 'croc', 'croc', 'mon' ]);
 writeFileSync(resolve(ROOT, 'docs/art/dealers-preview.png'), P.toPNG());
 
-// 심볼 미리보기: 위 = 4배 크게, 아래 = 릴 칸처럼(바탕색 + 게임과 비슷한 크기 2배)
-const SK = Object.keys(SYMBOLS);
-const sb = { w: Math.max(...SK.map((k) => syms[k].w)), h: Math.max(...SK.map((k) => syms[k].h)) };
-const S4 = 4;
-const sw = sb.w * S4 + 20;
-const sh = sb.h * S4 + 20;
-const reelBg = { wd: [ 0xff, 0xe6, 0x9a ], eg: [ 0xf6, 0xec, 0xd6 ] };
-const SW = SK.length * (sw + 10) + 10;
-const SH = sh + 20 + (sb.h * 2 + 16) * 1 + 30;
-const Q = new Bitmap(SW, SH);
+// 심볼 미리보기(docs/art/symbols-preview.png)는 먹이 심볼과 같이 보여 주려고 `npm run art:bugs`가 만든다.
 
-Q.fill(0, 0, SW, SH, BG);
-SK.forEach((k, i) =>
-{
-    const x = 10 + i * (sw + 10);
-
-    Q.fill(x, 10, sw, sh, CARD);
-    Q.blit(syms[k], x + 10 + (sb.w - syms[k].w) * S4 / 2, 20 + (sb.h - syms[k].h) * S4 / 2, S4);
-    // 릴 칸 크기(2배)
-    const rw = sb.w * 2 + 12;
-    const rx = x + (sw - rw) / 2;
-    const ry = sh + 30;
-
-    Q.fill(rx, ry, rw, sb.h * 2 + 12, reelBg[k] ?? [ 0xf3, 0xe6, 0xc8 ]);
-    Q.blit(syms[k], rx + 6 + (sb.w - syms[k].w), ry + 6 + (sb.h - syms[k].h), 2);
-});
-writeFileSync(resolve(ROOT, 'docs/art/symbols-preview.png'), Q.toPNG());
-
-console.log(`딜러 ${ids.length}장 → public/sprites/dealers/, 심볼 ${SK.length}장 → public/sprites/symbols/, 미리보기 → docs/art/`);
+console.log(`딜러 ${ids.length}장 → public/sprites/dealers/, 심볼 ${Object.keys(SYMBOLS).length}장 → public/sprites/symbols/, 미리보기 → docs/art/`);
 for (const id of ORDER) { const b = bounds([ cells[id][0] ]); console.log(`  ${id} ${b.w}×${b.h}`); }
