@@ -4,7 +4,7 @@
 // 씬에 text·button·openModal·closeModal(uiKit.js)이 있으면 띄울 수 있다.
 import { initSound, sfx } from '../audio/sfx';
 import { SV } from '../save';
-import { C } from './uiKit';
+import { C, confirmBox } from './uiKit';
 import {
     MAX_LV, KIND_NAME, slotLv, dealerOpts, skillOpts, upgradeCost, tryUpgrade,
     speciesUnlockLv, skillUnlockLv, maxSkillSlots, UP, GOLD_LEVELS, RAINBOW_LEVELS
@@ -126,18 +126,37 @@ function drawCard (scene, c, x, y, w, h, kind, opts, flash)
     const bh = 72;
     const by = y + h - bh - 34;
     const short = max ? 0 : cost - SV.nestGold;
-    const b = scene.button(x + 22, by, w - 44, bh, max ? '최고 레벨' : `강화 · 둥지 골드 ${cost.toLocaleString()}`, () =>
+    const doUpgrade = () =>
     {
-        initSound(scene);
         const err = tryUpgrade(kind);
 
         if (err) { sfx.no(); return; }
 
         sfx.lvl();
+        if (scene.refreshBack) scene.refreshBack(); // 창 뒤 둥지 화면의 골드도 바로 바꿈
         openUpgrade(scene, opts, kind);
+    };
+    const b = scene.button(x + 22, by, w - 44, bh, max ? '최고 레벨' : `강화 · 둥지 골드 ${cost.toLocaleString()}`, () =>
+    {
+        initSound(scene);
+
+        // 비싼 강화(upgrades.json confirmFrom 이상)는 한 번 더 물어본다
+        if (cost >= UP.confirmFrom)
+        {
+            confirmBox(scene, c, {
+                title: `${KIND_NAME[kind]} Lv.${lv} → Lv.${lv + 1}`,
+                text: `둥지 ${cost.toLocaleString()}골드로 강화할까요?\n(둥지 골드 ${SV.nestGold.toLocaleString()} → 강화 후 ${(SV.nestGold - cost).toLocaleString()})`,
+                yes: '강화하기',
+                onYes: doUpgrade
+            });
+
+            return;
+        }
+
+        doUpgrade();
     }, max ? { parent: c, size: 20 } : { parent: c, size: 20, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] });
 
-    b.setEnabled(!max && short <= 0);
+    b.setEnabled(!max && short <= 0, max ? '이미 최고 레벨이에요' : `둥지 골드가 ${short.toLocaleString()} 모자라요`);
     if (!max && short > 0) scene.text(c, x + w / 2, by + bh + 8, `둥지 골드가 ${short.toLocaleString()} 모자라요`, 14, '#ff8a7a', { shadow: 0 }).setOrigin(0.5, 0);
 
     // 방금 강화한 카드: 번쩍 + 위로 떠오르는 글자

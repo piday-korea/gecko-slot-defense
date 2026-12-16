@@ -103,7 +103,7 @@ export function openFeed (scene, anim = null)
     const wt = scene.text(c, m.x + W - 200, m.y + 30, `둥지 골드 ${SV.nestGold.toLocaleString()}`, 18, C.amb, { shadow: 0 }).setOrigin(1, 0);
 
     scene.text(c, wt.x - wt.width - 24, m.y + 30, `둥지 슈퍼푸드 ${SV.nestSf.toLocaleString()}`, 18, '#ff8fc0', { shadow: 0 }).setOrigin(1, 0);
-    scene.button(m.x + W - 32 - 150, m.y + 18, 150, 64, '닫기', () => { if (!busy) scene.closeModal(); }, { parent: c, size: 18 });
+    scene.button(m.x + W - 32 - 150, m.y + 18, 150, 64, '닫기', () => scene.closeModal(), { parent: c, size: 18 });
 
     // ----- 왼쪽: 크레 -----
     const LW = 340;
@@ -213,8 +213,8 @@ export function openFeed (scene, anim = null)
 
         b.t.y -= 12;
         b.c.add(scene.add.text(BW / 2, BH / 2 + 18, sub, { fontFamily: FONT, fontSize: '12px', color: kind === 'sf' ? '#ffd6ea' : '#5a3300' }).setOrigin(0.5));
-        b.setEnabled(chk.ok);
-        btns.push({ b, ok: chk.ok });
+        b.setEnabled(chk.ok, chk.why);
+        btns.push({ b, ok: chk.ok, why: chk.why });
 
         if (!chk.ok) scene.text(c, x + BW / 2, y + BH + 6, chk.why, 12, '#ff9a8a', { shadow: 0, align: 'center', wrap: BW }).setOrigin(0.5, 0);
     });
@@ -242,6 +242,8 @@ export function openFeed (scene, anim = null)
         const r = feed(kind);
 
         if (!r.ok) { sfx.no(); return; }
+
+        if (scene.refreshBack) scene.refreshBack(); // 창 뒤 둥지 화면의 지갑·버프도 바로 바꿈
 
         openFeed(scene, r); // 새 버프가 들어간 모습으로 다시 그리고, 그 창에서 연출
     }
@@ -309,7 +311,7 @@ export function openFeed (scene, anim = null)
     {
         if (!c.scene) return;
         busy = false;
-        for (const x of btns) x.b.setEnabled(x.ok);
+        for (const x of btns) x.b.setEnabled(x.ok, x.why);
     });
 }
 

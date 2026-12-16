@@ -27,6 +27,74 @@ export function along (p, frames)
     return frames[frames.length - 1][1];
 }
 
+// 흐린(못 누르는) 버튼을 눌렀을 때: "삑" 소리 + 버튼이 살짝 흔들리고 + 버튼 위에 이유를 잠깐 띄운다.
+// c = 버튼 컨테이너, w = 버튼 폭, why = 띄울 문구(예: "슈퍼푸드가 2개 모자라요"). Game 씬 버튼도 같이 쓴다
+export function blockedTap (scene, c, w, why)
+{
+    sfx.no();
+
+    if (c.whyText) c.whyText.destroy();
+
+    // 문구는 버튼 바로 위, 버튼과 같은 곳(창 컨테이너나 겹)에 넣는다. 버튼 안에 넣으면 흐린 버튼과 같이 흐려져서 따로 둔다
+    const t = scene.add.text((c.shakeX0 ?? c.x) + w / 2, c.y - 6, why, {
+        fontFamily: FONT, fontSize: '16px', color: '#ffd0c4', align: 'center',
+        backgroundColor: '#2a0f0b', padding: { x: 12, y: 6 }
+    }).setOrigin(0.5, 1);
+    const p = c.parentContainer || c.displayList;
+    const hw = t.width / 2;
+
+    // 화면 밖으로 나가지 않게 (창 컨테이너·겹은 화면 왼쪽 위가 0,0)
+    t.x = Math.max(8 + hw, Math.min(scene.scale.width - 8 - hw, t.x));
+
+    if (p && p !== scene.sys.displayList && p.add) p.add(t);
+    c.whyText = t;
+
+    // 흔들기 (흔드는 중에 또 누르면 흔들기 전 제자리에서 다시)
+    const x0 = c.shakeX0 ?? c.x;
+
+    scene.tweens.killTweensOf(c);
+    c.x = x0;
+    c.shakeX0 = x0;
+    scene.tweens.add({ targets: c, x: x0 + 4, duration: 40, yoyo: true, repeat: 2, onComplete: () => { c.x = x0; c.shakeX0 = undefined; } });
+    scene.tweens.add({
+        targets: t, y: t.y - 10, alpha: { from: 1, to: 0 }, delay: 1100, duration: 400,
+        onComplete: () => { if (c.whyText === t) c.whyText = null; t.destroy(); }
+    });
+}
+
+// 확인 창: 지금 떠 있는 창(parent 컨테이너) 위에 작은 확인 판을 덮는다. [취소]는 확인 판만 닫는다.
+// opts = { title, text, yes: 확인 버튼 글자, onYes }. 씬에 text·panel·button 도구가 있어야 한다(둥지·게임 씬)
+export function confirmBox (scene, parent, opts)
+{
+    const W = scene.L.W;
+    const MW = 560;
+    const MH = 250;
+    const x = Math.round((W - MW) / 2);
+    const y = Math.round((H - MH) / 2);
+    const c = scene.add.container(0, 0);
+    const back = scene.add.rectangle(-2000, 0, W + 4000, H, 0x000000, 0.6).setOrigin(0).setInteractive();
+    const g = scene.add.graphics();
+
+    scene.panel(g, x, y, MW, MH);
+    c.add([ back, g ]);
+    parent.add(c);
+
+    scene.text(c, x + 32, y + 26, opts.title || '확인', 24, C.amb, { big: true });
+    scene.text(c, x + 32, y + 72, opts.text, 18, C.ink, { shadow: 0, wrap: MW - 64 });
+
+    const bw = (MW - 64 - 16) / 2;
+    const by = y + MH - 32 - 64;
+
+    scene.button(x + 32, by, bw, 64, '취소', () => c.destroy(), { parent: c, size: 18 });
+    scene.button(x + 32 + bw + 16, by, bw, 64, opts.yes || '확인', () =>
+    {
+        c.destroy();
+        opts.onYes();
+    }, { parent: c, size: 18, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] });
+
+    return c;
+}
+
 export const UI_KIT = {
     text (layer, x, y, str, size, color, opts = {})
     {
@@ -64,6 +132,7 @@ export const UI_KIT = {
     },
 
     // 누르는 버튼(터치·마우스 모두). 반환값의 setEnabled / setLabel로 상태를 바꾼다.
+    // setEnabled(false, 이유)로 흐리게 하면, 눌렀을 때 버튼 위에 그 이유를 잠깐 띄운다(blockedTap).
     // style: size 글자 크기, color 글자 색, bg 바탕색, grad 바탕 그라데이션, parent 넣을 곳, up 뗄 때 실행
     button (x, y, w, h, label, onPress, style = {})
     {
@@ -73,6 +142,7 @@ export const UI_KIT = {
             fontFamily: FONT, fontSize: `${style.size || 15}px`, color: style.color || C.ink, align: 'center'
         }).setOrigin(0.5);
         let enabled = true;
+        let why = null; // 흐릴 때 눌러서 보여 줄 이유
         let down = false;
 
         const draw = () =>
@@ -97,7 +167,7 @@ export const UI_KIT = {
         c.add([ g, t, hit ]);
         hit.on('pointerdown', () =>
         {
-            if (!enabled) return;
+            if (!enabled) { if (why) blockedTap(this, c, w, why); return; }
             down = true;
             draw();
             if (!style.up) onPress();
@@ -117,7 +187,7 @@ export const UI_KIT = {
         return {
             c,
             t,
-            setEnabled: (v) => { if (enabled !== v) { enabled = v; draw(); } },
+            setEnabled: (v, reason = null) => { why = v ? null : reason; if (enabled !== v) { enabled = v; draw(); } },
             setLabel: (s) => { if (t.text !== s) t.setText(s); }
         };
     },

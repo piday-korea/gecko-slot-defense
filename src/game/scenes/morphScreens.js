@@ -163,7 +163,7 @@ export function openMorphSlot (scene, back)
     const setBusy = (b) =>
     {
         spinning = b;
-        spinBtn.setEnabled(!b && SV.nestSf >= SPIN_COST);
+        spinBtn.setEnabled(!b && SV.nestSf >= SPIN_COST, b ? null : `둥지 슈퍼푸드가 ${SPIN_COST - SV.nestSf}개 모자라요`);
         navBtns.forEach((n) => n.setEnabled(!b));
     };
 

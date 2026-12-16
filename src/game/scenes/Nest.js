@@ -13,7 +13,7 @@ import { openFeed, buffChipRow } from './feedScreen';
 import { feedOpen, MAX_BUFFS, buffList } from '../feed/feedLogic';
 import { UI_KIT, C, H, along } from './uiKit';
 import { endlessOpen, endlessBest, endlessBestList } from '../battle/endlessLogic';
-import { stageOpen, lockText, stageBest } from '../battle/stageLogic';
+import { stageOpen, lockText, stageBest, waveRecord } from '../battle/stageLogic';
 import BATTLE from '../../data/battle.json';
 import STAGES from '../../data/stages.json';
 import NEST from '../../data/nest.json';
@@ -62,6 +62,8 @@ export class Nest extends Scene
 
         // 창을 닫으면(도감에서 모프를 바꿨을 수도 있으니) 둥지를 다시 그린다
         this.onModalClosed = () => this.draw();
+        // 창 안에서 둥지 골드·슈퍼푸드를 쓰면(슬롯 강화·먹이주기) 창 뒤의 둥지 화면도 바로 새 값으로 다시 그린다
+        this.refreshBack = () => this.draw();
 
         // 이미 키워 둔 모프의 수집 보너스를 처음 받았으면 한 번 알려 준다 (기획서 10.3 소급 지급)
         if (pendingRetro.length) this.openRetro();
@@ -189,17 +191,24 @@ export class Nest extends Scene
         const has = Object.values(t).some((v) => v > 0);
         const bonus = (has ? `수집 보너스 ${totalsLine(t)}  ·  ` : '') + (SV.bonus ? `예전 누적 보너스 공격 +${(SV.bonus * 100).toFixed(1)}%  ·  ` : '');
 
-        this.text(this.ui, x, y, `${bonus}최고 기록 ${STAGES.stages.filter((st) => stageOpen(st.id)).map((st) => `${st.name} ${stageBest(st.id)}`).join(' · ')}웨이브  ·  ${SV.runs}판째`, 15, C.mut, { shadow: 0, wrap: barW });
+        // 한 줄씩 아래로 쌓는다 (글이 길어 두 줄이 되어도 다음 줄과 겹치지 않게 실제 높이만큼 내림)
+        const line = (str, size, color) =>
+        {
+            const t = this.text(this.ui, x, y, str, size, color, { shadow: 0, wrap: barW });
+
+            y += t.height + 6;
+        };
+
+        if (bonus) line(`${bonus}${SV.runs}판째`, 15, C.mut);
+        else line(`${SV.runs}판째`, 15, C.mut);
+
+        // 최고 기록 = 끝까지 버틴 마지막 웨이브 (waveRecord, 모든 화면 같은 문구)
+        line(`최고 기록  ${STAGES.stages.filter((st) => stageOpen(st.id)).map((st) => `${st.name} ${waveRecord(stageBest(st.id))}`).join('  ·  ')}`, 15, C.cream);
 
         // 무한 모드 최고 기록 (열린 스테이지만, 기획서 10.9)
         const eb = endlessBestList();
 
-        if (eb.length)
-        {
-            const t2 = eb.map((e) => `${e.name} ${e.wave ? e.wave + '웨이브' : '아직 없음'}`).join('  ·  ');
-
-            this.text(this.ui, x, y + 26, `무한 모드 최고  ${t2}`, 17, C.amb, { shadow: 0, wrap: barW });
-        }
+        if (eb.length) line(`무한 모드 최고  ${eb.map((e) => `${e.name} ${waveRecord(e.wave)}`).join('  ·  ')}`, 15, C.amb);
 
         // 다음 판 먹이 버프 (판 아래쪽에 고정)
         if (feedOpen())
@@ -302,9 +311,10 @@ export class Nest extends Scene
 
             if (open)
             {
-                this.text(c, x + CW / 2, y + 126, stageBest(st.id) ? `최고 기록 ${stageBest(st.id)}웨이브` : '최고 기록 없음', 14, C.ink, { shadow: 0 }).setOrigin(0.5, 0);
-                this.text(c, x + CW / 2, y + 150, !endlessOpen(st.id) ? '깨면 무한 모드가 열려요' : endlessBest(st.id) ? `무한 최고 ${endlessBest(st.id)}웨이브` : '무한 모드 열림 · 기록 없음', 14,
-                    endlessOpen(st.id) ? '#ffe14a' : C.cream, { shadow: 0 }).setOrigin(0.5, 0);
+                // 최고 기록 = 끝까지 버틴 마지막 웨이브 (waveRecord, 모든 화면 같은 문구)
+                this.text(c, x + CW / 2, y + 124, `최고 ${waveRecord(stageBest(st.id))}`, 14, C.ink, { shadow: 0 }).setOrigin(0.5, 0);
+                this.text(c, x + CW / 2, y + 146, !endlessOpen(st.id) ? '깨면 무한 모드가 열려요' : `무한 최고 ${waveRecord(endlessBest(st.id))}`, 14,
+                    endlessOpen(st.id) ? '#ffe14a' : C.cream, { shadow: 0, align: 'center', wrap: CW - 20 }).setOrigin(0.5, 0);
                 this.button(x + 20, y + CH - 84, CW - 40, 64, '출발!', () => this.depart(st), {
                     parent: c, size: 22, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ]
                 });

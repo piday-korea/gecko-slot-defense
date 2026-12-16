@@ -1067,15 +1067,29 @@ export class Battle
         }
     }
 
-    // 카드에 나올 수 있는 스킬 (이미 가진 궁극기, 스킬 슬롯 레벨로 아직 안 열린 스킬은 빼고)
+    // 카드에 나올 수 있는 스킬 (이미 가진 궁극기, 이미 최고 레벨인 스킬, 스킬 슬롯 레벨로 아직 안 열린 스킬은 빼고)
+    // 후보가 선택지 장수보다 적으면 있는 만큼만 보여 준다 (2026-12-16 확정)
     cardPool ()
     {
         const S = this.S;
         const pool = {};
 
-        for (const k in SK) if (skillOpen(k) && !(SK[k].ult && S.sk.some((s) => s.k === k))) pool[k] = SK[k];
+        for (const k in SK)
+        {
+            const ex = S.sk.find((s) => s.k === k);
+
+            if (!skillOpen(k)) continue;
+            if (ex && (SK[k].ult || ex.lv >= SKILLS.maxLevel)) continue;
+            pool[k] = SK[k];
+        }
 
         return pool;
+    }
+
+    // 스킬 카드로 뽑을 스킬이 하나라도 남았는지 (모두 최고 레벨이면 false)
+    hasCards ()
+    {
+        return Object.keys(this.cardPool()).length > 0;
     }
 
     // 스킬 카드 후보 뽑기: [ { k, kind, n } ]. kind = 'normal' / 'gold'(+2레벨) / 'rainbow'(원하는 스킬 +3레벨, k 없음)
@@ -1129,9 +1143,13 @@ export class Battle
 
             if (same.length < DEALERS.mergeCount - 1) break;
 
+            // 합쳐지는 짝들의 자리 (화면이 "한 칸으로 모이는" 연출을 그린다)
+            const from = [ same[0], same[1] ].map((x) => ({ c: x.c, r: x.r, kind: x.t }));
+
             S.dl = S.dl.filter((x) => x !== same[0] && x !== same[1]);
             d.star++;
             sfx.merge();
+            if (this.h.merge) this.h.merge({ from, to: { c, r }, star: d.star });
             S.fx.push({ k: 'ring', x: COLX[c], y: LANE[r] - 5, r: 24, c: '#ffffff', t: 0.6, T: 0.6 });
             this.h.banner(`${speciesName(d.t)} ★${d.star} 합체!`);
         }
@@ -1210,6 +1228,7 @@ export class Battle
         const S = this.S;
 
         S.hunt = { t: 0, add, tries: HUNT.tries, bugs: [], next: 0.3, tongue: 0, res: null, resT: 0 };
+        S.huntWait = false; // "보너스!" 대기 끝 → 이제 사냥 (전투는 사냥이 끝날 때까지 계속 멈춤)
         S.fs = 0;
         this.h.banner('사냥 보너스!');
     }
@@ -1357,6 +1376,8 @@ export class Battle
         const before = SV.lv;
         const beforeStage = stageName(before);
 
+        const prevBest = SV.bestBy[S.stage] || 0; // 이번 판 전 스테이지 최고 기록 (새 기록 알림용)
+
         addExp(tot);
         SV.runs++;
         SV.best = Math.max(SV.best, Math.min(cleared, WAVES.totalWaves)); // 일반 최고 기록은 마지막 웨이브까지만 (무한은 따로)
@@ -1404,6 +1425,9 @@ export class Battle
 
         saveSV();
 
-        this.h.onEnd({ win, lost: S.nest <= 0, rows, tot, before, after: SV.lv, grew: stageName(SV.lv) !== beforeStage, nest, gift, prepOpened: opened, feedOpened, col, endless });
+        // 이번 판 기록 = 끝까지 버틴 마지막 웨이브(cleared). at = 끝날 때 웨이브, mid = 그 웨이브 도중에 끝났는지(그 웨이브는 세지 않음)
+        const record = { cleared, at: S.wave, mid: S.active, best: SV.bestBy[S.stage] || 0, isNew: !S.endless && cleared > prevBest && prevBest > 0 };
+
+        this.h.onEnd({ win, lost: S.nest <= 0, rows, tot, before, after: SV.lv, grew: stageName(SV.lv) !== beforeStage, nest, gift, prepOpened: opened, feedOpened, col, endless, record });
     }
 }

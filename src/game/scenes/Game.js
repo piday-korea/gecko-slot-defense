@@ -12,6 +12,7 @@ import { openDex } from './morphScreens';
 import { totalsLine, gainLine } from '../morph/collection';
 import { openManual } from './manualScreen';
 import { openPrep } from './prepScreen';
+import { blockedTap } from './uiKit';
 import { buffChip } from './feedScreen';
 import { takeBuffs, groupBuffs, buffDesc, BUFF } from '../feed/feedLogic';
 import { maxSkillSlots } from '../slot/upgradeLogic';
@@ -21,7 +22,7 @@ import SKILLS from '../../data/skills.json';
 import WAVES from '../../data/waves.json';
 import BATTLE from '../../data/battle.json';
 import NEST from '../../data/nest.json';
-import { stageById } from '../battle/stageLogic';
+import { stageById, waveRecord } from '../battle/stageLogic';
 
 // 게임 씬: v4 프로토타입의 슬롯(5릴 20라인 파충류 슬롯)과 디펜스 전투를 옮겼다.
 // 화면 배치: 위 상단 바, 왼쪽 슬롯 캐비닛(v4 폭의 3/4), 오른쪽 전장 + 아래 스킬 막대.
@@ -191,6 +192,7 @@ export class Game extends Scene
     create ()
     {
         this.busy = false;
+        this.mergeFx = []; // 딜러 합체 연출 (화면 시간 기준, 배속·멈춤과 상관없이 같은 길이)
         this.spinning = false;
         this.jackpotOn = false;
         this.modal = null;
@@ -210,6 +212,7 @@ export class Game extends Scene
             autoCast: (i) => this.flashSkill(i),
             newBug: (t) => this.newBug(t),
             endlessChoice: () => this.openEndlessChoice(),
+            merge: (m) => this.mergeFx.push({ ...m, t0: this.lastT || 0 }),
             size: (t) => { const img = this.textures.get(`bug-${t}-0`).getSourceImage(); return { w: img.width, h: img.height }; },
             bugColor: (t) => bugColor(t)
         });
@@ -298,6 +301,7 @@ export class Game extends Scene
 
 
         this.sfShown = null; // 새 판 시작 숫자에는 +N을 띄우지 않음
+        this.mergeFx = [];
         this.renderBuffs();
         if (buffs.length) this.time.delayedCall(400, () => this.showBanner(`먹이 버프 ${buffs.length}개 적용!`));
         this.out.setText('레버를 당겨요. 왼쪽부터 같은 계열 3개가 이어지면 소환!');
@@ -356,6 +360,7 @@ export class Game extends Scene
             fontFamily: FONT, fontSize: `${style.size || 15}px`, color: style.color || C.ink
         }).setOrigin(0.5);
         let enabled = true;
+        let why = null; // 흐릴 때 눌러서 보여 줄 이유 (setEnabled(false, 이유))
         let down = false;
 
         const draw = () =>
@@ -381,7 +386,7 @@ export class Game extends Scene
         c.add([ g, t, hit ]);
         hit.on('pointerdown', () =>
         {
-            if (!enabled) return;
+            if (!enabled) { if (why) blockedTap(this, c, w, why); return; }
             down = true;
             draw();
             if (!style.up) onPress();
@@ -400,7 +405,7 @@ export class Game extends Scene
 
         return {
             c,
-            setEnabled: (v) => { if (enabled !== v) { enabled = v; draw(); } },
+            setEnabled: (v, reason = null) => { why = v ? null : reason; if (enabled !== v) { enabled = v; draw(); } },
             setLabel: (s) => { if (t.text !== s) t.setText(s); },
             setGrad: (grad, color) =>
             {
@@ -644,6 +649,8 @@ export class Game extends Scene
         // 전장 위 글자: 웨이브, 보스 체력, 사냥 안내
         this.wvText = this.text(this.over, this.L.SX + 10, this.L.SY + 8, '', 15, C.ink);
         this.bossName = this.text(this.over, this.L.SX + 10, this.L.SY + 30, '', 15, C.ink);
+        // 무한 모드 기록 줄 (웨이브 줄과 겹치지 않게 따로 한 줄. 보스 이름·체력 막대는 그만큼 아래로)
+        this.endlessText = this.text(this.over, this.L.SX + 10, this.L.SY + 30, '', 15, C.amb);
         this.bossG = this.add.graphics();
         this.over.add(this.bossG);
         this.huntText = this.text(this.over, this.L.SX + this.L.SW / 2, this.L.SY + this.L.SH * 0.14, '', 18, C.cream, { align: 'center' }).setOrigin(0.5, 0);
@@ -910,6 +917,7 @@ export class Game extends Scene
         this.fieldCam.setViewport(L.SX, L.SY, L.SW, L.SH).setZoom(L.Z).centerOn(FX0 + FW / 2, FH / 2);
         this.wvText.setPosition(L.SX + 10, L.SY + 8);
         this.bossName.setPosition(L.SX + 10, L.SY + 30);
+        this.endlessText.setPosition(L.SX + 10, L.SY + 30);
         this.huntText.setPosition(L.SX + L.SW / 2, L.SY + L.SH * 0.14);
         this.placeEndless();
         this.synRow.setPosition(L.SX, L.SY + L.SH + 6);
@@ -1187,7 +1195,7 @@ export class Game extends Scene
 
         const S = this.S;
 
-        if (S.over || this.busy || S.hunt || this.modal) return;
+        if (S.over || this.busy || S.hunt || S.huntWait || this.modal) return;
 
         if (S.pending)
         {
@@ -1292,6 +1300,8 @@ export class Game extends Scene
             else
             {
                 this.jackpot('보너스!');
+                // "보너스!" 연출부터 사냥이 끝날 때까지 전투를 멈춘다 (huntWait → startHunt에서 S.hunt로 이어짐)
+                S.huntWait = true;
                 this.time.delayedCall(1400, () => { if (this.S === S && !S.over) this.battle.startHunt(r.freeSpins); });
             }
         }
@@ -1332,9 +1342,12 @@ export class Game extends Scene
         const cost = spinCost(S.spins, S.wave);
         const canPay = S.gold >= cost || SLOT.testFreeSpin;
 
-        this.spinBtn.setLabel(S.hunt ? '사냥 보너스 중' : S.pending ? '먼저 배치하세요' : S.fs > 0 ? `무료 스핀 ${S.fs}회 · ×${S.fsMult}` : `돌리기 · ${cost} 골드`);
-        this.spinBtn.setEnabled(!(this.busy || S.over || S.pending || S.hunt || (S.fs <= 0 && !canPay)));
-        this.setCabFs(S.fs > 0 || !!S.hunt);
+        this.spinBtn.setLabel(S.hunt || S.huntWait ? '사냥 보너스 중' : S.pending ? '먼저 배치하세요' : S.fs > 0 ? `무료 스핀 ${S.fs}회 · ×${S.fsMult}` : `돌리기 · ${cost} 골드`);
+        // 골드가 모자라 흐릴 때 누르면 얼마나 모자란지 알려 줌
+        const short = !this.busy && !S.over && !S.pending && !S.hunt && !S.huntWait && S.fs <= 0 && !canPay ? `골드가 ${cost - S.gold} 모자라요` : null;
+
+        this.spinBtn.setEnabled(!(this.busy || S.over || S.pending || S.hunt || S.huntWait || (S.fs <= 0 && !canPay)), short);
+        this.setCabFs(S.fs > 0 || !!S.hunt || !!S.huntWait);
     }
 
     // ---------- 연출 ----------
@@ -1461,8 +1474,9 @@ export class Game extends Scene
 
         if (!S.paused && !S.over)
         {
+            // 사냥 보너스 중(곧 시작할 때 포함)에는 전투를 멈추고 사냥만 진행
             if (S.hunt) { if (this.battle.huntStep(dt)) this.autoNext(); }
-            else for (let i = 0; i < S.speed && !S.over; i++) this.battle.step(dt);
+            else if (!S.huntWait) for (let i = 0; i < S.speed && !S.over; i++) this.battle.step(dt);
         }
 
         this.drawField(time / 1000);
@@ -1623,6 +1637,8 @@ export class Game extends Scene
                 R(go, '#f2f2f2', wx - 5, y - 8, Math.ceil(11 * d.webT / (d.webMax || 1)), 1);
             }
         }
+
+        this.drawMerge(t, a2);
 
         // 곤충
         for (const e of S.en)
@@ -1816,6 +1832,71 @@ export class Game extends Scene
         this.drawFloats();
     }
 
+    // 딜러 합체 연출 (약 0.7초): ① 합쳐지는 딜러들이 결과 칸으로 미끄러져 모이고 ② 결과 칸이 번쩍 빛난다.
+    // 실제 합체는 이미 끝난 상태이고, 이건 보여 주기만 한다. 시간은 화면 시간(t)이라 배속·멈춤 중에도 같은 길이
+    drawMerge (t, a2)
+    {
+        const SLIDE = 0.35; // 모이는 시간
+        const GLOW0 = 0.28; // 빛나기 시작
+        const END = 0.7;    // 끝
+        const go = this.gOver;
+        const R = (g, c, x, y, w, h) => this.rect(g, c, x, y, w, h);
+
+        this.mergeFx = this.mergeFx.filter((f) => t - f.t0 < END);
+
+        for (const f of this.mergeFx)
+        {
+            const k = t - f.t0;
+            const tx = COLX[f.to.c];
+            const ty = LANE[f.to.r];
+
+            // ① 모이기: 짝 딜러가 제자리 → 결과 칸 (점점 빨라지며 옅어짐) + 출발 칸 테두리
+            if (k < SLIDE)
+            {
+                const p = k / SLIDE;
+                const q = p * p;
+
+                for (const s of f.from)
+                {
+                    if (s.c === f.to.c && s.r === f.to.r) continue;
+
+                    const key = `dl-${s.kind}-0`;
+                    const sz = this.texSize(key);
+                    const x = COLX[s.c] + (tx - COLX[s.c]) * q;
+                    const y = LANE[s.r] + (ty - LANE[s.r]) * q;
+                    const edge = '#ffe14a' + a2(1 - p);
+                    const bx = COLX[s.c] - 10;
+                    const by = LANE[s.r] - 16;
+
+                    R(go, edge, bx, by, 20, 1); R(go, edge, bx, by + 18, 20, 1);
+                    R(go, edge, bx, by + 1, 1, 17); R(go, edge, bx + 19, by + 1, 1, 17);
+                    this.spr(key, Math.round(x - sz.w / 2), Math.round(y - sz.h + 1), 400, 1 - 0.4 * p);
+                    // 꼬리 점
+                    R(go, '#ffe14a' + a2(0.8 * (1 - p)), Math.round(COLX[s.c] + (tx - COLX[s.c]) * q * 0.6), Math.round(LANE[s.r] - 6 + (ty - LANE[s.r]) * q * 0.6), 2, 2);
+                }
+            }
+
+            // ② 결과 칸이 번쩍: 흰 칸이 밝았다가 옅어지고, 노란 테두리 + 퍼지는 별빛
+            if (k >= GLOW0)
+            {
+                const g = Math.min(1, (k - GLOW0) / (END - GLOW0));
+                const bx = tx - 10;
+                const by = ty - 16;
+                const edge = Math.floor(t * 16) % 2 ? '#ffe14a' : '#ffffff';
+                const sp = Math.round(4 + 10 * g);
+
+                R(go, '#ffffff' + a2(0.75 * (1 - g)), bx + 1, by + 1, 18, 17);
+                R(go, edge, bx - 1, by - 1, 22, 1); R(go, edge, bx - 1, by + 19, 22, 1);
+                R(go, edge, bx - 1, by, 1, 19); R(go, edge, bx + 20, by, 1, 19);
+
+                for (const [ dx, dy ] of [ [ -1, -1 ], [ 1, -1 ], [ -1, 1 ], [ 1, 1 ], [ 0, -1.3 ], [ 0, 1.3 ], [ -1.4, 0 ], [ 1.4, 0 ] ])
+                {
+                    R(go, '#ffe14a' + a2(1 - g), Math.round(tx + dx * sp) - 1, Math.round(ty - 7 + dy * sp * 0.7) - 1, 2, 2);
+                }
+            }
+        }
+    }
+
     // 사냥 보너스 화면 (v4 drawHunt)
     drawHunt ()
     {
@@ -1932,7 +2013,11 @@ export class Game extends Scene
         const left = S.queue.length + S.en.length;
 
         const eb = S.endless ? endlessBest(S.stage) : 0;
-        const endlessTag = S.endless ? `무한 모드${eb ? ` (최고 ${eb})` : ' (첫 도전)'} · ` : '';
+        const endlessTag = S.endless ? '무한 모드 · ' : '';
+        const dy = S.endless ? 22 : 0; // 무한 모드 기록 줄만큼 보스 줄을 내림
+
+        set(this.endlessText, S.endless ? `무한 최고 ${eb ? waveRecord(eb) : '기록 없음 · 첫 도전!'}` : '');
+        this.bossName.y = this.L.SY + 30 + dy;
 
         const stName = stageById(S.stage).name; // 지금 스테이지 이름 (늘 보이게)
 
@@ -1947,14 +2032,14 @@ export class Game extends Scene
         {
             const bw = Math.round(this.L.SW * 0.4);
 
-            this.bossG.fillStyle(C.bev).fillRect(this.L.SX + 8, this.L.SY + 52, bw + 4, 12);
-            this.bossG.fillStyle(0x000000).fillRect(this.L.SX + 10, this.L.SY + 54, bw, 8);
-            this.bossG.fillStyle(0xff5a4a).fillRect(this.L.SX + 10, this.L.SY + 54, Math.round(bw * Math.max(0, bs.hp / bs.max)), 8);
+            this.bossG.fillStyle(C.bev).fillRect(this.L.SX + 8, this.L.SY + 52 + dy, bw + 4, 12);
+            this.bossG.fillStyle(0x000000).fillRect(this.L.SX + 10, this.L.SY + 54 + dy, bw, 8);
+            this.bossG.fillStyle(0xff5a4a).fillRect(this.L.SX + 10, this.L.SY + 54 + dy, Math.round(bw * Math.max(0, bs.hp / bs.max)), 8);
         }
 
         const h = S.hunt;
 
-        set(this.huntText, !h ? '' : h.res ? h.res.txt : `곤충이 동그라미에 들어올 때 탭! 남은 기회 ${h.tries}`);
+        set(this.huntText, !h ? '' : (h.res ? h.res.txt : `곤충이 동그라미에 들어올 때 탭! 남은 기회 ${h.tries}`) + '\n사냥 보너스 동안 전투는 잠깐 멈춰요');
 
         // 무한 모드: 글자 색·[그만하기](쉬는 시간에만)
         this.wvText.setColor(S.endless ? C.amb : C.ink);
@@ -1965,7 +2050,11 @@ export class Game extends Scene
         this.waveBtn.setLabel(S.over ? '종료' : S.active ? '전투 중' : S.choosing ? '고르는 중' : S.wave === 0 ? '첫 웨이브' : `다음 · ${Math.ceil(Math.max(0, S.breakT))}초`);
         // 먹이 버프 "첫 스킬 카드 무료"가 남아 있으면 슈퍼푸드 없이도 열 수 있음
         this.cardBtn.setLabel(S.freeCards > 0 ? `스킬 카드 무료 ${S.freeCards}` : `스킬 카드 ${S.sf}`);
-        this.cardBtn.setEnabled((S.sf >= SKILLS.cardCost || S.freeCards > 0) && !S.over);
+        // 흐릴 때 누르면 이유: 슈퍼푸드가 모자람 / 모든 스킬이 최고 레벨(뽑을 카드가 없음)
+        const noCard = !this.battle.hasCards();
+        const cardWhy = S.over ? null : noCard ? '모든 스킬이 최고 레벨이에요' : `슈퍼푸드가 ${SKILLS.cardCost - S.sf}개 모자라요`;
+
+        this.cardBtn.setEnabled((S.sf >= SKILLS.cardCost || S.freeCards > 0) && !S.over && !noCard, cardWhy);
 
         // 시너지 칩
         this.renderSynergy();
@@ -2406,6 +2495,20 @@ export class Game extends Scene
             return;
         }
 
+        // 모든 스킬이 최고 레벨이라 뽑을 카드가 없으면: 값을 받지 않는다 (대각성 무료 카드는 먹이로 바꿔 줌)
+        if (!this.battle.hasCards())
+        {
+            sfx.no();
+            if (free)
+            {
+                S.food += SKILLS.foodDiscardNew;
+                this.showBanner(`모든 스킬이 최고 레벨이에요 · 먹이 +${SKILLS.foodDiscardNew}`);
+            }
+            else this.showBanner('모든 스킬이 최고 레벨이에요');
+
+            return;
+        }
+
         const buffFree = !free && S.freeCards > 0; // 먹이 버프: 첫 스킬 카드 무료
 
         if (!free && !buffFree && S.sf < SKILLS.cardCost)
@@ -2419,7 +2522,9 @@ export class Game extends Scene
         const ch = this.battle.cardChoices();
         const was = S.paused;
         const cw = 170;
-        const w = ch.length * (cw + 10) + 50;
+        // 카드가 1~2장뿐이어도 제목이 들어가게 창 폭은 최소 460, 카드는 가운데 정렬
+        const w = Math.max(460, ch.length * (cw + 10) + 50);
+        const cx0 = Math.round((w - (ch.length * (cw + 10) - 10)) / 2);
         const m = this.openModal(w, 340);
         // 카드 종류별 모양 (금 = 스킬 +2레벨, 무지개 = 원하는 스킬 +3레벨, 슬롯 강화)
         const LOOK = {
@@ -2443,7 +2548,7 @@ export class Game extends Scene
         ch.forEach((card, i) =>
         {
             const look = LOOK[card.kind];
-            const bx = m.x + 25 + i * (cw + 10);
+            const bx = m.x + cx0 + i * (cw + 10);
             const b = this.button(bx, m.y + 90, cw, 220, '', () =>
             {
                 pay();
@@ -2617,7 +2722,7 @@ export class Game extends Scene
         y += 48;
         this.text(m.c, x0, y, `· 계속 버티면 승리 보상은 지금 확정돼요 (둥지가 무너져도 받아요).\n· 곤충 체력이 웨이브마다 ×${ENDLESS.hpGrowth}씩 더 늘어요.\n· 쉬는 시간에 [그만하기]로 언제든 정산할 수 있어요.\n· ${ENDLESS.sfEvery}웨이브 더 버틸 때마다 둥지 슈퍼푸드 +${ENDLESS.sfAmount}`, 14, C.cream, { shadow: 0, wrap: MW - 64 });
         y += 100;
-        this.text(m.c, x0, y, best ? `무한 최고 기록 ${best}웨이브` : '무한 최고 기록 없음 · 첫 도전!', 15, '#9be36b', { shadow: 0 });
+        this.text(m.c, x0, y, best ? `무한 최고 ${waveRecord(best)}` : '무한 최고 기록 없음 · 첫 도전!', 15, '#9be36b', { shadow: 0 });
 
         const bw = (MW - 64 - 16) / 2;
         const by = m.y + MH - 32 - 68;
@@ -2659,36 +2764,38 @@ export class Game extends Scene
         const open = slotOpen();
         const colN = r.col && r.col.length ? r.col.length + 2 : 0; // 제목 + 받은 도장들 + 합계
         const en = r.endless; // 무한 모드 결과 { wave, best, prev, isNew, sf } (아니면 null)
-        const mh = 382 + r.rows.length * 24 + (en ? 30 : 0) + (r.grew ? 26 : 0) + (r.gift ? 22 : 0) + (r.prepOpened ? 22 : 0) + (r.feedOpened ? 22 : 0) + colN * 22;
+        const mh = 382 + r.rows.length * 24 + 48 + (r.grew ? 26 : 0) + (r.gift ? 22 : 0) + (r.prepOpened ? 22 : 0) + (r.feedOpened ? 22 : 0) + colN * 22;
         const m = this.openModal(560, mh);
         const x0 = m.x + 28;
         const x1 = m.x + 380;
         const x2 = m.x + 532;
         let y = m.y + 22;
 
-        const title = en ? `무한 모드 · ${en.wave}웨이브${r.lost ? ' · 둥지가 무너졌어요' : ''}` : r.win ? '둥지를 지켰어요!' : r.lost ? '둥지가 무너졌어요' : '판 종료';
+        const title = en ? (r.lost ? '무한 모드 · 둥지가 무너졌어요' : '무한 모드 끝') : r.win ? '둥지를 지켰어요!' : r.lost ? '둥지가 무너졌어요' : '판 종료';
 
         this.text(m.c, x0, y, title, 23, C.amb, { big: true });
-        y += 46;
+        y += 44;
 
-        // 무한 모드: 최고 기록 (새 기록이면 오른쪽 위에 "최고 기록!"이 반짝)
-        if (en)
+        // 이번 기록과 최고 기록: 둘 다 "끝까지 버틴 마지막 웨이브" (waveRecord, 둥지·출격 화면과 같은 문구)
+        const rec = r.record;
+        const midNote = rec.mid ? ` (${rec.at}웨이브 도중 ${r.lost ? '무너짐' : '끝냄'})` : '';
+        const isNew = en ? en.isNew : rec.isNew;
+
+        this.text(m.c, x0, y, `이번 기록  ${waveRecord(rec.cleared)}${midNote}`, 15, C.ink, { shadow: 0 });
+        y += 24;
+
+        const bestT = this.text(m.c, x0, y, `${en ? '무한 최고' : '최고 기록'}  ${waveRecord(en ? en.best : rec.best)}`, 15, isNew ? '#9be36b' : C.cream, { shadow: 0 });
+
+        // 새 기록이면 최고 기록 줄 바로 옆에 "새 기록!"이 반짝 (제목과 겹치지 않게)
+        if (isNew)
         {
-            const line = en.isNew
-                ? `무한 최고 기록 ${en.best}웨이브${en.prev ? ` (전 기록 ${en.prev}웨이브)` : ''}`
-                : `무한 최고 기록 ${en.best}웨이브 · 이번 ${en.wave}웨이브`;
+            const badge = this.text(m.c, bestT.x + bestT.width + 12, y + bestT.height / 2, '새 기록!', 17, '#ffe14a', { big: true, shadow: 2 }).setOrigin(0, 0.5);
 
-            this.text(m.c, x0, y - 6, line, 15, en.isNew ? '#9be36b' : C.cream, { shadow: 0 });
-            y += 30;
-
-            if (en.isNew)
-            {
-                const badge = this.text(m.c, x2, m.y + 20, '최고 기록!', 26, '#ffe14a', { big: true, shadow: 3 }).setOrigin(1, 0);
-
-                this.tweens.add({ targets: badge, scale: 1.12, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-                if (!again) this.time.delayedCall(150, () => this.jackpot('최고 기록!'));
-            }
+            this.tweens.add({ targets: badge, scale: 1.12, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+            if (!again && en) this.time.delayedCall(150, () => this.jackpot('최고 기록!'));
         }
+
+        y += 30;
 
         const row = (a, b, c, color) =>
         {
@@ -2775,7 +2882,7 @@ export class Game extends Scene
         // 모프 교체(도감)와 모프 슬롯은 둥지에 있다
         const note = open
             ? '둥지의 모프 슬롯에서 같은 모프 3개를 맞추면 그 모프를 얻어요. 모프 교체는 둥지의 도감에서.'
-            : `성체(Lv.${UNLOCK_LV})가 되면 둥지에서 모프 슬롯이 열려요. 최고 기록 ${SV.best}웨이브 · ${SV.runs}판째`;
+            : `성체(Lv.${UNLOCK_LV})가 되면 둥지에서 모프 슬롯이 열려요. ${SV.runs}판째`;
 
         this.text(m.c, x0, y, note, 12, C.mut, { shadow: 0, wrap: 500 });
 

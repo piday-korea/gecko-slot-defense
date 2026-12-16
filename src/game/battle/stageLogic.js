@@ -25,6 +25,10 @@ export function lockText (st)
     return `${stageById(st.unlock.clear).name} ${WAVES.totalWaves}웨이브 클리어`;
 }
 
+// 웨이브 기록 문구 (모든 화면이 같은 말을 쓴다). 기록 = 끝까지 버틴 마지막 웨이브:
+// 웨이브 도중에 둥지가 무너지면 그 웨이브는 세지 않는다 (22웨이브 도중 → 21웨이브까지 버팀)
+export const waveRecord = (n) => (n > 0 ? `${n}웨이브까지 버팀` : '기록 없음');
+
 // 이 스테이지의 최고 웨이브 (무한 모드는 따로, 마지막 웨이브까지만)
 export const stageBest = (id) => (SV.bestBy && SV.bestBy[id]) || 0;
 
