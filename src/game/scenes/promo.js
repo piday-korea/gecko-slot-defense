@@ -65,23 +65,38 @@ export function linkButtons (scene, layer, x, y, w, h, opts = {})
 {
     const items = PROMO.links.map((l) => ({ label: l.label, run: () => openLink(l.url) }));
 
-    if (opts.credits) items.push({ label: PROMO.creditsButton, run: opts.credits, bg: 0x2f4a3a });
-    if (opts.banners) items.push({ label: PROMO.bannerButton, run: opts.banners, bg: 0x2f4a3a });
+    if (opts.credits) items.push({ label: PROMO.creditsButton, run: opts.credits, bg: 0x2f4a3a, icon: 'pb-credits' });
+    if (opts.banners) items.push({ label: PROMO.bannerButton, run: opts.banners, bg: 0x2f4a3a, icon: 'pb-banner' });
 
     const gap = 8;
     const bw = Math.floor((w - gap * (items.length - 1)) / items.length);
 
     items.forEach((it, i) =>
     {
-        scene.button(x + i * (bw + gap), y, bw, h, it.label, () =>
+        const b = scene.button(x + i * (bw + gap), y, bw, h, it.label, () =>
         {
             initSound(scene);
             if (scene.modal && !opts.inModal) return; // 다른 창이 떠 있으면 무시
             it.run();
         }, { parent: layer, size: opts.size || 15, up: true, bg: it.bg ?? 0x3b2c20 });
+
+        if (it.icon) iconLeft(scene, b, bw, h, it.icon);
     });
 
     return w;
+}
+
+// 버튼 글자 왼쪽에 작은 아이콘(2배, art/uiArt.js pb-…)을 붙이고 둘을 함께 가운데로. 자리가 모자라면 아이콘은 빼고 글자만
+function iconLeft (scene, b, w, h, key)
+{
+    const im = scene.add.image(0, h / 2, key).setScale(2);
+    const gap = 4;
+    const span = im.displayWidth + gap + b.t.width;
+
+    if (span > w - 6) { im.destroy(); return; }
+    im.x = (w - span) / 2 + im.displayWidth / 2;
+    b.t.x = im.x + im.displayWidth / 2 + gap + b.t.width / 2;
+    b.c.addAt(im, 1);
 }
 
 // 오른쪽 아래 홍보 칸: 아래에 [블로그] [인스타그램] [만든 사람] 한 줄, 그 위 오른쪽에 작은 [배너] 버튼(opts.banners).
@@ -100,12 +115,14 @@ export function promoBlock (scene, layer, area, opts = {})
 
     if (roomAbove)
     {
-        scene.button(area.x + area.w - SB_W, by - 8 - SB_H, SB_W, SB_H, PROMO.bannerButton, () =>
+        const b = scene.button(area.x + area.w - SB_W, by - 8 - SB_H, SB_W, SB_H, PROMO.bannerButton, () =>
         {
             initSound(scene);
             if (scene.modal) return; // 다른 창이 떠 있으면 무시
             opts.banners();
         }, { parent: layer, size: 15, up: true, bg: 0x2f4a3a });
+
+        iconLeft(scene, b, SB_W, SB_H, 'pb-banner');
     }
 }
 

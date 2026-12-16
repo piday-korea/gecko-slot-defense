@@ -133,7 +133,7 @@ export const UI_KIT = {
 
     // 누르는 버튼(터치·마우스 모두). 반환값의 setEnabled / setLabel로 상태를 바꾼다.
     // setEnabled(false, 이유)로 흐리게 하면, 눌렀을 때 버튼 위에 그 이유를 잠깐 띄운다(blockedTap).
-    // style: size 글자 크기, color 글자 색, bg 바탕색, grad 바탕 그라데이션, parent 넣을 곳, up 뗄 때 실행
+    // style: size 글자 크기, color 글자 색, bg 바탕색, grad 바탕 그라데이션, parent 넣을 곳, up 뗄 때 실행, ty 글자 세로 자리(기본 가운데)
     button (x, y, w, h, label, onPress, style = {})
     {
         const c = this.add.container(x, y);
@@ -158,7 +158,7 @@ export const UI_KIT = {
             g.fillStyle(0xffffff, 0.13).fillRect(3, 3, w - 6, 3);
             g.fillStyle(0x000000, 0.4).fillRect(3, h - 6, w - 6, 3);
             if (down) g.fillStyle(0x000000, 0.4).fillRect(3, 3, w - 6, 3);
-            t.y = h / 2 + (down ? 1 : 0);
+            t.y = (style.ty ?? h / 2) + (down ? 1 : 0);
             c.alpha = enabled ? 1 : 0.45;
         };
 
@@ -264,18 +264,12 @@ export const UI_KIT = {
         this.coins(36, at ? at.x : this.L.W / 2, at ? at.y : H / 2);
     },
 
-    // 동전 튀기기
+    // 동전 튀기기 (둥지 골드 아이콘)
     coins (n, x0, y0)
     {
         for (let i = 0; i < n; i++)
         {
-            const c = this.add.graphics();
-
-            c.fillStyle(0x000000).fillRect(-7, -7, 14, 14);
-            c.fillStyle(0xffc02e).fillRect(-5, -5, 10, 10);
-            c.fillStyle(0xfff3b0).fillRect(-5, -5, 2, 8).fillRect(-5, -5, 8, 2);
-            c.fillStyle(0xb87a00).fillRect(3, -3, 2, 8).fillRect(-3, 3, 8, 2);
-            c.setPosition(x0, y0);
+            const c = this.add.image(x0, y0, 'cur-nestGold'); // 둥지 화면 = 둥지 골드
             this.fx.add(c);
 
             const vx = (Math.random() - 0.5) * 380;

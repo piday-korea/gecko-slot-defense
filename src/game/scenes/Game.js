@@ -453,24 +453,28 @@ export class Game extends Scene
 
         this.text(this.ui, this.L.TOP.x + 18, cy, '크레 슬롯 디펜스', 20, C.amb, { big: true }).setOrigin(0, 0.5);
 
-        // 자원: 이름(흰색) + 값(황동색)
-        const res = (x, label) =>
+        // 자원: 이름(흰색) 또는 아이콘(2배, art/uiArt.js) + 값(황동색). 골드·둥지 체력·슈퍼푸드는 아이콘이 이름 자리를 씀(자리는 그대로)
+        const res = (x, label, icon) =>
         {
-            const l = this.text(this.ui, x, cy, label, 15, C.ink, { shadow: 0 }).setOrigin(0, 0.5);
+            const l = icon ? this.add.image(x, cy, icon).setOrigin(0, 0.5).setScale(2) : this.text(this.ui, x, cy, label, 15, C.ink, { shadow: 0 }).setOrigin(0, 0.5);
 
-            return this.text(this.ui, x + l.width + 6, cy, '', 15, C.amb, { shadow: 0 }).setOrigin(0, 0.5);
+            if (icon) this.ui.add(l);
+
+            return this.text(this.ui, x + (icon ? l.displayWidth : l.width) + 6, cy, '', 15, C.amb, { shadow: 0 }).setOrigin(0, 0.5);
         };
 
-        this.goldText = res(this.L.TOP.x + 190, '골드');
-        this.nestText = res(this.L.TOP.x + 280, '둥지');
+        this.goldText = res(this.L.TOP.x + 190, '골드', 'cur-gold');
+        this.nestText = res(this.L.TOP.x + 280, '둥지', 'cur-nestHp');
         this.dlText = res(this.L.TOP.x + 385, '진형');
-        this.sfText = res(this.L.TOP.x + 465, '슈퍼푸드');
+        this.sfText = res(this.L.TOP.x + 465, '슈퍼푸드', 'cur-sf');
         this.waveText = res(this.L.TOP.x + 585, '웨이브');
 
         // 크레 레벨·경험치 막대
         this.profText = this.text(this.ui, this.L.TOP.x + this.L.XP_R, this.L.TOP.y + 17, '', 13, C.ink, { shadow: 0 }).setOrigin(1, 0.5);
         this.xpG = this.add.graphics();
         this.ui.add(this.xpG);
+        this.xpIcon = this.add.image(0, this.L.TOP.y + 33, 'cur-exp').setOrigin(1, 0.5); // 경험치 막대 왼쪽 (글자 아래)
+        this.ui.add(this.xpIcon);
 
         // 버튼 줄 (오른쪽부터): 판 끝내기 · 전체 화면 · 소리 · 설명서 · 도감. 높이 36(폰 터치)
         const by = this.L.TOP.y + 5;
@@ -502,6 +506,7 @@ export class Game extends Scene
         }
 
         this.profText.x = this.L.TOP.x + this.L.XP_R;
+        this.xpIcon.x = this.L.TOP.x + this.L.XP_R - 106;
         this.xpShown = null; // 경험치 막대도 새 자리에 다시 그리기
     }
 
@@ -1470,13 +1475,7 @@ export class Game extends Scene
 
         for (let i = 0; i < n; i++)
         {
-            const c = this.add.graphics();
-
-            c.fillStyle(0x000000).fillRect(-7, -7, 14, 14);
-            c.fillStyle(0xffc02e).fillRect(-5, -5, 10, 10);
-            c.fillStyle(0xfff3b0).fillRect(-5, -5, 2, 8).fillRect(-5, -5, 8, 2);
-            c.fillStyle(0xb87a00).fillRect(3, -3, 2, 8).fillRect(-3, 3, 8, 2);
-            c.setPosition(x0, y0);
+            const c = this.add.image(x0, y0, 'cur-gold'); // 판 안 골드 동전
             this.fx.add(c);
 
             const vx = (Math.random() - 0.5) * 380;
@@ -2652,18 +2651,13 @@ export class Game extends Scene
                 this.showBanner(this.battle.giveSkill(card.k, card.n));
             }, { parent: m.c, bg: look.bg });
 
-            if (look.tag)
-            {
-                const gl = this.add.graphics();
-
-                gl.lineStyle(3, parseInt(look.color.slice(1), 16)).strokeRect(2, 2, cw - 4, 216);
-                b.c.add(gl);
-            }
+            // 카드 등급 테두리(일반·금·무지개, 2배 도트 그림)
+            b.c.addAt(this.add.image(0, 0, 'card-' + card.kind).setOrigin(0).setScale(2), 1);
 
             if (card.kind === 'rainbow')
             {
                 b.c.add([
-                    this.add.text(cw / 2, 30, '★', { fontFamily: FONT, fontSize: '40px', color: look.color }).setOrigin(0.5, 0),
+                    this.add.image(cw / 2, 52, 'rainbow-star').setScale(3),
                     this.add.text(cw / 2, 90, look.tag, { fontFamily: FONT, fontSize: '15px', color: look.color }).setOrigin(0.5, 0),
                     this.add.text(cw / 2, 124, `원하는 스킬을 골라\n+${card.n}레벨`, { fontFamily: FONT, fontSize: '13px', color: C.ink, align: 'center', lineSpacing: 3 }).setOrigin(0.5, 0)
                 ]);

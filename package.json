@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "art:hero": "node tools/hero-art/build.mjs",
     "art:dealers": "node tools/dealer-art/build.mjs",
-    "art:bugs": "node tools/bug-art/build.mjs"
+    "art:bugs": "node tools/bug-art/build.mjs",
+    "art:ui": "node tools/ui-art/build.mjs"
   },
   "dependencies": {
     "galmuri": "^2.40.3",

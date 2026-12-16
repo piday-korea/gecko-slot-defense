@@ -20,7 +20,7 @@
     { "id": "epic",   "name": "특급", "chance": 10, "color": "#ffb13b" }
   ],
 
-  "_buffs": "버프 목록. effect = 게임에 주는 효과 종류, value = 양(같은 버프가 겹치면 더함). icon = 아이콘 그림 종류(pixelArt.js의 buff- 그림). desc의 {v}는 value(%는 ×100) 자리. 효과 종류: heroAtk 크레 공격 +비율 / startGold 시작 골드 / nestHp 둥지 체력 / skillCd 크레 스킬 대기시간 -비율 / freeCard 무료 스킬 카드 장수 / dealerSpd 딜러 공격 속도 +비율 / star2 판 시작 때 ★2 딜러 수 / expBonus 이번 판 정산 경험치 +비율 / freeSpins 무료 스핀 횟수",
+  "_buffs": "버프 목록. effect = 게임에 주는 효과 종류, value = 양(같은 버프가 겹치면 더함). icon = 아이콘 그림 종류(tools/ui-art/icons.mjs의 BUFF_ICONS, 게임에서는 buff-버프id 그림). desc의 {v}는 value(%는 ×100) 자리. 효과 종류: heroAtk 크레 공격 +비율 / startGold 시작 골드 / nestHp 둥지 체력 / skillCd 크레 스킬 대기시간 -비율 / freeCard 무료 스킬 카드 장수 / dealerSpd 딜러 공격 속도 +비율 / star2 판 시작 때 ★2 딜러 수 / expBonus 이번 판 정산 경험치 +비율 / freeSpins 무료 스핀 횟수",
   "buffs": [
     { "id": "atk",   "grade": "common", "name": "크레 공격",     "effect": "heroAtk",   "value": 0.15, "icon": "atk",   "desc": "크레 공격력 +{v}%" },
     { "id": "gold",  "grade": "common", "name": "시작 골드",     "effect": "startGold", "value": 15,   "icon": "gold",  "desc": "판 시작 골드 +{v}" },
