@@ -1,7 +1,7 @@
 import { Scene } from 'phaser';
 import { tryFullscreen } from '../screen';
 import { SV } from '../save';
-import { UI_KIT, C } from './uiKit';
+import { UI_KIT, C, clearLayer } from './uiKit';
 import { FONT, FONT_BIG } from '../fonts';
 import { heroKey, HERO_FRAME } from '../art/morphArt';
 import { PROMO, linkButtons } from './promo';
@@ -101,7 +101,7 @@ export class Title extends Scene
     // 아래쪽 가운데: [블로그] [인스타그램], 그 밑에 개발자 글씨 (배너 그림은 팝업으로 옮김)
     drawPromo (width, height)
     {
-        this.ui.removeAll(true);
+        clearLayer(this.ui);
 
         const BW = 320; // 버튼 줄 폭
         const BH = 48; // 버튼 높이 (손가락으로 누르기 쉽게)

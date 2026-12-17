@@ -27,6 +27,14 @@ export function along (p, frames)
     return frames[frames.length - 1][1];
 }
 
+// 레이어(this.add.layer) 안의 것을 모두 지운다(다시 그리기 전에).
+// 레이어의 removeAll(true)는 "지우기"가 아니라 "목록에서만 빼기"라서, 빠진 것들이 씬에 남아 있다가
+// 씬을 떠날 때(출발 등) 오류가 나서 화면이 멈췄다. 그래서 하나씩 destroy로 확실히 지운다.
+export function clearLayer (layer)
+{
+    for (const o of [ ...layer.list ]) o.destroy();
+}
+
 // 흐린(못 누르는) 버튼을 눌렀을 때: "삑" 소리 + 버튼이 살짝 흔들리고 + 버튼 위에 이유를 잠깐 띄운다.
 // c = 버튼 컨테이너, w = 버튼 폭, why = 띄울 문구(예: "슈퍼푸드가 2개 모자라요"). Game 씬 버튼도 같이 쓴다
 export function blockedTap (scene, c, w, why)

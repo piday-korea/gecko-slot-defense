@@ -11,7 +11,7 @@ import { openUpgrade } from './upgradeScreen';
 import { upgradeOpen, slotLv } from '../slot/upgradeLogic';
 import { openFeed, buffChipRow } from './feedScreen';
 import { feedOpen, MAX_BUFFS, buffList } from '../feed/feedLogic';
-import { UI_KIT, C, H, along } from './uiKit';
+import { UI_KIT, C, H, along, clearLayer } from './uiKit';
 import { endlessOpen, endlessBest, endlessBestList } from '../battle/endlessLogic';
 import { stageOpen, lockText, stageBest, waveRecord } from '../battle/stageLogic';
 import BATTLE from '../../data/battle.json';
@@ -120,7 +120,7 @@ export class Nest extends Scene
         this.stopHeroLife();
         if (this.loopFx) this.tweens.killTweensOf(this.loopFx); // 반딧불·빨간 점 깜빡임
         this.loopFx = [];
-        this.ui.removeAll(true);
+        clearLayer(this.ui);
         refreshDay(); // 자정이 지났으면 일일 미션·보스 횟수를 새로
 
         const W = this.L.W;
