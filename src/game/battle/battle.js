@@ -205,6 +205,7 @@ export class Battle
             queue: [], spawnT: 0, breakT: -1, en: [], dl: [], sk: [], pr: [], kills: 0, bossKills: 0, food: 0,
             speed: old ? old.speed : BATTLE.speeds[0], paused: false, over: false, frog: false, pending: null, sel: null,
             heroCd: 0, fx: [], fl: [], spins: 0, t: 0, sq: 0, jump: null, decoy: 0, chewT: 0, awakeT: 0,
+            kids: [], fire: null, // 알 낳기 새끼 크레들, 파이어업 { t 남은 초, T 전체 초, spd 공격 속도 증가 }
             maxSk: maxSkillSlots(), // 스킬 칸 수 (스킬 슬롯 Lv10이면 +1)
             fs: B.freeSpins + UD.startFreeSpins, fsMult: 1, fsGold: 0, egg: null, nc4: false, // egg = 알 보너스 진행(있으면 전투 멈춤, scenes/eggScreen.js)
             stage, endless: false, choosing: false, // 무한 모드 중인지, "정산하기 / 계속 버티기"를 고르는 중인지
@@ -295,7 +296,12 @@ export class Battle
     // 반환: { dmg 한 방 피해(★·시너지·수집 보너스 포함), rate 공격 간격(초), range, special: [특수 능력 글자] }
     dealerStats (d)
     {
-        return dealerStats(d, this.S ? this.SY : null, this.S ? this.S.buff.dealerSpd : 0, this.col.dealer);
+        const st = dealerStats(d, this.S ? this.SY : null, this.S ? this.S.buff.dealerSpd : 0, this.col.dealer);
+
+        // 파이어업 중: 공격 속도 증가 (먹이 버프·시너지와 곱해짐)
+        if (this.S && this.S.fire) st.rate /= 1 + this.S.fire.spd;
+
+        return st;
     }
 
     // 화면용 시너지 목록 (켜진 것 + 하나만 더 있으면 켜지는 것)
@@ -656,6 +662,11 @@ export class Battle
         if (S.over) return;
         if (S.decoy > 0) S.decoy -= dt;
         if (S.awakeT > 0) S.awakeT -= dt;
+        if (S.fire)
+        {
+            S.fire.t -= dt;
+            if (S.fire.t <= 0) S.fire = null;
+        }
 
         // 곤충 움직임·둥지 갉기
         let chewing = 0;
@@ -895,6 +906,8 @@ export class Battle
             if (S.jump.t <= 0) S.jump = null;
         }
 
+        this.stepKids(dt);
+
         for (const s of S.sk) if (s.cdT > 0) s.cdT -= dt;
 
         // 스킬 자동 사용 (켜져 있을 때만, 기획서 10.10)
@@ -975,6 +988,30 @@ export class Battle
             this.h.flash(0xfff8c0, 0.5);
             sfx.sparkle();
         }
+        else if (s.k === 'egg')
+        {
+            this.layEgg(s.lv, P);
+            sfx.drop();
+            this.h.shake(true);
+            this.h.banner(`알 낳기! 새끼 크레 ${K.babies[s.lv - 1]}마리 돌격`);
+        }
+        else if (s.k === 'fire')
+        {
+            if (!S.dl.some((d) => !DL[d.t].wall))
+            {
+                this.h.banner('공격하는 딜러가 없어요');
+                sfx.no();
+
+                return;
+            }
+
+            const sec = K.seconds[s.lv - 1];
+
+            S.fire = { t: sec, T: sec, spd: K.speed[s.lv - 1] };
+            this.h.flash(0xff5a2a, 0.35);
+            sfx.awake();
+            this.h.banner(`파이어업! ${sec}초간 딜러 공격 속도 +${Math.round(K.speed[s.lv - 1] * 100)}%`);
+        }
         else if (s.k === 'tail')
         {
             S.decoy = K.decoy;
@@ -994,6 +1031,138 @@ export class Battle
 
         S.casts++; // 일일 미션: 스킬 사용 (자동 포함)
         s.cdT = (K.cd || 0) * (this.SY.as ? SYN.asSkillCooldown : 1) * (this.SY.nc >= 4 ? SYN.ncSkillCooldown4 : 1) * Math.max(MIN_SKILL_CD, 1 - S.buff.skillCd); // 먹이 버프: 대기시간
+    }
+
+    // 알 낳기: 크레 앞에 알 → hatch초 뒤 새끼 크레들이 우르르 (skills.json egg). P = 지금 크레 공격 배수
+    layEgg (lv, P)
+    {
+        const S = this.S;
+        const K = SK.egg;
+        const n = K.babies[lv - 1];
+        const ex = HXC + 14;
+        const ey = LANE[1];
+
+        S.fx.push({ k: 'egg', x: ex, y: ey, t: K.hatch + 0.45, T: K.hatch + 0.45 });
+
+        for (let i = 0; i < n; i++)
+        {
+            const a = (i / n) * Math.PI * 2;
+
+            S.kids.push({
+                x: ex, y: ey, ox: Math.cos(a) * 9, oy: Math.sin(a) * 14, // 알에서 튀어나와 흩어질 자리
+                hatch: K.hatch + (i % 4) * 0.04, life: K.life, bites: 0, gap: 0, atk: 0, tg: null,
+                dmg: K.bite * lv * P, yo: Math.round((Math.random() - 0.5) * 4), ph: Math.random() * 6, face: 1
+            });
+        }
+
+        // 화면이 너무 복잡해지지 않게: 최대 maxAlive마리 (오래된 것부터 사라짐)
+        while (S.kids.length > K.maxAlive) this.kidPoof(S.kids.shift());
+    }
+
+    // 새끼 크레가 사라질 때 작은 연기
+    kidPoof (k)
+    {
+        if (k.hatch > 0) return;
+        for (let i = 0; i < 2; i++) this.S.fx.push({ k: 'px', x: k.x, y: k.y - 3, vx: (Math.random() - 0.5) * 30, vy: -20 - Math.random() * 20, c: '#e8f5d0', t: 0.3, T: 0.3 });
+    }
+
+    // 새끼 크레 움직임: 가장 가까운 적(한 적에 crowd마리까지 먼저)에게 달려가 물기
+    stepKids (dt)
+    {
+        const S = this.S;
+
+        if (!S.kids.length) return;
+
+        const K = SK.egg;
+        const live = S.en.filter((e) => !e.dead && !EN[e.t].fly);
+        const crowd = new Map();
+
+        for (const k of S.kids) if (k.tg && !k.tg.dead) crowd.set(k.tg, (crowd.get(k.tg) || 0) + 1);
+
+        for (const k of S.kids)
+        {
+            k.life -= dt;
+            if (k.life <= 0) { k.gone = 1; this.kidPoof(k); continue; }
+
+            // 알 속: 알이 깨지면 둘레로 톡 튀어나옴
+            if (k.hatch > 0)
+            {
+                k.hatch -= dt;
+                if (k.hatch <= 0) { k.x += k.ox; k.y = Math.max(LANE[0] - 4, Math.min(LANE[2], k.y + k.oy)); }
+                continue;
+            }
+
+            if (k.atk > 0) k.atk -= dt;
+
+            if (!k.tg || k.tg.dead)
+            {
+                if (k.tg) crowd.set(k.tg, Math.max(0, (crowd.get(k.tg) || 1) - 1));
+                k.tg = null;
+
+                let best = null;
+                let bd = Infinity;
+                let any = null;
+                let ad = Infinity;
+
+                for (const e of live)
+                {
+                    if (e.dead) continue;
+                    const d = Math.hypot(e.x - k.x, e.y - k.y);
+
+                    if (d < ad) { ad = d; any = e; }
+                    if (d < bd && (crowd.get(e) || 0) < K.crowd) { bd = d; best = e; }
+                }
+
+                k.tg = best || any;
+                if (k.tg) crowd.set(k.tg, (crowd.get(k.tg) || 0) + 1);
+            }
+
+            const e = k.tg;
+
+            if (!e)
+            {
+                k.x += K.speed * 0.3 * dt; // 적이 없으면 앞으로 아장아장
+                k.face = 1;
+                continue;
+            }
+
+            // 벌레 앞쪽(왼쪽, 머리) 발밑을 향해
+            const tx = e.x + 2;
+            const ty = e.y + k.yo;
+            const dx = tx - k.x;
+            const dy = ty - k.y;
+            const d = Math.hypot(dx, dy);
+
+            k.face = dx < -1 ? -1 : 1;
+
+            if (d > 3)
+            {
+                const v = Math.min(d, K.speed * dt);
+
+                k.x += dx / d * v;
+                k.y += dy / d * v;
+                continue;
+            }
+
+            k.gap -= dt;
+            if (k.gap > 0) continue;
+
+            k.gap = K.biteGap;
+            k.atk = 0.15;
+            k.bites++;
+            S.fx.push({ k: 'bite', x: k.x + 3, y: k.y - 3, t: 0.12, T: 0.12, small: true });
+            this.hit(e, k.dmg);
+
+            // 보스는 한 번 물면 튕겨 나가 사라짐
+            if (e.boss && K.bossBounce)
+            {
+                k.gone = 1;
+                S.fx.push({ k: 'kidfly', x: k.x, y: k.y, vx: -45, vy: -70, t: 0.5, T: 0.5 });
+            }
+            else if (k.bites >= K.bites) { k.gone = 1; this.kidPoof(k); }
+        }
+
+        S.kids = S.kids.filter((k) => !k.gone);
     }
 
     // 스킬 자동 사용: 쿨타임이 찬 스킬 중 조건이 맞는 것 하나를 쓴다(한 틱에 하나만, 연출이 겹치지 않게).
@@ -1035,6 +1204,10 @@ export class Battle
 
             return live.filter((e) => Math.abs(cx(e) - x) <= A.radius).length >= A.near;
         }
+
+        if (k === 'egg') return live.length >= A.min || (A.boss && live.some((e) => e.boss));
+
+        if (k === 'fire') return live.length >= A.min && this.S.dl.filter((d) => !DL[d.t].wall).length >= A.dealers;
 
         return live.length >= A.min;
     }
@@ -1132,7 +1305,12 @@ export class Battle
                 continue;
             }
 
-            const pk = wpick(pool);
+            // 이미 가진 스킬은 비중 × ownedWeightMult (skills.json)
+            const w = {};
+
+            for (const k in pool) w[k] = pool[k].weight * (this.S.sk.some((s) => s.k === k) ? SKILLS.ownedWeightMult : 1);
+
+            const pk = wpick(w);
             const gold = !SK[pk].ult && Math.random() < US.goldChance;
 
             ch.push({ k: pk, kind: gold ? 'gold' : 'normal', n: gold ? GOLD_LEVELS : 1 });

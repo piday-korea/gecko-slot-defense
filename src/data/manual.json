@@ -2,7 +2,7 @@
   "_설명": "설명서 창의 문구. 숫자는 직접 쓰지 않고 {자리표시}로 적는다. {slot.spinCost.base}처럼 쓰면 그 JSON의 값, {pct:dealers.synergy.family2}는 배수를 +%로(1.15 → 15), {down:dealers.synergy.asSkillCooldown}는 줄어드는 %로(0.8 → 20), {per:slot.stackChance}는 0~1을 %로(0.55 → 55). 쓸 수 있는 이름: slot, battle, dealers, morphs, skills, waves, nest, collection, feed, enemies, stages (stages.stages.1.hpMult = 사막 체력 배수)",
 
   "title": "설명서",
-  "tabs": ["기본 규칙", "슬롯 심볼", "당첨 줄", "딜러·시너지", "성장·모프", "확률 정보", "먹이주기", "벌레", "일일·꾸미기"],
+  "tabs": ["기본 규칙", "슬롯 심볼", "당첨 줄", "딜러·시너지", "스킬", "성장·모프", "확률 정보", "먹이주기", "벌레", "일일·꾸미기"],
 
   "basic": {
     "flow": [
@@ -16,6 +16,7 @@
       "같은 딜러·같은 ★ {dealers.mergeCount}마리가 모이면 합체해서 ★이 올라요 (최대 ★{dealers.maxStar}).",
       "딜러 칸이 꽉 찼을 때: 같은 딜러·같은 ★이 모여 있으면 바로 합체해요. 아니면 새 딜러를 든 채 기존 딜러를 눌러 교체하거나(밀려난 딜러는 먹이가 돼요), 새 딜러를 먹이로 바꿔요.",
       "보스·황금 귀뚜라미는 슈퍼푸드를 떨어뜨려요. 슈퍼푸드 {skills.cardCost}개로 스킬 카드를 열어 크레 스킬을 얻어요 (최대 {skills.maxSlots}칸, 스킬 슬롯 Lv.10이면 +1칸). 최고 레벨(Lv.{skills.maxLevel})이 된 스킬은 카드에 다시 나오지 않고, 뽑을 스킬이 적으면 카드도 그만큼 적게 나와요.",
+      "슬롯 자동 돌리기: [돌리기] 옆 [자동]에서 {slot.autoSpin.counts.0}·{slot.autoSpin.counts.1}·{slot.autoSpin.counts.2}·{slot.autoSpin.counts.3}·{slot.autoSpin.counts.4}회 중 골라요(고른 횟수는 기억해요). 손으로 돌릴 때와 같은 속도(배속을 올리면 같이 빨라짐)로 돌고, 나온 딜러는 빈 칸에 알아서 놓아요. 무료 스핀은 따로 돌고 끝나면 이어서. 골드 부족·딜러 칸 가득·알 보너스·스킬 카드 창이 뜨면 이유를 알리고 멈춰요. [자동]이나 스페이스바를 누르면 바로 멈춤.",
       "배속 버튼 옆 [자동 스킬]을 켜면 쿨타임이 찬 스킬을 알맞은 때에 알아서 써요. 꼬리 자르기(궁극기)는 늘 직접 눌러요.",
       "둥지 체력은 {battle.nestHp}에서 시작해요(출발 준비·먹이 버프로 늘어나요). 둥지 체력이 0이 되면 판이 끝나요. {waves.totalWaves}웨이브를 버티면 승리!",
       "무한 모드: 스테이지를 처음 깨면 열려요. {waves.totalWaves}웨이브를 버티면 [정산하기]/[계속 버티기]를 골라요. 계속하면 승리 보상은 확정되고, 곤충 체력이 웨이브마다 ×{waves.endless.hpGrowth}씩 더 늘어요. 쉬는 시간에 [그만하기 · 정산]으로 끝낼 수 있고, 둥지가 무너져도 정산은 받아요. {waves.endless.sfEvery}웨이브 더 버틸 때마다 둥지 슈퍼푸드 +{waves.endless.sfAmount}. 스테이지별 최고 기록은 둥지·출격·정산 화면에 남아요. 기록은 \"끝까지 버틴 마지막 웨이브\"예요(22웨이브 도중 무너지면 21웨이브까지 버팀).",
@@ -82,6 +83,31 @@
     "star": "합체 ★1·★2·★3 공격력 배수: ×{dealers.starMult.0} · ×{dealers.starMult.1} · ×{dealers.starMult.2}"
   },
 
+  "_skills": "스킬 탭. list = 스킬마다 설명(숫자는 skills.json 자리표시), auto = 자동 스킬 조건 한 줄",
+  "skills": {
+    "intro": "보스·황금 귀뚜라미가 떨어뜨린 슈퍼푸드로 [스킬 카드]를 열어 얻어요. 같은 스킬이 또 나오면 레벨 업(최대 Lv.{skills.maxLevel}). 스킬 피해는 크레 공격력(레벨·시너지·각성)을 따라 세져요.",
+    "list": {
+      "jump": "가장 앞 적에게 뛰어들어 크레 공격 × {skills.skills.jump.damage} × 레벨, 주변에 × {skills.skills.jump.splashDamage} × 레벨",
+      "tongue": "가장 앞 적을 낚아채 크레 공격 × {skills.skills.tongue.damage} × 레벨. 이걸로 잡으면 골드 {skills.skills.tongue.goldX}배",
+      "lash": "모든 적에게 크레 공격 × {skills.skills.lash.damage} × 레벨 + 기절 {skills.skills.lash.stun}초(레벨마다 +{skills.skills.lash.stunPerLevel}초)",
+      "night": "패시브 · 밤 웨이브에서 크레 공격 +{per:skills.skills.night.bonusPerLevel}% × 레벨",
+      "tail": "궁극기 · 한 판에 한 번. 꼬리 미끼로 모든 적을 {skills.skills.tail.stun}초 묶고 크레 공격 × {skills.skills.tail.damage} + 최대 체력 {per:skills.skills.tail.maxHpRatio}% 피해. 그 뒤 프로그버트로 변신 (스킬 슬롯 Lv.3부터)",
+      "egg": "둥지 앞에 알을 낳아 새끼 크레 {skills.skills.egg.babies.0}~{skills.skills.egg.babies.4}마리(Lv.1~5)가 우르르! 가장 가까운 적을 물어요(한 번에 크레 공격 × {skills.skills.egg.bite} × 레벨). {skills.skills.egg.bites}번 물거나 {skills.skills.egg.life}초가 지나면 사라지고, 보스는 한 번 물면 튕겨 나가요. 날아다니는 벌레는 못 물어요. 한 번에 최대 {skills.skills.egg.maxAlive}마리",
+      "fire": "크레가 흥분해 몸이 진해지고 크레스트가 서요. 모든 딜러 공격 속도 +{per:skills.skills.fire.speed.0}%·{skills.skills.fire.seconds.0}초(Lv.1) ~ +{per:skills.skills.fire.speed.4}%·{skills.skills.fire.seconds.4}초(Lv.5). 효과 중인 딜러 위에 작은 불꽃"
+    },
+    "cd": "대기 {cd}초",
+    "auto": {
+      "jump": "자동: 앞 적 주변에 적 {skills.auto.jump.near}마리 이상, 또는 보스",
+      "tongue": "자동: 적이 있으면",
+      "lash": "자동: 적 {skills.auto.lash.min}마리 이상",
+      "night": "늘 켜져 있음",
+      "tail": "자동 없음 · 직접 눌러요",
+      "egg": "자동: 적 {skills.auto.egg.min}마리 이상, 또는 보스",
+      "fire": "자동: 적 {skills.auto.fire.min}마리 이상 + 공격하는 딜러 {skills.auto.fire.dealers}마리 이상"
+    },
+    "note": "스킬 칸은 {skills.maxSlots}칸(스킬 슬롯 Lv.10이면 +1). 칸이 차면 하나를 버리고 바꿀 수 있어요(버린 레벨은 먹이). 이미 가진 스킬은 카드에 조금 더 잘 나와요(비중 ×{skills.ownedWeightMult}, 확률 정보 > 스킬 카드)."
+  },
+
   "growth": {
     "stageTitle": "크레 성장 단계 (레벨 1~{battle.levels.max})",
     "levelNote": "판이 끝날 때 받은 경험치로 레벨이 올라요. 레벨이 오를수록 크레 공격력이 세져요(레벨당 +{per:battle.hero.perLevel}%).",
@@ -102,7 +128,7 @@
     "levelNote": "[지금 {kind} 슬롯 Lv.{lv} 기준 · 둥지의 [슬롯 강화]로 바뀌어요]",
     "_lockedName": "아직 안 열린 딜러·스킬 이름. {name} 이름, {lv} 열리는 슬롯 레벨",
     "lockedName": "{name} (Lv.{lv}부터)",
-    "skillNote": "스킬 카드 선택지는 {choices}장이에요. 아래는 한 장에 각 카드가 나올 확률(처음 뽑는 장 기준, 이미 나온 스킬은 다음 장에서 빠져요). 한 장마다 {rainbow}% 확률로 무지개 카드(원하는 스킬 +{rainbowLv}레벨), 아니면 {gold}% 확률로 금 카드(그 스킬 +{goldLv}레벨)가 돼요. 궁극기는 금 카드가 되지 않아요.",
+    "skillNote": "스킬 카드 선택지는 {choices}장이에요. 아래는 한 장에 각 카드가 나올 확률(처음 뽑는 장 기준, 이미 나온 스킬은 다음 장에서 빠져요). 이미 가진 스킬(최고 레벨 전)은 비중이 ×{skills.ownedWeightMult}가 돼서 표보다 조금 더 잘 나와요. 한 장마다 {rainbow}% 확률로 무지개 카드(원하는 스킬 +{rainbowLv}레벨), 아니면 {gold}% 확률로 금 카드(그 스킬 +{goldLv}레벨)가 돼요. 궁극기는 금 카드가 되지 않아요.",
     "symbolNote": "릴 한 칸에 각 심볼이 나올 기본 확률이에요. 크레 와일드가 안 나오는 1·5번 릴은 따로 적었어요. 이 밖에 릴마다 {per:slot.stackChance}% 확률로 같은 심볼이 2~3칸 이어지고, 2·3·4번 릴은 {per:slot.fullWildChance}% 확률로 크레 와일드로 가득 차요. 꽝 보정: 딜러가 안 나온 유료 스핀이 {slot.pity}번 이어지면 다음 유료 스핀은 딜러가 반드시 나와요(무료 스핀에서 딜러가 나와도 다시 처음부터 세요).",
     "eggNote": "알이 {slot.eggBonusMin}개 이상 뜨면 알 6개 중 하나를 골라요. 무료 스핀 동안 골드·먹이는 배율만큼 곱해지고, 딜러가 나올 확률과 ★은 평소와 같아요(횟수가 많은 알 = 딜러가 많이, 배율이 큰 알 = 골드·먹이가 많이). 알 4개면 횟수 ×{egg.spinScaleByEggs.4}, 5개면 ×{egg.spinScaleByEggs.5}(올림). 무료 스핀 중 알이 또 {slot.eggBonusMin}개 뜨면 처음 횟수의 1/{egg.retriggerDiv}(올림)만큼 같은 배율로 더 돌려요.",
     "eggTitles": ["고르는 알", "랜덤 알 · 횟수", "랜덤 알 · 배율"],

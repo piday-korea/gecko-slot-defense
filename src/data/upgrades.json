@@ -30,7 +30,7 @@
     "goldLevels": 2,
     "rainbowLevels": 3,
     "levels": [
-      { "choices": 3, "goldChance": 0,    "rainbowChance": 0,    "startSf": 0, "extraSlots": 0, "desc": "점프·혀·반짝임·밤만 나옴, 선택지 3장" },
+      { "choices": 3, "goldChance": 0,    "rainbowChance": 0,    "startSf": 0, "extraSlots": 0, "desc": "꼬리 자르기 빼고 모두 나옴, 선택지 3장" },
       { "choices": 3, "goldChance": 0.05, "rainbowChance": 0,    "startSf": 0, "extraSlots": 0, "desc": "금 카드(스킬 +2레벨) 5%" },
       { "choices": 3, "goldChance": 0.05, "rainbowChance": 0,    "startSf": 0, "extraSlots": 0, "desc": "꼬리 자르기(궁극기) 등장" },
       { "choices": 3, "goldChance": 0.10, "rainbowChance": 0,    "startSf": 0, "extraSlots": 0, "desc": "금 카드 10%" },

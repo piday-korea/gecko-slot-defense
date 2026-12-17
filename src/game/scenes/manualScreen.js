@@ -143,13 +143,13 @@ export function openManual (scene, st = {})
         const on = i === tab;
 
         scene.button(m.x + 28 + i * step, m.y + 64, step - 8, 42, label, () => { if (!on) openManual(scene, { tab: i, was }); }, {
-            parent: c, size: 15, color: on ? '#2a1700' : INK, bg: on ? 0xffc04a : 0x3b2c20
+            parent: c, size: step < 100 ? 14 : 15, color: on ? '#2a1700' : INK, bg: on ? 0xffc04a : 0x3b2c20
         });
     });
 
     const ctx = { scene, c, x: m.x + 28, y: m.y + TOP_Y + 10, w: MW - 56, h: MH - TOP_Y - 30, was, tab, sub: st.sub || 0 };
 
-    [ basicTab, symbolTab, linesTab, synergyTab, growthTab, oddsTab, feedTab, bugTab, dailyTab ][tab](ctx);
+    [ basicTab, symbolTab, linesTab, synergyTab, skillsTab, growthTab, oddsTab, feedTab, bugTab, dailyTab ][tab](ctx);
 
     // 만든 사람 (manual.json 맨 끝 credit): [닫기] 버튼 왼쪽에 작게. 탭 내용이 창 아래까지 차도 겹치지 않는 자리
     scene.text(c, m.x + MW - 216, m.y + 40, MANUAL.credit, 13, MUT, { shadow: 0 }).setOrigin(1, 0.5);
@@ -180,10 +180,10 @@ function basicTab ({ scene, c, x, y, w })
 
     for (const t of B.tips)
     {
-        const tt = scene.text(c, x + 22, ty, fill(t), 14, INK, { shadow: 0, wrap: w - 30 }).setLineSpacing(3);
+        const tt = scene.text(c, x + 22, ty, fill(t), 13, INK, { shadow: 0, wrap: w - 30 }).setLineSpacing(2);
 
-        scene.text(c, x + 4, ty, '•', 14, AMB, { shadow: 0 });
-        ty += tt.height + 12;
+        scene.text(c, x + 4, ty, '•', 13, AMB, { shadow: 0 });
+        ty += tt.height + 7;
     }
 }
 
@@ -310,6 +310,36 @@ function linesTab ({ scene, c, x, y, w })
 
     y += 34 + SLOT.rows * sh + 50 + 10;
     scene.text(c, x, y, fill(T.tip), 13, MUT, { shadow: 0, wrap: w });
+}
+
+// ---------- 스킬 ----------
+// 스킬 7종을 2열 카드로: 아이콘(3배) · 이름 · 대기시간 · 설명 · 자동 스킬 조건. 숫자는 skills.json
+function skillsTab ({ scene, c, x, y, w })
+{
+    const T = MANUAL.skills;
+    const keys = Object.keys(SKILLS.skills);
+    const half = Math.ceil(keys.length / 2);
+    const cw = Math.floor((w - 16) / 2);
+    const ch = 104;
+
+    scene.text(c, x, y, fill(T.intro), 14, MUT, { shadow: 0, wrap: w });
+    y += 30;
+
+    keys.forEach((k, i) =>
+    {
+        const K = SKILLS.skills[k];
+        const bx = x + (i < half ? 0 : cw + 16);
+        const by = y + (i % half) * (ch + 6);
+
+        box(scene, c, bx, by, cw, ch);
+        if (scene.textures.exists('skill-' + k)) c.add(scene.add.image(bx + 36, by + 36, 'skill-' + k).setScale(3));
+        scene.text(c, bx + 70, by + 10, K.name, 15, AMB, { shadow: 0 });
+        if (K.cd) scene.text(c, bx + cw - 12, by + 12, T.cd.replace('{cd}', K.cd), 12, MUT, { shadow: 0 }).setOrigin(1, 0);
+        scene.text(c, bx + 70, by + 32, fill(T.list[k] || K.tip), 12, INK, { shadow: 0, wrap: cw - 82 }).setLineSpacing(1);
+        scene.text(c, bx + 14, by + ch - 20, fill(T.auto[k] || ''), 11, MUT, { shadow: 0 });
+    });
+
+    scene.text(c, x, y + half * (ch + 6) + 4, fill(T.note), 13, MUT, { shadow: 0, wrap: w });
 }
 
 // ---------- 딜러·시너지 ----------
@@ -579,7 +609,7 @@ function oddsSkill ({ scene, c, x, y, w })
         .replace('{choices}', T.o.choices).replace('{gold}', tidy(T.o.goldChance * 100)).replace('{rainbow}', tidy(T.o.rainbowChance * 100))
         .replace('{goldLv}', GOLD_LEVELS).replace('{rainbowLv}', RAINBOW_LEVELS);
 
-    scene.text(c, x, y, `${lvNote('skill')} ${note}`, 13, MUT, { shadow: 0, wrap: w });
+    const nt = scene.text(c, x, y, `${lvNote('skill')} ${note}`, 13, MUT, { shadow: 0, wrap: w });
 
     const cols = [ { x: 0, w: 240 }, { x: 250, w: 70, align: 'right' }, { x: 340, w: 130, align: 'right' }, { x: 490, w: 130, align: 'right' } ];
     const rows = T.rows.map((r) => [
@@ -588,7 +618,7 @@ function oddsSkill ({ scene, c, x, y, w })
     ]);
 
     rows.push([ '무지개 카드 (원하는 스킬)', '', p2(T.rainbow), '' ]);
-    table(scene, c, x, y + 60, cols, [ '카드', '비중', '보통 카드', '금 카드' ], rows,
+    table(scene, c, x, y + Math.max(60, nt.height + 16), cols, [ '카드', '비중', '보통 카드', '금 카드' ], rows,
         [ '합계', '', p2(T.rows.reduce((a, r) => a + r.normal + r.gold, 0) + T.rainbow), '' ], 30);
 }
 

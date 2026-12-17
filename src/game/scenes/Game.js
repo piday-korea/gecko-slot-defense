@@ -6,7 +6,7 @@ import { Battle, DL, SK, EN, FW, FH, LANE, COLX, HXC, FRONT, cx, speciesName } f
 import { bugColor, bugFrameOffset } from '../art/bugArt';
 import { SV, saveSV, need, stageName, stageIndex, TEST } from '../save';
 import { ENDLESS, endlessBest } from '../battle/endlessLogic';
-import { HERO_FRAME, heroKey, heroIconKey } from '../art/morphArt';
+import { HERO_FRAME, heroKey, heroIconKey, babyKey, fireKey, FIRE_PAD, ensureSkillTextures } from '../art/morphArt';
 import { DEALER_FRAME } from '../art/dealerArt';
 import { morphName, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
 import { openDex } from './morphScreens';
@@ -76,6 +76,8 @@ const OUT_Y = WIN_Y + WIN_H + 10;
 const SPIN_Y = OUT_Y + 72;
 const SPIN_H = 60; // 폰에서도 누르기 쉬운 높이
 const SYM_FONT = 14; // 심볼 이름 글자 (폰에서도 읽히게 줄이지 않음)
+const AUTOSPIN_W = 112; // [자동] 돌리기 버튼 폭 (돌리기 버튼 오른쪽)
+const AUTOSPIN_GAP = 8; // [돌리기]와 [자동] 사이
 
 // 전장: v4의 224×126 전장을 확대해서 보여 준다. 전장 그림은 화면 밖(FX0) 자리에 그리고 전용 카메라로 비춘다.
 // 전장의 크기(224×126)는 규칙이라 그대로 두고, 화면이 넓어지면 확대 배율(Z)만 커진다.
@@ -246,6 +248,7 @@ export class Game extends Scene
         this.allCams = [ this.cameras.main, reelCam, this.fieldCam, fxCam ];
 
         this.S = this.battle.newRun();
+        ensureSkillTextures(this, SV.morph); // 알 낳기 새끼 크레·파이어업 크레 그림 (지금 모프)
 
         this.buildTopBar();
         this.buildCabinet();
@@ -285,6 +288,7 @@ export class Game extends Scene
                 initSound(this);
                 if (this.eggUi) { this.eggUi.key(); return; }
                 if (this.modal) return;
+                if (this.autoSpin) { this.autoSpinBtn.press(); return; } // 자동 돌리기 중이면 "멈춤"
                 this.spinBtn.press();
             });
             kb.on('keydown-LEFT', () => { if (this.eggUi && this.eggUi.move) this.eggUi.move(-1); });
@@ -325,6 +329,18 @@ export class Game extends Scene
             const S0 = this.S;
 
             this.time.delayedCall(900, () => { if (this.S === S0 && !S0.over && !S0.egg) startEggBonus(this, EGG.testEggs); });
+        }
+
+        // 확인용 ?test=skills: 알 낳기·파이어업을 바로 써 볼 수 있게 (한 번만, skills.json test)
+        if (TEST.skills)
+        {
+            const lv = TEST.skills;
+
+            TEST.skills = 0;
+            for (const k of [ 'egg', 'fire' ]) this.S.sk.push({ k, lv, cdT: 0 });
+            this.S.gold += SKILLS.test.gold;
+            this.S.sf += SKILLS.test.sf;
+            this.time.delayedCall(400, () => this.showBanner(`확인용: 알 낳기·파이어업 Lv.${lv}`));
         }
 
         this.sfShown = null; // 새 판 시작 숫자에는 +N을 띄우지 않음
@@ -384,7 +400,7 @@ export class Game extends Scene
         const c = this.add.container(x, y);
         const g = this.add.graphics();
         const t = this.add.text(w / 2, h / 2, label, {
-            fontFamily: FONT, fontSize: `${style.size || 15}px`, color: style.color || C.ink
+            fontFamily: FONT, fontSize: `${style.size || 15}px`, color: style.color || C.ink, align: 'center'
         }).setOrigin(0.5);
         let enabled = true;
         let why = null; // 흐릴 때 눌러서 보여 줄 이유 (setEnabled(false, 이유))
@@ -601,10 +617,19 @@ export class Game extends Scene
             align: 'center', wrap: LEFT.w - 30, shadow: 1
         }).setOrigin(0.5);
 
-        // 돌리기 버튼
-        this.spinBtn = this.button(MACH_X, SPIN_Y, MACH_W, SPIN_H, '', () => this.pull(), {
+        // 돌리기 버튼 + 오른쪽 [자동] 버튼 (누르면 횟수 고르기, 자동 중에는 "자동 23/50 · 멈춤"이고 누르면 바로 멈춤)
+        const spinW = MACH_W - AUTOSPIN_W - AUTOSPIN_GAP;
+
+        this.spinBtn = this.button(MACH_X, SPIN_Y, spinW, SPIN_H, '', () => this.pull(), {
             size: 18, color: '#3a1d00', grad: SPIN_GRAD
         });
+        this.autoSpin = null; // 자동 돌리기 중이면 { n 고른 횟수, done 돌린 횟수 }
+        this.autoSpinBtn = this.button(MACH_X + spinW + AUTOSPIN_GAP, SPIN_Y, AUTOSPIN_W, SPIN_H, '자동', () =>
+        {
+            initSound(this);
+            if (this.autoSpin) this.stopAutoSpin('');
+            else this.openAutoSpinPicker();
+        }, { size: 15, color: '#3a1d00', grad: SPIN_GRAD });
 
         // 돌리기 가격 안내 (#16 규칙: 기본 + 돌린 횟수 + 웨이브, 상한 없음). 숫자는 refreshHud에서 채움
         this.costNote = this.text(this.ui, MACH_X + MACH_W / 2, SPIN_Y + SPIN_H + 8, '', 12, C.mut, { align: 'center', shadow: 0 }).setOrigin(0.5, 0);
@@ -612,7 +637,7 @@ export class Game extends Scene
         // 키보드가 있는 PC에서만 버튼 오른쪽 아래에 작게 "Space" (스페이스바로도 돌릴 수 있다는 표시)
         if (this.sys.game.device.os.desktop)
         {
-            this.spinBtn.c.add(this.add.text(MACH_W - 10, SPIN_H - 7, 'Space', {
+            this.spinBtn.c.add(this.add.text(spinW - 10, SPIN_H - 7, 'Space', {
                 fontFamily: FONT, fontSize: '11px', color: '#3a1d00', backgroundColor: '#ffffff55', padding: { x: 4, y: 1 }
             }).setOrigin(1, 1).setAlpha(0.8));
         }
@@ -1359,6 +1384,7 @@ export class Game extends Scene
             S.awakeT = AW.bigSeconds;
             sfx.awake();
             this.jackpot('대각성!');
+            this.stopAutoSpin('스킬 카드를 골라요');
             this.time.delayedCall(900, () => { if (this.S === S) this.openCards(true); });
         }
         else if (!free && r.awake)
@@ -1382,7 +1408,7 @@ export class Game extends Scene
                 this.showBanner(`알 ${r.eggs}개! 무료 스핀 +${add}`);
                 sfx.drop();
             }
-            else startEggBonus(this, r.eggs); // 유료 스핀, 또는 판 시작 무료 스핀 중 (남은 무료 스핀은 알 보너스 뒤로)
+            else { this.stopAutoSpin('알 보너스! 알을 직접 골라요'); startEggBonus(this, r.eggs); } // 유료 스핀, 또는 판 시작 무료 스핀 중 (남은 무료 스핀은 알 보너스 뒤로)
         }
 
         this.out.setText(r.messages.join(' · '));
@@ -1399,6 +1425,131 @@ export class Game extends Scene
         }
 
         this.autoNext();
+        if (this.autoSpin) this.nextAutoSpin();
+    }
+
+    // ---------- 슬롯 자동 돌리기 (slot.json autoSpin) ----------
+    // 횟수 고르기 창: 10 / 30 / 50 / 100 / 200회. 마지막에 고른 횟수는 저장해서 다음에도 밝게 표시
+    openAutoSpinPicker ()
+    {
+        const S = this.S;
+
+        if (S.over || this.modal) return;
+
+        const A = SLOT.autoSpin;
+        const last = SV.autoSpinN || A.default;
+        const bw = 96;
+        const gap = 10;
+        const w = A.counts.length * (bw + gap) - gap + 56;
+        const m = this.openModal(w, 250);
+        const c = m.c;
+
+        this.text(c, m.x + w / 2, m.y + 28, '자동 돌리기', 22, C.amb, { big: true }).setOrigin(0.5, 0);
+        this.text(c, m.x + w / 2, m.y + 62, '몇 번 돌릴까요? 무료 스핀은 따로 돌고 이어서 돌아요.\n골드 부족·칸 가득·알 보너스·스킬 카드가 뜨면 멈춰요.', 13, C.mut, { align: 'center', shadow: 0 }).setOrigin(0.5, 0);
+
+        A.counts.forEach((n, i) =>
+        {
+            const on = n === last;
+
+            this.button(m.x + 28 + i * (bw + gap), m.y + 118, bw, 64, `${n}회`, () =>
+            {
+                this.closeModal();
+                this.startAutoSpin(n);
+            }, { parent: c, size: 18, color: on ? '#3a1d00' : C.ink, ...(on ? { grad: SPIN_GRAD } : { bg: 0x3b2c20 }) });
+        });
+
+        this.button(m.x + w / 2 - 70, m.y + 194, 140, 44, '취소', () => this.closeModal(), { parent: c, size: 15 });
+    }
+
+    startAutoSpin (n)
+    {
+        SV.autoSpinN = n;
+        saveSV();
+        this.autoSpin = { n, done: 0 };
+        this.showAutoSpin();
+        this.nextAutoSpin(60);
+    }
+
+    // 자동 멈춤. reason = 짧은 이유(빈 글자면 직접 멈춤, null이면 알림 없이)
+    stopAutoSpin (reason = null)
+    {
+        if (!this.autoSpin) return;
+        this.autoSpin = null;
+        if (this.autoTimer) { this.autoTimer.remove(); this.autoTimer = null; }
+        this.showAutoSpin();
+        if (reason !== null) this.showBanner(reason ? `자동 멈춤 · ${reason}` : '자동 돌리기 멈춤');
+    }
+
+    showAutoSpin ()
+    {
+        const A = this.autoSpin;
+
+        if (!this.autoSpinBtn) return;
+        this.autoSpinBtn.setLabel(A ? `자동 ${A.done}/${A.n}\n멈춤` : '자동');
+        this.autoSpinBtn.setGrad(A ? SPIN_GRAD_FS : SPIN_GRAD, A ? '#ffffff' : '#3a1d00');
+    }
+
+    // 다음 자동 스핀 예약: 결과를 본 뒤 gapMs(배속만큼 짧게)
+    nextAutoSpin (ms)
+    {
+        if (!this.autoSpin) return;
+        if (this.autoTimer) this.autoTimer.remove();
+        this.autoTimer = this.time.delayedCall(ms ?? SLOT.autoSpin.gapMs / this.S.speed, () => { this.autoTimer = null; this.autoSpinTick(); });
+    }
+
+    autoSpinTick ()
+    {
+        const A = this.autoSpin;
+        const S = this.S;
+        const wait = () => this.nextAutoSpin(250);
+
+        if (!A) return;
+        if (S.over) { this.stopAutoSpin(null); return; }
+
+        // 기다림: 릴이 도는 중, 멈춤, 설명서 같은 창
+        if (this.busy || S.paused || this.modal) { wait(); return; }
+        if (S.egg) { this.stopAutoSpin('알 보너스! 알을 직접 골라요'); return; }
+
+        // 새 딜러: 칸이 다 찼으면(교체 창을 띄워야 함) 멈춤, 빈 칸이 있으면 알아서 놓기
+        if (S.pending)
+        {
+            if (this.battle.full()) { this.stopAutoSpin('딜러 칸이 다 찼어요. 교체하거나 먹이로 바꿔요'); return; }
+            this.autoPlace();
+            this.nextAutoSpin(300 / S.speed);
+
+            return;
+        }
+
+        // ×1에서는 당첨 줄을 다 보여 준 뒤에
+        if (this.lineTimer && S.speed === 1) { wait(); return; }
+
+        // 무료 스핀이 남았으면 그것부터 돌림(횟수에 안 셈). 판 시작 무료 스핀처럼 아직 안 돌기 시작한 것도
+        if (S.fs > 0) { this.pull(); if (!this.busy) wait(); return; }
+
+        if (A.done >= A.n) { this.stopAutoSpin(`${A.n}회 다 돌렸어요`); return; }
+
+        if (S.gold < spinCost(S.spins, S.wave) && !SLOT.testFreeSpin) { this.stopAutoSpin('골드가 모자라요'); return; }
+
+        A.done++;
+        this.showAutoSpin();
+        this.pull();
+    }
+
+    // 자동 돌리기 중 새 딜러를 빈 칸에: 근접 딜러는 앞 칸(오른쪽)부터, 원거리는 뒤 칸(왼쪽)부터, 줄은 가운데부터
+    autoPlace ()
+    {
+        const S = this.S;
+        const D = DL[S.pending.t];
+        const cols = D.melee ? [ 2, 1, 0 ] : [ 0, 1, 2 ];
+
+        for (const c of cols) for (const r of [ 1, 0, 2 ])
+        {
+            if (this.battle.occ(c, r)) continue;
+            this.battle.place(c, r);
+            this.refreshHud();
+
+            return;
+        }
     }
 
     // 무료 스핀이 남아 있으면 1.1초 뒤 저절로 돌림 (배치 대기·팝업·멈춤이면 기다림)
@@ -1625,6 +1776,7 @@ export class Game extends Scene
         }
 
         if (im.texture.key !== key) im.setTexture(key);
+        if (im.flipX) im.setFlipX(false);
 
         return im.setPosition(FX0 + x, y).setDepth(depth).setAlpha(alpha).setVisible(true);
     }
@@ -1725,6 +1877,9 @@ export class Game extends Scene
                 R(go, '#000000', sx - 1, sy - 1, 5, 5);
                 R(go, '#ffd23f', sx, sy, 3, 3);
             }
+
+            // 파이어업 중: ★ 왼쪽에 작은 불꽃 (공격하는 딜러만)
+            if (S.fire && !D.wall) this.drawFlame(go, COLX[d.c] - d.star * 2 - 7, y - 6, t + d.c * 0.3 + d.r * 0.7);
 
             if (S.sel === d && D.range) R(go, '#ffc04a88', COLX[d.c], LANE[d.r] + 2, Math.min(FW, D.range), 1);
 
@@ -1844,10 +1999,11 @@ export class Game extends Scene
         const hframe = t - (this.heroHitAt ?? -9) < 0.1 ? HERO_FRAME.hit
             : S.sq > 0 ? (S.sq > 0.11 ? HERO_FRAME.atk0 : HERO_FRAME.atk1)
                 : hf ? HERO_FRAME.idle1 : HERO_FRAME.idle0;
-        const hkey = heroKey(SV.morph, stageIndex(SV.lv), frog, hframe);
+        const fired = S.fire && this.textures.exists(fireKey(SV.morph, 0, 0, 0));
+        const hkey = (fired ? fireKey : heroKey)(SV.morph, stageIndex(SV.lv), frog, hframe);
         const hs = this.texSize(hkey);
         let hx = HXC - hs.w / 2;
-        let hy = LANE[1] - hs.h + 1;
+        let hy = LANE[1] - hs.h + 1; // 파이어업 그림은 크레스트가 선 만큼 위로 FIRE_PAD칸 크다(발 위치는 같음)
 
         if (S.jump)
         {
@@ -1870,7 +2026,41 @@ export class Game extends Scene
             R(gu, c0, rx + hs.w - 8, ry - 3, 2, 2);
         }
 
+        // 파이어업: 몸 주변에 붉은 기운이 아래에서 위로 일렁임 (뒤쪽은 크레 뒤, 앞쪽 몇 개는 크레 앞)
+        if (fired)
+        {
+            const rx = Math.round(hx);
+            const ry = Math.round(hy) + FIRE_PAD;
+            const fade = Math.min(1, S.fire.t / 0.6); // 끝날 때 서서히
+
+            for (let i = 0; i < 12; i++)
+            {
+                const k = ((t * 1.6 + i * 0.37) % 1);
+                const fx = rx + 1 + Math.round((i / 11) * (hs.w - 2) + Math.sin(t * 5 + i) * 1.5);
+                const fy = ry + hs.h - 2 - Math.round(k * (hs.h + 4));
+                const col = k < 0.35 ? '#ffb13b' : k < 0.7 ? '#ff5a2a' : '#c8202a';
+
+                R(i % 3 ? gu : go, col + a2((1 - k) * 0.9 * fade), fx, fy, i % 2 ? 2 : 1, 2);
+            }
+
+        }
+
         this.spr(hkey, Math.round(hx), Math.round(hy), 10 + LANE[1] + 0.5);
+
+        // 알 낳기: 새끼 크레들 (지금 모프를 그대로 작게). 달릴 때 통통 뛰고, 물 때 덮치기 그림
+        for (const k of S.kids)
+        {
+            if (k.hatch > 0) continue;
+            const f = k.atk > 0 ? 2 : Math.floor(t * 8 + k.ph) % 2;
+            const key = babyKey(SV.morph, f);
+
+            if (!this.textures.exists(key)) continue;
+            const ks = this.texSize(key);
+            const hop = k.atk > 0 ? 0 : Math.round(Math.abs(Math.sin(t * 14 + k.ph)) * 2);
+            const fade = k.life < 0.3 ? k.life / 0.3 : 1;
+
+            this.spr(key, Math.round(k.x - ks.w / 2), Math.round(k.y - ks.h + 1 - hop), 10 + k.y + 0.2, fade).setFlipX(k.face < 0);
+        }
 
         // 꼬리 미끼
         if (S.decoy > 0) this.spr('tail', FRONT + 4, LANE[1] - 8 + (Math.floor(t * 10) % 2), 10 + LANE[1] + 1);
@@ -1914,6 +2104,62 @@ export class Game extends Scene
                     R(go, f.c, Math.round(f.x + Math.cos(an) * r), Math.round(f.y + Math.sin(an) * r * 0.5), 2, 2);
                 }
             }
+            else if (f.k === 'egg')
+            {
+                // 알 낳기: 크림색 점박이 알이 톡 놓였다가 금이 가며 깨짐 → 껍데기 조각
+                const p = 1 - a; // 0 → 1
+                const hatch = SK.egg.hatch / f.T;
+                const x = Math.round(f.x);
+                const y = Math.round(f.y);
+
+                if (p < hatch)
+                {
+                    const wob = p > hatch * 0.5 ? (Math.floor(t * 30) % 2 ? 1 : -1) : 0;
+                    const ex = x - 3 + wob;
+                    const ey = y - 8 - (p < 0.12 ? Math.round((0.12 - p) * 40) : 0);
+
+                    R(go, '#b89a6a', ex + 1, ey, 5, 1); R(go, '#b89a6a', ex, ey + 1, 1, 6); R(go, '#b89a6a', ex + 6, ey + 1, 1, 6); R(go, '#b89a6a', ex + 1, ey + 7, 5, 1);
+                    R(go, '#fff4dc', ex + 1, ey + 1, 5, 6);
+                    R(go, '#e8d6b0', ex + 4, ey + 4, 2, 3); // 아래·오른쪽 어둠
+                    R(go, '#ffffff', ex + 2, ey + 2, 1, 1); // 반짝
+                    R(go, '#9bc77a', ex + 3, ey + 3, 1, 1); R(go, '#9bc77a', ex + 2, ey + 5, 1, 1);
+                    if (p > hatch * 0.5) { R(go, '#8a6a3a', ex + 2, ey + 3, 1, 1); R(go, '#8a6a3a', ex + 3, ey + 4, 1, 1); R(go, '#8a6a3a', ex + 4, ey + 3, 1, 1); }
+                }
+                else
+                {
+                    const q = (p - hatch) / (1 - hatch);
+
+                    for (let i = 0; i < 4; i++)
+                    {
+                        const dx = [ -1, 1, -1, 1 ][i] * (2 + Math.round(q * 6));
+                        const dy = -4 - Math.round(Math.sin(q * Math.PI) * (5 + i)) + (i > 1 ? 2 : 0);
+
+                        R(go, '#fff4dc' + a2(1 - q), x + dx, y + dy, 2, 2);
+                        R(go, '#b89a6a' + a2(1 - q), x + dx, y + dy + 2, 2, 1);
+                    }
+                }
+            }
+            else if (f.k === 'kidfly')
+            {
+                // 보스에게 튕겨 나간 새끼 크레 (포물선 + 사라짐)
+                const e = f.T - f.t;
+                const key = babyKey(SV.morph, 0);
+
+                if (this.textures.exists(key))
+                {
+                    const ks = this.texSize(key);
+
+                    this.spr(key, Math.round(f.x + f.vx * e - ks.w / 2), Math.round(f.y + f.vy * e + 140 * e * e - ks.h), 10 + f.y + 0.2, a).setFlipX(true);
+                }
+            }
+            else if (f.k === 'bite' && f.small)
+            {
+                const x = Math.round(f.x);
+                const y = Math.round(f.y);
+
+                R(go, '#ffffff', x - 1, y - 2, 1, 1); R(go, '#ffffff', x + 1, y - 2, 1, 1);
+                R(go, '#ffffff', x - 1, y + 1, 1, 1); R(go, '#ffffff', x + 1, y + 1, 1, 1);
+            }
             else if (f.k === 'bite')
             {
                 const sz = f.big ? 6 : 4;
@@ -1945,6 +2191,17 @@ export class Game extends Scene
         for (let i = this.pi; i < this.pool.length; i++) this.pool[i].setVisible(false);
 
         this.drawFloats();
+    }
+
+    // 파이어업 작은 불꽃 (5×5, 끝이 좌우로 흔들림). (x, y) = 왼쪽 위. 외곽선은 같은 계열의 진한 밤색
+    drawFlame (g, x, y, t)
+    {
+        const rows = Math.floor(t * 8) % 2
+            ? [ '..o..', '.oro.', 'oryro', 'orYro', '.ooo.' ]
+            : [ '...o.', '.oro.', 'oryro', 'orYro', '.ooo.' ];
+        const col = { o: '#8a2412', r: '#ff5a2a', y: '#ffb13b', Y: '#ffe066' };
+
+        rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (col[row[i]]) this.rect(g, col[row[i]], x + i, y + j, 1, 1); });
     }
 
     // 딜러 합체 연출 (약 0.7초): ① 합쳐지는 딜러들이 결과 칸으로 미끄러져 모이고 ② 결과 칸이 번쩍 빛난다.
@@ -2572,6 +2829,7 @@ export class Game extends Scene
     // 스킬 카드 3장 중 하나 고르기 (v4 openCards). free = 대각성 보상(슈퍼푸드 안 씀)
     openCards (free)
     {
+        this.stopAutoSpin('스킬 카드를 골라요');
         const S = this.S;
 
         initSound(this);
@@ -2762,6 +3020,7 @@ export class Game extends Scene
     // 스킬 칸이 가득 찼을 때 바꿀 칸 고르기 (v4 openReplace)
     openReplace (k, lv)
     {
+        this.stopAutoSpin('스킬 칸이 다 찼어요');
         const S = this.S;
         const was = S.paused;
         const K = SK[k];
@@ -2792,6 +3051,7 @@ export class Game extends Scene
     // 마지막 웨이브를 깼을 때: "정산하기 / 계속 버티기"
     openEndlessChoice ()
     {
+        this.stopAutoSpin('계속 버틸지 골라요');
         if (this.modal) { this.modal.destroy(); this.modal = null; }
         sfx.lvl();
 
@@ -2845,6 +3105,7 @@ export class Game extends Scene
     // 모프 슬롯·도감에서 돌아올 때도 다시 부른다(again = true면 소리 없이)
     showEnd (r, again)
     {
+        this.stopAutoSpin(null);
         if (this.modal) { this.modal.destroy(); this.modal = null; }
         this.lastEnd = r;
 
@@ -2989,6 +3250,7 @@ export class Game extends Scene
     // 정산의 [다시 하기]: 출발 준비가 열렸으면 둥지에서처럼 준비 창을 거쳐 같은 스테이지를 다시 시작
     restart ()
     {
+        this.stopAutoSpin(null);
         const go = (prep) =>
         {
             this.closeModal();
