@@ -15,7 +15,7 @@ import { openManual } from './manualScreen';
 import { startEggBonus, openEggSummary } from './eggScreen';
 import { EGG, retriggerSpins } from '../slot/eggLogic';
 import { openPrep, prepCost } from './prepScreen';
-import { blockedTap } from './uiKit';
+import { blockedTap, fs, sceneH, tapSize, isSmall } from './uiKit';
 import { buffChip } from './feedScreen';
 import { buffList, groupBuffs, buffDesc, BUFF } from '../feed/feedLogic';
 import { maxSkillSlots } from '../slot/upgradeLogic';
@@ -34,16 +34,21 @@ import { josa } from '../josa';
 // 전투 규칙은 battle/battle.js, 이 파일은 화면 그리기와 터치 처리를 맡는다.
 
 // ---------- 화면 배치 (높이 720 기준 픽셀) ----------
-// 높이는 늘 720이고, 가로(W)는 폰 화면 비율에 따라 1280~1680 사이로 늘어난다(main.js, screen.js).
+// 높이는 보통 720이고, 가로(W)는 폰 화면 비율에 따라 1280~1680 사이로 늘어난다(main.js, screen.js).
+// 태블릿(4:3)처럼 16:9보다 좁으면 가로 1280에 높이가 960까지 늘어나고, 늘어난 높이는 양쪽 판이 길어져서 채운다.
 // 왼쪽 슬롯 캐비닛은 가로와 상관없이 고정이고, 늘어난 가로는 오른쪽 전장이 받는다.
-const H = 720;
+// 폰처럼 작은 화면(SMALL, uiKit isSmall)에서는 글씨가 커지므로 캐비닛을 v4 크기(SLOT_K 1)로 키우고,
+// 위·아래 막대와 버튼을 손가락 크기(tapSize)로 키운다. 큰 화면(PC)의 배치는 예전 그대로.
+let SMALL = false;
+let TAP = 0; // 손가락으로 누르기 쉬운 최소 크기 (게임 좌표)
 // 슬롯 캐비닛은 v4(500px)의 3/4 폭. 릴·심볼·레버도 같은 비율(SLOT_K)로 줄인다.
-const SLOT_K = 0.75;
-const LEFT = { x: 6, y: 58, w: Math.round(500 * SLOT_K), h: 656 };
-const BAR_H = 66;
-const AUTO_W = 100; // 자동 스킬 버튼 폭
+let SLOT_K = 0.75;
+let TOP_H = 46;
+let LEFT = { x: 6, y: 58, w: Math.round(500 * SLOT_K), h: 656 };
+let BAR_H = 66;
+let AUTO_W = 100; // 자동 스킬 버튼 폭
 const QUIT_W = 190; // 무한 모드 [그만하기 · 정산] 버튼 (손가락으로 누르기 쉽게)
-const QUIT_H = 56;
+let QUIT_H = 56;
 // 벌레 특수 능력 표시(enemies.json mark): 전장 픽셀로 그리는 작은 기호. '#' = 칠하는 칸
 const MARK = {
     armor: { c: '#c8ccd6', r: [ '###', '###', '.#.' ] }, // 방패
@@ -56,29 +61,47 @@ const MARK = {
     web: { c: '#f2f2f2', r: [ '#.#.#', '.###.', '##.##', '.###.', '#.#.#' ] } // 거미줄
 };
 
-const S = Math.round(96 * SLOT_K); // 심볼 한 칸 높이
-const SYM_H = S; // (전투 상태도 S라고 부르는 곳에서 쓰는 같은 값)
-const REEL_W = Math.round(80 * SLOT_K);
+let S, SYM_H, REEL_W, REELS_W, WIN_W, WIN_H, LEVER_W, MACH_W, MACH_X, BULB_Y, MARQ_Y, WIN_Y, REEL_X, REEL_Y, OUT_Y, SPIN_Y, SPIN_H;
 const REEL_GAP = 2;
-const REELS_W = SLOT.reels * REEL_W + (SLOT.reels - 1) * REEL_GAP;
 const WIN_PAD = 7; // 릴 창 테두리 + 안쪽 여백
-const WIN_W = REELS_W + 2 * WIN_PAD;
-const WIN_H = S * SLOT.rows + 2 * WIN_PAD;
-const LEVER_W = Math.round(30 * SLOT_K);
 const LEVER_GAP = 6;
-const MACH_W = WIN_W + LEVER_GAP + LEVER_W;
-const MACH_X = LEFT.x + Math.round((LEFT.w - MACH_W) / 2);
-const BULB_Y = LEFT.y + 20; // 위쪽 여백을 줄여 슬롯을 위로
-const MARQ_Y = BULB_Y + 18;
-const WIN_Y = MARQ_Y + 36;
-const REEL_X = MACH_X + WIN_PAD;
-const REEL_Y = WIN_Y + WIN_PAD;
-const OUT_Y = WIN_Y + WIN_H + 10;
-const SPIN_Y = OUT_Y + 72;
-const SPIN_H = 60; // 폰에서도 누르기 쉬운 높이
 const SYM_FONT = 14; // 심볼 이름 글자 (폰에서도 읽히게 줄이지 않음)
-const AUTOSPIN_W = 112; // [자동] 돌리기 버튼 폭 (돌리기 버튼 오른쪽)
+let AUTOSPIN_W = 112; // [자동] 돌리기 버튼 폭 (돌리기 버튼 오른쪽)
 const AUTOSPIN_GAP = 8; // [돌리기]와 [자동] 사이
+
+// 화면 크기에 따라 캐비닛·막대 크기를 정한다 (씬을 만들 때 한 번, 높이가 바뀌면 캐비닛 높이만 다시)
+// small = 폰처럼 작은 화면, tap = 손가락 최소 크기(게임 좌표), h = 게임 높이
+function setMetrics (small, tap, h, w)
+{
+    SMALL = small;
+    TAP = tap;
+    // 캐비닛을 키우는 건 가로가 넉넉한 폰(20:9)만. 태블릿(가로 1280)은 전장·아래 막대 자리가 모자라서 그대로
+    SLOT_K = small && w >= 1500 ? 1 : 0.75;
+    TOP_H = small ? Math.max(46, tap + 10) : 46;
+    LEFT = { x: 6, y: 6 + TOP_H + 6, w: Math.round(500 * SLOT_K), h: h - TOP_H - 18 };
+    BAR_H = small ? Math.max(66, tap + 14) : 66;
+    QUIT_H = Math.max(56, tap);
+    S = Math.round(96 * SLOT_K); // 심볼 한 칸 높이
+    SYM_H = S; // (전투 상태도 S라고 부르는 곳에서 쓰는 같은 값)
+    REEL_W = Math.round(80 * SLOT_K);
+    REELS_W = SLOT.reels * REEL_W + (SLOT.reels - 1) * REEL_GAP;
+    WIN_W = REELS_W + 2 * WIN_PAD;
+    WIN_H = S * SLOT.rows + 2 * WIN_PAD;
+    LEVER_W = Math.round(30 * SLOT_K);
+    MACH_W = WIN_W + LEVER_GAP + LEVER_W;
+    MACH_X = LEFT.x + Math.round((LEFT.w - MACH_W) / 2);
+    BULB_Y = LEFT.y + 20; // 위쪽 여백을 줄여 슬롯을 위로
+    MARQ_Y = BULB_Y + 18;
+    WIN_Y = MARQ_Y + 36;
+    REEL_X = MACH_X + WIN_PAD;
+    REEL_Y = WIN_Y + WIN_PAD;
+    OUT_Y = WIN_Y + WIN_H + 10;
+    SPIN_H = small ? Math.max(60, tap) : 60; // 폰에서도 누르기 쉬운 높이
+    SPIN_Y = OUT_Y + (small ? 62 : 72);
+    AUTOSPIN_W = small ? 130 : 112;
+}
+
+setMetrics(false, 0, 720, 1280);
 
 // 전장: v4의 224×126 전장을 확대해서 보여 준다. 전장 그림은 화면 밖(FX0) 자리에 그리고 전용 카메라로 비춘다.
 // 전장의 크기(224×126)는 규칙이라 그대로 두고, 화면이 넓어지면 확대 배율(Z)만 커진다.
@@ -86,23 +109,23 @@ const FX0 = 4000;
 const GY = 66;
 
 // 화면 가로 W에 맞춘 배치. 가로가 바뀌면(전체 화면 켜기·화면 돌리기) 다시 계산해서 relayout()으로 옮긴다.
-function computeLayout (W)
+function computeLayout (W, synH = 46)
 {
-    const TOP = { x: 6, y: 6, w: W - 12, h: 46 };
+    const TOP = { x: 6, y: 6, w: W - 12, h: TOP_H };
     const rx = LEFT.x + LEFT.w + 6;
-    const RIGHT = { x: rx, y: 58, w: W - 6 - rx, h: 656 };
+    const RIGHT = { x: rx, y: LEFT.y, w: W - 6 - rx, h: LEFT.h };
     const FIELD_H = RIGHT.h - BAR_H - 6;
-    const SYN_H = 46; // 전장 아래 시너지 칩 한 줄 자리
+    const SYN_H = synH; // 전장 아래 시너지 칩 한 줄 자리
     const SW = Math.min(RIGHT.w - 24, Math.round((FIELD_H - 24 - SYN_H) * 16 / 9));
     const SH = Math.round(SW * FH / FW);
 
     return {
-        W, TOP, RIGHT, FIELD_H, SW, SH,
+        W, H: LEFT.y + LEFT.h + 6, TOP, RIGHT, FIELD_H, SW, SH,
         SX: RIGHT.x + Math.round((RIGHT.w - SW) / 2),
         SY: RIGHT.y + Math.round((FIELD_H - SYN_H - SH) / 2),
         Z: SW / FW,
         BAR_Y: RIGHT.y + FIELD_H + 6,
-        XP_R: TOP.w - 410 // 크레 레벨 글자·경험치 막대의 오른쪽 끝 (상단 버튼 줄 왼쪽)
+        XP_R: TOP.w - 410 // 크레 레벨 글자·경험치 막대의 오른쪽 끝 (상단 버튼 줄 왼쪽, 버튼을 놓을 때 다시 정함)
     };
 }
 
@@ -206,7 +229,10 @@ export class Game extends Scene
         this.jackpotOn = false;
         this.modal = null;
         this.endArm = false;
-        this.L = computeLayout(this.scale.width);
+        setMetrics(isSmall(this), tapSize(this), sceneH(this), this.scale.width);
+        AUTO_W = Math.max(100, this.textW('자동 스킬 끔', 13) + 20);
+        this.synH = SMALL ? fs(this, 12) + fs(this, 10) + 24 : 46; // 시너지 칩 줄 높이 (칩 + 위아래 여백)
+        this.L = computeLayout(this.scale.width, this.synH);
 
         this.battle = new Battle({
             banner: (t) => this.showBanner(t),
@@ -237,7 +263,7 @@ export class Game extends Scene
         const reelCam = this.cameras.add(REEL_X, REEL_Y, REELS_W, S * SLOT.rows).setScroll(REEL_X, REEL_Y);
 
         this.fieldCam = this.cameras.add(this.L.SX, this.L.SY, this.L.SW, this.L.SH).setZoom(this.L.Z).centerOn(FX0 + FW / 2, FH / 2);
-        const fxCam = this.cameras.add(0, 0, this.L.W, H);
+        const fxCam = this.cameras.add(0, 0, this.L.W, this.L.H);
 
         this.fxCam = fxCam;
         const top = [ this.over, this.fx, this.modalLayer ];
@@ -259,11 +285,10 @@ export class Game extends Scene
         this.buildFx();
 
         // 화면 가로가 바뀌면(전체 화면 켜고 끄기, 화면 돌리기) 판은 그대로 두고 배치만 옮긴다
-        const onResize = (size) => this.relayout(size.width);
+        const onResize = (size) => this.relayout(size.width, size.height);
 
         this.scale.on('resize', onResize);
         this.events.once('shutdown', () => this.scale.off('resize', onResize));
-        if (this.scale.width !== this.L.W) this.relayout(this.scale.width);
 
         // 판 도중 페이지를 떠나면(새로고침·창 닫기·다른 앱으로 전환) 지금까지의 판 기록을 저장해 둔다.
         // 다음에 켜면 그 기록으로 정산한다(battle.js saveLeftRun·settleLeftRun). 첫 웨이브 전이면 아무것도 쓰지 않은 채로 남는다
@@ -381,7 +406,7 @@ export class Game extends Scene
     {
         const t = this.add.text(x, y, str, {
             fontFamily: opts.big ? FONT_BIG : FONT,
-            fontSize: `${size}px`,
+            fontSize: `${fs(this, size)}px`,
             color,
             align: opts.align || 'left',
             shadow: { offsetX: opts.shadow ?? 2, offsetY: opts.shadow ?? 2, color: '#000', fill: true },
@@ -391,6 +416,17 @@ export class Game extends Scene
         layer.add(t);
 
         return t;
+    }
+
+    // 글자 폭 재기 (버튼 폭을 글자에 맞출 때). size는 text()와 같은 기준 크기
+    textW (str, size, big = false)
+    {
+        const t = this.add.text(0, 0, str, { fontFamily: big ? FONT_BIG : FONT, fontSize: `${fs(this, size)}px` });
+        const w = Math.ceil(t.width);
+
+        t.destroy();
+
+        return w;
     }
 
     // v4의 .px 판: 검은 테두리 + 나무 테두리 두 겹 + 모서리 깎기
@@ -420,7 +456,7 @@ export class Game extends Scene
         const c = this.add.container(x, y);
         const g = this.add.graphics();
         const t = this.add.text(w / 2, h / 2, label, {
-            fontFamily: FONT, fontSize: `${style.size || 15}px`, color: style.color || C.ink, align: 'center'
+            fontFamily: FONT, fontSize: `${fs(this, style.size || 15)}px`, color: style.color || C.ink, align: 'center'
         }).setOrigin(0.5);
         let enabled = true;
         let why = null; // 흐릴 때 눌러서 보여 줄 이유 (setEnabled(false, 이유))
@@ -468,6 +504,7 @@ export class Game extends Scene
 
         return {
             c,
+            t,
             setEnabled: (v, reason = null) => { why = v ? null : reason; if (enabled !== v) { enabled = v; draw(); } },
             setLabel: (s) => { if (t.text !== s) t.setText(s); },
             // 손가락·마우스 없이 누르기 (키보드 단축키용): 눌렀을 때와 똑같이 흐리면 이유를 띄우고, 아니면 실행 + 잠깐 눌린 모양
@@ -501,7 +538,8 @@ export class Game extends Scene
 
         const cy = this.L.TOP.y + this.L.TOP.h / 2;
 
-        this.text(this.ui, this.L.TOP.x + 18, cy, '크레 슬롯 디펜스', 20, C.amb, { big: true }).setOrigin(0, 0.5);
+        // 폰에서는 글씨가 커져서 제목을 빼고 자원·버튼만 (제목은 타이틀·둥지 화면에 있음)
+        if (!SMALL) this.text(this.ui, this.L.TOP.x + 18, cy, '크레 슬롯 디펜스', 20, C.amb, { big: true }).setOrigin(0, 0.5);
 
         // 자원: 이름(흰색) 또는 아이콘(2배, art/uiArt.js) + 값(황동색). 골드·둥지 체력·슈퍼푸드는 아이콘이 이름 자리를 씀(자리는 그대로)
         const res = (x, label, icon) =>
@@ -513,33 +551,65 @@ export class Game extends Scene
             return this.text(this.ui, x + (icon ? l.displayWidth : l.width) + 6, cy, '', 15, C.amb, { shadow: 0 }).setOrigin(0, 0.5);
         };
 
-        this.goldText = res(this.L.TOP.x + 190, '골드', 'cur-gold');
-        this.nestText = res(this.L.TOP.x + 280, '둥지', 'cur-nestHp');
-        this.dlText = res(this.L.TOP.x + 385, '진형');
-        this.sfText = res(this.L.TOP.x + 465, '슈퍼푸드', 'cur-sf');
-        this.waveText = res(this.L.TOP.x + 585, '웨이브');
+        // 자원 자리: 큰 화면은 예전 자리 그대로, 작은 화면은 실제 글자 폭(가장 긴 값 기준)만큼 차례로 띄운다
+        let rx = [ 190, 280, 385, 465, 585 ];
 
-        // 크레 레벨·경험치 막대
-        this.profText = this.text(this.ui, this.L.TOP.x + this.L.XP_R, this.L.TOP.y + 17, '', 13, C.ink, { shadow: 0 }).setOrigin(1, 0.5);
+        if (SMALL)
+        {
+            let x = 18;
+
+            rx = [ [ 32, '99999' ], [ 32, '100 +99' ], [ this.textW('진형', 15), '9/9' ], [ 32, '99' ], [ this.textW('웨이브', 15), '20/20' ] ].map(([ lw, v ]) =>
+            {
+                const at = x;
+
+                x += lw + 6 + this.textW(v, 15) + 14;
+
+                return at;
+            });
+        }
+
+        this.goldText = res(this.L.TOP.x + rx[0], '골드', 'cur-gold');
+        this.nestText = res(this.L.TOP.x + rx[1], '둥지', 'cur-nestHp');
+        this.dlText = res(this.L.TOP.x + rx[2], '진형');
+        this.sfText = res(this.L.TOP.x + rx[3], '슈퍼푸드', 'cur-sf');
+        this.waveText = res(this.L.TOP.x + rx[4], '웨이브');
+
+        // 크레 레벨·경험치 막대 (글자는 위 바의 위쪽, 막대는 아래쪽)
+        const th = this.L.TOP.h;
+
+        this.xpY = this.L.TOP.y + (SMALL ? Math.round(th * 0.66) : 28); // 경험치 막대 위쪽 끝
+        this.profText = this.text(this.ui, this.L.TOP.x + this.L.XP_R, this.L.TOP.y + (SMALL ? Math.round(th * 0.34) : 17), '', 13, C.ink, { shadow: 0 }).setOrigin(1, 0.5);
         this.xpG = this.add.graphics();
         this.ui.add(this.xpG);
-        this.xpIcon = this.add.image(0, this.L.TOP.y + 33, 'cur-exp').setOrigin(1, 0.5); // 경험치 막대 왼쪽 (글자 아래)
+        this.xpIcon = this.add.image(0, this.xpY + 5, 'cur-exp').setOrigin(1, 0.5); // 경험치 막대 왼쪽 (글자 아래)
         this.ui.add(this.xpIcon);
 
-        // 버튼 줄 (오른쪽부터): 판 끝내기 · 전체 화면 · 소리 · 설명서 · 도감. 높이 36(폰 터치)
+        // 버튼 줄 (오른쪽부터): 판 끝내기 · 전체 화면 · 소리 · 설명서 · 도감. 높이 36(폰은 손가락 크기 TAP)
+        // 폭은 글자가 들어가는 만큼 (폰에서 글씨가 커져도 버튼 밖으로 넘치지 않게)
         const by = this.L.TOP.y + 5;
-        const bh = 36;
+        const bh = SMALL ? TAP : 36;
+        const bw = (w, label) => Math.max(w, this.textW(label, 13) + 20);
 
-        this.endBtn = this.button(0, by, 88, bh, '판 끝내기', () => this.endPress(), { size: 13 });
-        this.fullBtn = this.button(0, by, 88, bh, '전체 화면', () => this.toggleFull(), { size: 13, up: true });
-        this.muteBtn = this.button(0, by, 72, bh, '소리 켬', () =>
+        this.topBtns = [];
+        const top = (w, label, fn, style) =>
+        {
+            const b = this.button(0, by, bw(w, label), bh, label, fn, { size: 13, ...style });
+
+            this.topBtns.push([ b, bw(w, label) ]);
+
+            return b;
+        };
+
+        this.endBtn = top(88, '판 끝내기', () => this.endPress());
+        this.fullBtn = top(88, '전체 화면', () => this.toggleFull(), { up: true });
+        this.muteBtn = top(72, '소리 켬', () =>
         {
             initSound(this);
             setMuted(!isMuted());
             this.muteBtn.setLabel(isMuted() ? '소리 끔' : '소리 켬');
-        }, { size: 13 });
-        this.manualBtn = this.button(0, by, 72, bh, '설명서', () => { initSound(this); if (!this.modal) openManual(this); }, { size: 13, bg: 0x2f4a3a });
-        this.dexBtn = this.button(0, by, 60, bh, '도감', () => { initSound(this); if (!this.modal) openDex(this); }, { size: 13, bg: 0x2f4a3a });
+        });
+        this.manualBtn = top(72, '설명서', () => { initSound(this); if (!this.modal) openManual(this); }, { bg: 0x2f4a3a });
+        this.dexBtn = top(60, '도감', () => { initSound(this); if (!this.modal) openDex(this); }, { bg: 0x2f4a3a });
         this.placeTopButtons();
     }
 
@@ -548,13 +618,15 @@ export class Game extends Scene
     {
         let bx = this.L.TOP.x + this.L.TOP.w - 9;
 
-        for (const [ b, w ] of [ [ this.endBtn, 88 ], [ this.fullBtn, 88 ], [ this.muteBtn, 72 ], [ this.manualBtn, 72 ], [ this.dexBtn, 60 ] ])
+        for (const [ b, w ] of this.topBtns)
         {
             bx -= w;
             b.c.x = bx;
             bx -= 4;
         }
 
+        // 레벨 글자·경험치 막대는 버튼 줄 왼쪽에 (큰 화면은 예전 자리 그대로)
+        if (SMALL) this.L.XP_R = bx - 16 - this.L.TOP.x;
         this.profText.x = this.L.TOP.x + this.L.XP_R;
         this.xpIcon.x = this.L.TOP.x + this.L.XP_R - 106;
         this.xpShown = null; // 경험치 막대도 새 자리에 다시 그리기
@@ -619,7 +691,10 @@ export class Game extends Scene
 
         const mq1 = this.text(this.ui, 0, MARQ_Y + 13, '파충류 슬롯', 20, C.cream, { big: true }).setOrigin(0, 0.5);
         const mq2 = this.text(this.ui, 0, MARQ_Y + 14, '20라인 · 크레 와일드 · 알 보너스', 12, '#ffe2a8b0', { shadow: 0 }).setOrigin(0, 0.5);
-        const mqX = Math.round(mid - (mq1.width + 8 + mq2.width) / 2);
+
+        // 폰에서는 글씨가 커져 한 줄에 안 들어가면 작은 설명(장식 문구)을 뺀다
+        if (mq1.width + 8 + mq2.width > LEFT.w - 24) mq2.setVisible(false).setText('');
+        const mqX = Math.round(mid - (mq1.width + (mq2.width ? 8 + mq2.width : 0)) / 2);
 
         mq1.x = mqX;
         mq2.x = mqX + mq1.width + 8;
@@ -643,8 +718,8 @@ export class Game extends Scene
         zone.on('pointerdown', () => this.pull());
         this.ui.add(zone);
 
-        // 결과 문구
-        this.out = this.text(this.ui, mid, OUT_Y + 31, '레버를 당겨요. 왼쪽부터 같은 계열 3개가 이어지면 소환!', 15, C.cream, {
+        // 결과 문구 (돌리기 버튼 위 칸의 가운데)
+        this.out = this.text(this.ui, mid, Math.round((OUT_Y + SPIN_Y) / 2) - 3, '레버를 당겨요. 왼쪽부터 같은 계열 3개가 이어지면 소환!', 15, C.cream, {
             align: 'center', wrap: LEFT.w - 30, shadow: 1
         }).setOrigin(0.5);
 
@@ -666,10 +741,10 @@ export class Game extends Scene
         this.costNote = this.text(this.ui, MACH_X + MACH_W / 2, SPIN_Y + SPIN_H + 8, '', 12, C.mut, { align: 'center', shadow: 0 }).setOrigin(0.5, 0);
 
         // 키보드가 있는 PC에서만 버튼 오른쪽 아래에 작게 "Space" (스페이스바로도 돌릴 수 있다는 표시)
-        if (this.sys.game.device.os.desktop)
+        if (this.sys.game.device.os.desktop && !SMALL)
         {
             this.spinBtn.c.add(this.add.text(spinW - 10, SPIN_H - 7, 'Space', {
-                fontFamily: FONT, fontSize: '11px', color: '#3a1d00', backgroundColor: '#ffffff55', padding: { x: 4, y: 1 }
+                fontFamily: FONT, fontSize: `${fs(this, 11)}px`, color: '#3a1d00', backgroundColor: '#ffffff55', padding: { x: 4, y: 1 }
             }).setOrigin(1, 1).setAlpha(0.8));
         }
     }
@@ -884,8 +959,8 @@ export class Game extends Scene
             const c = this.add.container(x, y);
             const bg = this.add.graphics();
             const icon = this.add.image(size / 2, size / 2 - 1, '__DEFAULT').setScale(2);
-            const lv = this.add.text(size - 3, 1, '', { fontFamily: FONT, fontSize: '10px', color: C.amb, shadow: { offsetX: 1, offsetY: 1, color: '#000', fill: true } }).setOrigin(1, 0);
-            const nm = this.add.text(size / 2, size - 1, '', { fontFamily: FONT, fontSize: '10px', color: C.ink, shadow: { offsetX: 1, offsetY: 1, color: '#000', fill: true } }).setOrigin(0.5, 1);
+            const lv = this.add.text(size - 3, 1, '', { fontFamily: FONT, fontSize: `${fs(this, 10)}px`, color: C.amb, shadow: { offsetX: 1, offsetY: 1, color: '#000', fill: true } }).setOrigin(1, 0);
+            const nm = this.add.text(size / 2, size - 1, '', { fontFamily: FONT, fontSize: `${fs(this, 10)}px`, color: C.ink, shadow: { offsetX: 1, offsetY: 1, color: '#000', fill: true } }).setOrigin(0.5, 1);
             const mask = this.add.graphics();
             const shine = this.add.rectangle(3, 3, size - 6, size - 6, 0xffffff).setOrigin(0).setAlpha(0); // 자동으로 썼을 때 반짝
             const hit = this.add.zone(0, 0, size, size).setOrigin(0).setInteractive();
@@ -893,18 +968,23 @@ export class Game extends Scene
             hit.on('pointerdown', () => { if (!this.S.paused) this.battle.cast(i); }); // 멈춤 중에는 스킬을 못 씀
             c.add([ bg, icon, lv, nm, mask, shine, hit ]);
             this.ui.add(c);
-            this.skSlots.push({ bg, icon, lv, nm, mask, shine, size, ready: null });
+            this.skSlots.push({ c, bg, icon, lv, nm, mask, shine, size, ready: null });
         }
 
         // 스킬 자동 사용 토글 (배속 버튼 왼쪽, 자리는 placeBarButtons). 켜짐/꺼짐은 저장해서 다음 판에도 이어진다
         this.autoGlow = this.add.graphics();
         this.autoGlow.lineStyle(3, 0xfff3b0).strokeRect(-2, -2, AUTO_W + 4, size + 4).setPosition(0, y);
         this.autoBtn = this.button(0, y, AUTO_W, size, '', () => this.toggleAuto(), { size: 13 });
+        this.autoBtn.t.setWordWrapWidth(AUTO_W - 12, true).setAlign('center');
         this.ui.add(this.autoGlow);
         this.showAuto();
 
-        this.pauseBtn = this.button(0, y, 70, size, '멈춤', () => this.setPause(!this.userPaused), { size: 13 });
-        this.spdBtn = this.button(0, y, 56, size, '×1', () =>
+        // 폭은 글자가 들어가는 만큼 (폰에서 글씨가 커져도 넘치지 않게)
+        const bw = (w, label) => Math.max(w, this.textW(label, 13) + 20);
+
+        this.barW = { pause: bw(70, '멈춤'), spd: bw(56, '×3'), wave: bw(150, '다음 · 30초'), card: bw(120, '스킬 카드 무료 1') };
+        this.pauseBtn = this.button(0, y, this.barW.pause, size, '멈춤', () => this.setPause(!this.userPaused), { size: 13 });
+        this.spdBtn = this.button(0, y, this.barW.spd, size, '×1', () =>
         {
             const sp = BATTLE.speeds;
             const S = this.S;
@@ -912,10 +992,10 @@ export class Game extends Scene
             S.speed = sp[(sp.indexOf(S.speed) + 1) % sp.length];
             this.spdBtn.setLabel('×' + S.speed);
         }, { size: 13 });
-        this.waveBtn = this.button(0, y, 150, size, '첫 웨이브', () => this.battle.startWave(), {
+        this.waveBtn = this.button(0, y, this.barW.wave, size, '첫 웨이브', () => this.battle.startWave(), {
             size: 13, color: '#2a1700', bg: 0xffc04a
         });
-        this.cardBtn = this.button(0, y, 120, size, '스킬 카드', () => this.openCards(false), { size: 13, bg: 0x7a2e5a });
+        this.cardBtn = this.button(0, y, this.barW.card, size, '스킬 카드', () => this.openCards(false), { size: 13, bg: 0x7a2e5a });
         this.placeBarButtons();
     }
 
@@ -942,13 +1022,14 @@ export class Game extends Scene
         if (!this.userPaused) return;
 
         const W = this.L.W;
+        const H = this.L.H;
         const c = this.add.container(0, 0);
         // 덮개는 화면보다 넉넉히: 멈춘 채 화면 가로가 바뀌어도 빈틈이 안 생기게 (뒤 화면 터치도 막음)
-        const back = this.add.rectangle(-2000, 0, W + 4000, H, 0x000000, 0.65).setOrigin(0).setInteractive();
+        const back = this.add.rectangle(-2000, -2000, W + 4000, H + 4000, 0x000000, 0.65).setOrigin(0).setInteractive();
 
         c.add(back);
         this.text(c, W / 2, H / 2 - 70, '일시정지', 56, C.amb, { big: true, shadow: 4 }).setOrigin(0.5);
-        this.button(Math.round(W / 2 - 130), H / 2 + 10, 260, 76, '계속하기', () => this.setPause(false), {
+        this.button(Math.round(W / 2 - 130), H / 2 + 10, 260, tapSize(this, 76), '계속하기', () => this.setPause(false), {
             parent: c, size: 24, color: '#3a1d00', grad: SPIN_GRAD
         });
         this.modalLayer.add(c);
@@ -994,13 +1075,15 @@ export class Game extends Scene
     {
         const r = this.L.RIGHT.x + this.L.RIGHT.w - 14;
 
-        // 오른쪽부터: 멈춤 · 배속 · 자동 스킬 · 웨이브 · 스킬 카드
-        this.pauseBtn.c.x = r - 70;
-        this.spdBtn.c.x = r - 132;
-        this.autoBtn.c.x = r - 138 - AUTO_W;
+        // 오른쪽부터: 멈춤 · 배속 · 자동 스킬 · 웨이브 · 스킬 카드 (사이 6)
+        const W = this.barW;
+
+        this.pauseBtn.c.x = r - W.pause;
+        this.spdBtn.c.x = this.pauseBtn.c.x - 6 - W.spd;
+        this.autoBtn.c.x = this.spdBtn.c.x - 6 - AUTO_W;
         this.autoGlow.x = this.autoBtn.c.x;
-        this.waveBtn.c.x = r - 294 - AUTO_W;
-        this.cardBtn.c.x = r - 420 - AUTO_W;
+        this.waveBtn.c.x = this.autoBtn.c.x - 6 - W.wave;
+        this.cardBtn.c.x = this.waveBtn.c.x - 6 - W.card;
     }
 
     // 이번 판 먹이 버프: 전장 오른쪽 위에 [아이콘 | 설명] 칩을 세로로. 누르면 설명 알림
@@ -1041,14 +1124,26 @@ export class Game extends Scene
         this.quitBtn.c.setPosition(L.SX + L.SW - 10 - QUIT_W, L.SY + L.SH - 10 - QUIT_H);
     }
 
-    // 화면 가로가 바뀌었을 때: 판·릴·전투 상태는 그대로 두고, 가로에 따라 달라지는 것만 옮긴다
-    relayout (W)
+    // 화면 크기가 바뀌었을 때: 판·릴·전투 상태는 그대로 두고, 크기에 따라 달라지는 것만 옮긴다
+    // (가로가 바뀌면 전장이 넓어지고, 태블릿처럼 높이가 바뀌면 양쪽 판이 길어진다. 글씨 크기는 판을 시작할 때 정한 그대로)
+    relayout (W, Hh = this.L.H)
     {
         W = Math.round(W);
-        if (!this.L || W === this.L.W) return;
+        Hh = Math.round(Hh);
+        if (!this.L || (W === this.L.W && Hh === this.L.H)) return;
 
         const dx = W - this.L.W;
-        const L = this.L = computeLayout(W);
+        const dy = Hh - this.L.H;
+
+        if (dy)
+        {
+            LEFT.h = Hh - TOP_H - 18;
+            this.cabFs = null; // 캐비닛 판을 새 높이로 다시 그리기
+            this.setCabFs(this.S.fs > 0 || !!this.S.egg);
+            this.cabFlash.setSize(LEFT.w, LEFT.h);
+        }
+
+        const L = this.L = computeLayout(W, this.synH);
 
         // 상단 바
         this.topG.clear();
@@ -1073,14 +1168,21 @@ export class Game extends Scene
         this.placeBarButtons();
 
         // 카메라·효과
-        this.cameras.main.setSize(W, H);
-        this.fxCam.setSize(W, H);
-        this.flashRect.setSize(W, H);
-        this.jkText.x = W / 2;
+        this.cameras.main.setSize(W, Hh);
+        this.fxCam.setSize(W, Hh);
+        this.flashRect.setSize(W, Hh);
+        this.jkText.setPosition(W / 2, Hh * 0.4);
 
-        // 떠 있는 팝업·일시정지 덮개는 가운데로 (가로 변화의 절반만큼)
-        if (this.modal) this.modal.x += Math.round(dx / 2);
-        if (this.pauseUi) this.pauseUi.x += Math.round(dx / 2);
+        // 아래 막대의 스킬 칸·버튼 높이 자리
+        const by = L.BAR_Y + 7;
+
+        this.skSlots.forEach((sl) => { sl.c.y = by; });
+        for (const b of [ this.autoBtn, this.pauseBtn, this.spdBtn, this.waveBtn, this.cardBtn ]) b.c.y = by;
+        this.autoGlow.y = by;
+
+        // 떠 있는 팝업·일시정지 덮개는 가운데로 (크기 변화의 절반만큼)
+        if (this.modal) { this.modal.x += Math.round(dx / 2); this.modal.y += Math.round(dy / 2); }
+        if (this.pauseUi) { this.pauseUi.x += Math.round(dx / 2); this.pauseUi.y += Math.round(dy / 2); }
     }
 
     // ---------- 릴 ----------
@@ -1117,7 +1219,7 @@ export class Game extends Scene
         this.linesG = this.add.graphics();
         // 지금 보여 주는 당첨 줄 이름 (릴 위 가운데)
         this.lineLabel = this.add.text(REEL_X + REELS_W / 2, REEL_Y + 4, '', {
-            fontFamily: FONT, fontSize: '13px', color: '#ffffff', backgroundColor: '#000000c0', padding: { x: 6, y: 3 }
+            fontFamily: FONT, fontSize: `${fs(this, 13)}px`, color: '#ffffff', backgroundColor: '#000000c0', padding: { x: 6, y: 3 }
         }).setOrigin(0.5, 0).setVisible(false);
         this.reelLayer.add([ this.reachG, this.linesG, this.lineLabel ]);
         this.reach = -1;
@@ -1140,8 +1242,11 @@ export class Game extends Scene
         img.setScale(scale);
 
         const label = this.add.text(REEL_W / 2, y + S * 0.84, symbolLabel(k), {
-            fontFamily: FONT, fontSize: `${SYM_FONT}px`, color: '#2a1a0e'
+            fontFamily: FONT, fontSize: `${fs(this, SYM_FONT)}px`, color: '#2a1a0e'
         }).setOrigin(0.5);
+
+        // 폰에서 글씨가 커져 칸보다 긴 이름(귀뚜라미)은 가로만 살짝 좁힌다 (높이는 그대로라 읽힘)
+        if (label.width > REEL_W - 4) label.setScale((REEL_W - 4) / label.width, 1);
 
         return { k, bg, parts: [ bg, img, label ] };
     }
@@ -1499,27 +1604,33 @@ export class Game extends Scene
 
         const A = SLOT.autoSpin;
         const last = SV.autoSpinN || A.default;
-        const bw = 96;
+        const bw = Math.max(96, this.textW('100회', 18) + 24);
+        const bh = tapSize(this, 64);
         const gap = 10;
         const w = A.counts.length * (bw + gap) - gap + 56;
         const m = this.openModal(w, 250);
         const c = m.c;
+        let y = m.y + 28;
 
-        this.text(c, m.x + w / 2, m.y + 28, '자동 돌리기', 22, C.amb, { big: true }).setOrigin(0.5, 0);
-        this.text(c, m.x + w / 2, m.y + 62, '몇 번 돌릴까요? 무료 스핀은 따로 돌고 이어서 돌아요.\n골드 부족·칸 가득·알 보너스·스킬 카드가 뜨면 멈춰요.', 13, C.mut, { align: 'center', shadow: 0 }).setOrigin(0.5, 0);
+        y += this.text(c, m.x + w / 2, y, '자동 돌리기', 22, C.amb, { big: true }).setOrigin(0.5, 0).height + 8;
+        y += this.text(c, m.x + w / 2, y, '몇 번 돌릴까요? 무료 스핀은 따로 돌고 이어서 돌아요.\n골드 부족·칸 가득·알 보너스·스킬 카드가 뜨면 멈춰요.', 13, C.mut, { align: 'center', shadow: 0, wrap: w - 48 }).setOrigin(0.5, 0).height + 16;
 
         A.counts.forEach((n, i) =>
         {
             const on = n === last;
 
-            this.button(m.x + 28 + i * (bw + gap), m.y + 118, bw, 64, `${n}회`, () =>
+            this.button(m.x + 28 + i * (bw + gap), y, bw, bh, `${n}회`, () =>
             {
                 this.closeModal();
                 this.startAutoSpin(n);
             }, { parent: c, size: 18, color: on ? '#3a1d00' : C.ink, ...(on ? { grad: SPIN_GRAD } : { bg: 0x3b2c20 }) });
         });
+        y += bh + 12;
 
-        this.button(m.x + w / 2 - 70, m.y + 194, 140, 44, '취소', () => this.closeModal(), { parent: c, size: 15 });
+        const ch = tapSize(this, 44);
+
+        this.button(m.x + w / 2 - 70, y, 140, ch, '취소', () => this.closeModal(), { parent: c, size: 15 });
+        this.fitModal(m, y + ch + 24 - m.y);
     }
 
     startAutoSpin (n)
@@ -1645,7 +1756,10 @@ export class Game extends Scene
         // 가격이 오르는 이유를 짧게: 가격 = 기본 + 돌린 횟수 몫 + 웨이브 몫 (slot.json spinCost)
         const SC = SLOT.spinCost;
         const bySpin = Math.floor(S.spins / SC.addEvery) * SC.add;
-        const note = `가격 ${cost} = 기본 ${SC.base} + 돌린 횟수 ${bySpin} + 웨이브 ${cost - SC.base - bySpin}\n${SC.addEvery}번 돌릴 때마다 +${SC.add}, 웨이브마다 +${SC.perWave || 0} (상한 없음)`;
+        // 폰은 글씨가 커서 같은 뜻을 짧게 (캐비닛 폭 안에 두 줄)
+        const note = SMALL
+            ? `가격 ${cost} = 기본 ${SC.base} + ${bySpin} + ${cost - SC.base - bySpin}\n${SC.addEvery}번마다 +${SC.add} · 웨이브마다 +${SC.perWave || 0}`
+            : `가격 ${cost} = 기본 ${SC.base} + 돌린 횟수 ${bySpin} + 웨이브 ${cost - SC.base - bySpin}\n${SC.addEvery}번 돌릴 때마다 +${SC.add}, 웨이브마다 +${SC.perWave || 0} (상한 없음)`;
 
         if (this.costNote.text !== note) this.costNote.setText(note);
 
@@ -1660,9 +1774,9 @@ export class Game extends Scene
     // ---------- 연출 ----------
     buildFx ()
     {
-        this.flashRect = this.add.rectangle(0, 0, this.L.W, H, 0xffffff).setOrigin(0).setAlpha(0);
+        this.flashRect = this.add.rectangle(0, 0, this.L.W, this.L.H, 0xffffff).setOrigin(0).setAlpha(0);
         this.cabFlash = this.add.rectangle(LEFT.x, LEFT.y, LEFT.w, LEFT.h, 0xffffff).setOrigin(0).setAlpha(0).setBlendMode('ADD');
-        this.jkText = this.add.text(this.L.W / 2, H * 0.4, '', {
+        this.jkText = this.add.text(this.L.W / 2, this.L.H * 0.4, '', {
             fontFamily: FONT_BIG, fontSize: '100px', color: '#ffe066',
             stroke: '#000', strokeThickness: 6,
             shadow: { offsetX: 5, offsetY: 5, color: '#c2185b', fill: true, stroke: true }
@@ -1709,7 +1823,7 @@ export class Game extends Scene
 
                 t.setAlpha(along(p, [ [ 0, 0 ], [ 0.2, 1 ], [ 0.7, 1 ], [ 1, 0 ] ]));
                 t.setScale(along(p, [ [ 0, 0.3 ], [ 0.2, 1.15 ], [ 0.7, 1 ], [ 1, 1 ] ]));
-                t.y = H * 0.4 - along(p, [ [ 0, 0 ], [ 0.7, 0 ], [ 1, 0.2 ] ]) * t.height;
+                t.y = this.L.H * 0.4 - along(p, [ [ 0, 0 ], [ 0.7, 0 ], [ 1, 0.2 ] ]) * t.height;
             }
         });
 
@@ -2427,9 +2541,9 @@ export class Game extends Scene
         {
             this.xpShown = xp;
             this.xpG.clear();
-            this.xpG.fillStyle(C.bev).fillRect(this.L.TOP.x + this.L.XP_R - 104, this.L.TOP.y + 28, 104, 10);
-            this.xpG.fillStyle(0x000000).fillRect(this.L.TOP.x + this.L.XP_R - 102, this.L.TOP.y + 30, 100, 6);
-            this.xpG.fillStyle(0x9be36b).fillRect(this.L.TOP.x + this.L.XP_R - 102, this.L.TOP.y + 30, Math.round(100 * xp), 6);
+            this.xpG.fillStyle(C.bev).fillRect(this.L.TOP.x + this.L.XP_R - 104, this.xpY, 104, 10);
+            this.xpG.fillStyle(0x000000).fillRect(this.L.TOP.x + this.L.XP_R - 102, this.xpY + 2, 100, 6);
+            this.xpG.fillStyle(0x9be36b).fillRect(this.L.TOP.x + this.L.XP_R - 102, this.xpY + 2, Math.round(100 * xp), 6);
         }
 
         // 전장 위 글자
@@ -2502,15 +2616,22 @@ export class Game extends Scene
 
         row.removeAll(true);
 
-        const CH = 36;
+        // 칩 높이·글자 자리는 글씨 크기에 맞춘다 (폰에서는 글씨가 커서 칩도 커짐, 큰 화면은 예전 그대로 36)
+        const F1 = fs(this, 12);
+        const F2 = fs(this, 10);
+        const CH = Math.max(36, F1 + F2 + 10);
         const GAP = 6;
+        const IC = Math.round(CH * 0.72); // 아이콘 자리
+        const TX = IC + 8; // 글자 시작
         const maxW = this.L.SW;
         const label = (x) => `${x.label} ${x.pct ? x.count + '%' : x.on && x.count >= x.need ? x.count : x.count + '/' + x.need}`;
         const effect = (x) => (x.on ? x.text : '+1이면 ' + x.next);
 
         if (!list.length)
         {
-            row.add(this.add.text(0, 10, '시너지 없음 · 같은 계열 2마리, 같은 출신지 2종(뉴칼레도니아는 크레 포함)을 모으면 켜져요', { fontFamily: FONT, fontSize: '12px', color: C.mut }));
+            row.add(this.add.text(0, 10, '시너지 없음 · 같은 계열 2마리, 같은 출신지 2종(뉴칼레도니아는 크레 포함)을 모으면 켜져요', {
+                fontFamily: FONT, fontSize: `${fs(this, 12)}px`, color: C.mut, wordWrap: { width: maxW, useAdvancedWrap: true }
+            }));
 
             return;
         }
@@ -2519,18 +2640,18 @@ export class Game extends Scene
         // 가로가 모자라면 먼저 흐린 칩(하나만 더)부터 효과 줄을 빼고, 켜진 칩만으로도 모자라면 모두 뺀다
         const measure = (x, compact) =>
         {
-            const t1 = this.add.text(0, 0, label(x), { fontFamily: FONT, fontSize: '12px' });
+            const t1 = this.add.text(0, 0, label(x), { fontFamily: FONT, fontSize: `${fs(this, 12)}px` });
             const w1 = t1.width;
 
             t1.destroy();
-            if (compact) return 34 + w1 + 8;
+            if (compact) return TX + w1 + 8;
 
-            const t2 = this.add.text(0, 0, effect(x), { fontFamily: FONT, fontSize: '10px' });
+            const t2 = this.add.text(0, 0, effect(x), { fontFamily: FONT, fontSize: `${fs(this, 10)}px` });
             const w2 = t2.width;
 
             t2.destroy();
 
-            return 34 + Math.max(w1, w2) + 8;
+            return TX + Math.max(w1, w2) + 8;
         };
 
         const total = (ws) => ws.reduce((a, b) => a + b + GAP, 0) - GAP;
@@ -2550,8 +2671,8 @@ export class Game extends Scene
             widths = list.map((x) => measure(x, true));
         }
 
-        // 몇 개까지 들어가는지 (못 들어가면 마지막에 "+N" 칩 자리 40을 남긴다)
-        const MORE_W = 40;
+        // 몇 개까지 들어가는지 (못 들어가면 마지막에 "+N" 칩 자리를 남긴다)
+        const MORE_W = Math.max(40, F1 * 2 + 12);
         let k = 0;
         let used = 0;
 
@@ -2570,12 +2691,13 @@ export class Game extends Scene
             g.fillStyle(x.on ? 0x2f3d22 : 0x2a2019).fillRect(2, 2, w - 4, CH - 4);
             c.add(g);
 
-            const im = this.add.image(17, CH / 2, x.icon);
+            const im = this.add.image(4 + IC / 2, CH / 2, x.icon);
+            const ly = compact[i] ? Math.round((CH - F1) / 2) - 1 : Math.round((CH - F1 - F2 - 2) / 2) - 1;
 
-            im.setScale(Math.min(26 / im.width, 26 / im.height));
+            im.setScale(Math.min((IC - 10) / im.width, (IC - 10) / im.height));
             c.add(im);
-            c.add(this.add.text(34, compact[i] ? CH / 2 - 8 : 3, label(x), { fontFamily: FONT, fontSize: '12px', color: x.on ? '#ffffff' : C.mut }));
-            if (!compact[i]) c.add(this.add.text(34, 19, effect(x), { fontFamily: FONT, fontSize: '10px', color: x.on ? '#9be36b' : C.mut }));
+            c.add(this.add.text(TX, ly, label(x), { fontFamily: FONT, fontSize: `${F1}px`, color: x.on ? '#ffffff' : C.mut }));
+            if (!compact[i]) c.add(this.add.text(TX, ly + F1 + 2, effect(x), { fontFamily: FONT, fontSize: `${F2}px`, color: x.on ? '#9be36b' : C.mut }));
             c.setAlpha(x.on ? 1 : 0.45);
 
             const z = this.add.zone(0, 0, w, CH).setOrigin(0).setInteractive();
@@ -2594,7 +2716,7 @@ export class Game extends Scene
             g.fillStyle(C.edge).fillRect(x0, 0, MORE_W, CH);
             g.fillStyle(0x3b2c20).fillRect(x0 + 2, 2, MORE_W - 4, CH - 4);
             row.add(g);
-            row.add(this.add.text(x0 + MORE_W / 2, CH / 2, '+' + rest.length, { fontFamily: FONT, fontSize: '13px', color: C.ink }).setOrigin(0.5));
+            row.add(this.add.text(x0 + MORE_W / 2, CH / 2, '+' + rest.length, { fontFamily: FONT, fontSize: `${fs(this, 13)}px`, color: C.ink }).setOrigin(0.5));
 
             const z = this.add.zone(x0, 0, MORE_W, CH).setOrigin(0).setInteractive();
 
@@ -2609,7 +2731,7 @@ export class Game extends Scene
         if (this.synTip) this.synTip.destroy();
 
         const L = this.L;
-        const t = this.add.text(0, 0, str, { fontFamily: FONT, fontSize: '13px', color: C.ink, lineSpacing: 4, wordWrap: { width: Math.min(520, L.SW - 40), useAdvancedWrap: true } });
+        const t = this.add.text(0, 0, str, { fontFamily: FONT, fontSize: `${fs(this, 13)}px`, color: C.ink, lineSpacing: 4, wordWrap: { width: Math.min(520, L.SW - 40), useAdvancedWrap: true } });
         const w = t.width + 24;
         const h = t.height + 18;
         const c = this.add.container(L.SX + 6, L.SY + L.SH - h - 6);
@@ -2763,40 +2885,43 @@ export class Game extends Scene
         if (!sig) { this.placeBanner(); return; }
 
         // 전장 안 오른쪽 위. 좁은 화면에서도 전장 밖으로 넘치지 않게 폭·높이를 전장에 맞춘다
-        const w = Math.min(400, this.L.SW - 12);
+        // 폰에서는 글씨가 커서 판을 넓게 (전장의 60%까지). 큰 화면은 예전처럼 400
+        const w = Math.min(SMALL ? Math.max(400, Math.round(this.L.SW * 0.62)) : 400, this.L.SW - 12);
         const c = this.add.container(this.L.SX + this.L.SW - w - 6, this.L.SY + 6);
         const g = this.add.graphics();
         const im = this.add.image(46, 46, icon);
 
         im.setScale(Math.min(66 / im.width, 60 / im.height));
 
-        const nt = this.add.text(92, 16, name, { fontFamily: FONT, fontSize: '15px', color: C.amb });
+        const nt = this.add.text(92, 16, name, { fontFamily: FONT, fontSize: `${fs(this, 15)}px`, color: C.amb });
         const parts = [ g, im, nt ];
 
         // 등급 딱지
         if (grade)
         {
-            const gt = this.add.text(92 + nt.width + 10, 17, grade.name, { fontFamily: FONT, fontSize: '11px', color: '#1a120c', backgroundColor: grade.color, padding: { x: 5, y: 1 } });
+            const gt = this.add.text(92 + nt.width + 10, 17, grade.name, { fontFamily: FONT, fontSize: `${fs(this, 11)}px`, color: '#1a120c', backgroundColor: grade.color, padding: { x: 5, y: 1 } });
 
             parts.push(gt);
         }
 
-        const dt = this.add.text(92, 40, desc, {
-            fontFamily: FONT, fontSize: '12px', color: C.ink, lineSpacing: 3, wordWrap: { width: w - 110, useAdvancedWrap: true }
+        const ty = Math.max(40, 16 + nt.height + 6); // 설명 글 시작 (이름 줄 아래)
+        const dt = this.add.text(92, ty, desc, {
+            fontFamily: FONT, fontSize: `${fs(this, 12)}px`, color: C.ink, lineSpacing: 3, wordWrap: { width: w - 110, useAdvancedWrap: true }
         });
         const maxH = this.L.SH - 12;
-        let by = Math.max(84, 40 + dt.height + 8);
+        const bh = SMALL ? TAP : 36; // 아래 버튼 높이 (폰은 손가락 크기)
+        let by = Math.max(84, ty + dt.height + 8);
 
-        // 글이 너무 길면(좁은 화면) 글자를 조금 줄인다
-        if (by + 48 > maxH)
+        // 글이 너무 길면(좁은 화면) 줄 간격을 줄인다 (글씨는 읽을 수 있는 크기 그대로)
+        if (by + bh + 12 > maxH)
         {
-            dt.setFontSize(10).setLineSpacing(1);
-            by = Math.max(84, 40 + dt.height + 8);
+            dt.setLineSpacing(0);
+            by = Math.max(84, ty + dt.height + 8);
         }
 
-        const h = Math.min(maxH, by + 36 + 12);
+        const h = Math.min(maxH, by + bh + 12);
 
-        by = h - 48;
+        by = h - bh - 12;
         parts.push(dt);
         c.add(parts);
         this.panel(g, 0, 0, w, h);
@@ -2807,10 +2932,10 @@ export class Game extends Scene
         for (let i = btns.length - 1; i >= 0; i--)
         {
             const [ label, fn ] = btns[i];
-            const bw = label.length * 12 + 24;
+            const bw = Math.max(label.length * 12 + 24, this.textW(label, 12) + 24);
 
             bx -= bw;
-            this.button(bx, by, bw, 36, label, () => { fn(); this.infoSig = null; }, { size: 12, parent: c });
+            this.button(bx, by, bw, bh, label, () => { fn(); this.infoSig = null; }, { size: 12, parent: c });
             bx -= 6;
         }
 
@@ -2886,17 +3011,34 @@ export class Game extends Scene
     {
         const c = this.add.container(0, 0);
         // 뒤 막은 화면보다 넉넉히 깐다: 도중에 화면 가로가 바뀌어 팝업이 옮겨져도 빈틈이 안 생기게
-        const back = this.add.rectangle(-2000, 0, this.L.W + 4000, H, 0x000000, 0.8).setOrigin(0).setInteractive();
+        const back = this.add.rectangle(-2000, -2000, this.L.W + 4000, sceneH(this) + 4000, 0x000000, 0.8).setOrigin(0).setInteractive();
         const g = this.add.graphics();
         const x = Math.round((this.L.W - w) / 2);
-        const y = Math.round((H - h) / 2);
+        const y = Math.max(0, Math.round((sceneH(this) - h) / 2));
 
         this.panel(g, x, y, w, h);
         c.add([ back, g ]);
         this.modalLayer.add(c);
         this.modal = c;
 
-        return { c, x, y };
+        return { c, x, y, w, h };
+    }
+
+    // 다 그린 팝업을 실제 내용 높이(h)에 맞춘다: 판을 다시 그리고 화면 가운데로 옮긴다 (안의 것도 같이)
+    // 글씨 크기가 화면마다 달라서, 글을 차례로 쌓은 뒤 높이를 정할 때 쓴다
+    fitModal (m, h)
+    {
+        const g = m.c.list[1];
+        const ny = Math.max(0, Math.round((this.L.H - h) / 2));
+        const dy = ny - m.y;
+
+        g.clear();
+        this.panel(g, m.x, ny, m.w, h);
+        for (const o of m.c.list.slice(2)) o.y += dy;
+        m.y = ny;
+        m.h = h;
+
+        return m;
     }
 
     closeModal ()
@@ -2962,11 +3104,16 @@ export class Game extends Scene
 
         const ch = this.battle.cardChoices();
         const was = S.paused;
-        const cw = 170;
+        // 폰처럼 글씨가 크게 커지는 화면에서는 카드를 정수 배(2배)로 키운다 (카드 테두리 도트 그림도 같은 배율)
+        const kc = Math.max(1, Math.min(2, Math.round(fs(this, 15) / 15)));
+        const cw = 170 * kc;
+        const chH = 220 * kc;
+        const xs = tapSize(this, 50); // 닫기(X) 크기 (손가락으로 누르기 쉽게)
+        const head = kc > 1 ? 40 + fs(this, 23) + fs(this, 12) : 90; // 카드 위 제목·설명 자리
         // 카드가 1~2장뿐이어도 제목이 들어가게 창 폭은 최소 460, 카드는 가운데 정렬
-        const w = Math.max(460, ch.length * (cw + 10) + 50);
+        const w = Math.max(460 * kc, ch.length * (cw + 10) + 50);
         const cx0 = Math.round((w - (ch.length * (cw + 10) - 10)) / 2);
-        const m = this.openModal(w, 340);
+        const m = this.openModal(w, head + chH + 30);
         // 카드 종류별 모양 (금 = 스킬 +2레벨, 무지개 = 원하는 스킬 +3레벨, 슬롯 강화)
         const LOOK = {
             normal: { bg: 0x3a3046 },
@@ -2979,8 +3126,8 @@ export class Game extends Scene
 
         // 닫기(X): 고르지 않고 닫음 (값은 카드를 고를 때 내므로 슈퍼푸드·무료 카드는 그대로). 손가락으로 누르기 쉽게 50×50.
         // 대각성 무료 카드는 닫으면 사라지는 선물이라 닫기 버튼을 두지 않는다
-        if (!free) this.button(m.x + w - 50 - 12, m.y + 8, 50, 50, 'X', () => { this.closeModal(); S.paused = was; }, { parent: m.c, size: 22 });
-        this.text(m.c, m.x + 24, m.y + 58, `${free ? '무료로 하나 골라요.' : buffFree ? '먹이 버프로 무료예요!' : `슈퍼푸드 ${SKILLS.cardCost}개를 써요.`} 같은 스킬을 고르면 레벨이 올라요.`, 12, C.mut, { shadow: 0 });
+        if (!free) this.button(m.x + w - xs - 12, m.y + 8, xs, xs, 'X', () => { this.closeModal(); S.paused = was; }, { parent: m.c, size: 22 });
+        this.text(m.c, m.x + 24, m.y + (kc > 1 ? 30 + fs(this, 23) : 58), `${free ? '무료로 하나 골라요.' : buffFree ? '먹이 버프로 무료예요!' : `슈퍼푸드 ${SKILLS.cardCost}개를 써요.`} 같은 스킬을 고르면 레벨이 올라요.`, 12, C.mut, { shadow: 0 });
 
         const pay = () =>
         {
@@ -2994,7 +3141,7 @@ export class Game extends Scene
         {
             const look = LOOK[card.kind];
             const bx = m.x + cx0 + i * (cw + 10);
-            const b = this.button(bx, m.y + 90, cw, 220, '', () =>
+            const b = this.button(bx, m.y + head, cw, chH, '', () =>
             {
                 pay();
                 this.closeModal();
@@ -3008,14 +3155,14 @@ export class Game extends Scene
             }, { parent: m.c, bg: look.bg });
 
             // 카드 등급 테두리(일반·금·무지개, 2배 도트 그림)
-            b.c.addAt(this.add.image(0, 0, 'card-' + card.kind).setOrigin(0).setScale(2), 1);
+            b.c.addAt(this.add.image(0, 0, 'card-' + card.kind).setOrigin(0).setScale(2 * kc), 1);
 
             if (card.kind === 'rainbow')
             {
                 b.c.add([
-                    this.add.image(cw / 2, 52, 'rainbow-star').setScale(3),
-                    this.add.text(cw / 2, 90, look.tag, { fontFamily: FONT, fontSize: '15px', color: look.color }).setOrigin(0.5, 0),
-                    this.add.text(cw / 2, 124, `원하는 스킬을 골라\n+${card.n}레벨`, { fontFamily: FONT, fontSize: '13px', color: C.ink, align: 'center', lineSpacing: 3 }).setOrigin(0.5, 0)
+                    this.add.image(cw / 2, 52 * kc, 'rainbow-star').setScale(3 * kc),
+                    this.add.text(cw / 2, 90 * kc, look.tag, { fontFamily: FONT, fontSize: `${fs(this, 15)}px`, color: look.color }).setOrigin(0.5, 0),
+                    this.add.text(cw / 2, 124 * kc, `원하는 스킬을 골라\n+${card.n}레벨`, { fontFamily: FONT, fontSize: `${fs(this, 13)}px`, color: C.ink, align: 'center', lineSpacing: 3 }).setOrigin(0.5, 0)
                 ]);
 
                 return;
@@ -3026,12 +3173,12 @@ export class Game extends Scene
             const lvTxt = K.ult ? (ex ? '이미 있음' : '궁극기') : ex ? `Lv.${ex.lv} → ${Math.min(SKILLS.maxLevel, ex.lv + card.n)}` : (card.n > 1 ? `새 스킬 Lv.${card.n}` : '새 스킬');
 
             b.c.add([
-                this.add.image(cw / 2, 40, 'skill-' + card.k).setScale(3),
-                this.add.text(cw / 2, 76, K.name, { fontFamily: FONT, fontSize: '15px', color: C.amb }).setOrigin(0.5, 0),
-                this.add.text(cw / 2, 100, lvTxt, { fontFamily: FONT, fontSize: '13px', color: C.ink }).setOrigin(0.5, 0),
-                this.add.text(cw / 2, 124, K.tip, { fontFamily: FONT, fontSize: '12px', color: C.mut, align: 'center', lineSpacing: 3, wordWrap: { width: cw - 16, useAdvancedWrap: true } }).setOrigin(0.5, 0)
+                this.add.image(cw / 2, 40 * kc, 'skill-' + card.k).setScale(3 * kc),
+                this.add.text(cw / 2, 76 * kc, K.name, { fontFamily: FONT, fontSize: `${fs(this, 15)}px`, color: C.amb, align: 'center', wordWrap: { width: cw - 16, useAdvancedWrap: true } }).setOrigin(0.5, 0),
+                this.add.text(cw / 2, 100 * kc, lvTxt, { fontFamily: FONT, fontSize: `${fs(this, 13)}px`, color: C.ink }).setOrigin(0.5, 0),
+                this.add.text(cw / 2, 124 * kc, K.tip, { fontFamily: FONT, fontSize: `${fs(this, 12)}px`, color: C.mut, align: 'center', lineSpacing: 3, wordWrap: { width: cw - 16 * kc, useAdvancedWrap: true } }).setOrigin(0.5, 0)
             ]);
-            if (look.tag) b.c.add(this.add.text(cw / 2, 194, `${look.tag} · +${card.n}레벨`, { fontFamily: FONT, fontSize: '13px', color: look.color }).setOrigin(0.5, 0));
+            if (look.tag) b.c.add(this.add.text(cw / 2, 194 * kc, `${look.tag} · +${card.n}레벨`, { fontFamily: FONT, fontSize: `${fs(this, 13)}px`, color: look.color }).setOrigin(0.5, 0));
         });
     }
 
@@ -3056,23 +3203,28 @@ export class Game extends Scene
             return;
         }
 
-        const bw = 300;
-        const bh = 64;
+        const labels = list.map((k) =>
+        {
+            const ex = S.sk.find((s) => s.k === k);
+
+            return `${SK[k].name}  ${ex ? `Lv.${ex.lv} → ${Math.min(SKILLS.maxLevel, ex.lv + n)}` : `새 스킬 Lv.${Math.min(SKILLS.maxLevel, n)}`}`;
+        });
+        const bw = Math.max(300, ...labels.map((l) => this.textW(l, 15) + 24));
+        const bh = tapSize(this, 64);
         const cols = list.length > 3 ? 2 : 1;
-        const rows = Math.ceil(list.length / cols);
         const w = cols * (bw + 12) + 36;
-        const m = this.openModal(w, 110 + rows * (bh + 10));
+        const m = this.openModal(w, 400);
+        let y0 = m.y + 22;
 
         S.paused = true;
-        this.text(m.c, m.x + 24, m.y + 22, `무지개 카드 · 스킬 +${n}레벨`, 23, '#9ef0ff', { big: true });
-        this.text(m.c, m.x + 24, m.y + 58, '올리고 싶은 스킬을 하나 골라요. 없는 스킬이면 새로 얻어요.', 12, C.mut, { shadow: 0 });
+        y0 += this.text(m.c, m.x + 24, y0, `무지개 카드 · 스킬 +${n}레벨`, 23, '#9ef0ff', { big: true }).height + 8;
+        y0 += this.text(m.c, m.x + 24, y0, '올리고 싶은 스킬을 하나 골라요. 없는 스킬이면 새로 얻어요.', 12, C.mut, { shadow: 0, wrap: w - 48 }).height + 14;
 
         list.forEach((k, i) =>
         {
-            const ex = S.sk.find((s) => s.k === k);
-            const label = `${SK[k].name}  ${ex ? `Lv.${ex.lv} → ${Math.min(SKILLS.maxLevel, ex.lv + n)}` : `새 스킬 Lv.${Math.min(SKILLS.maxLevel, n)}`}`;
+            const label = labels[i];
             const x = m.x + 24 + (i % cols) * (bw + 12);
-            const y = m.y + 90 + Math.floor(i / cols) * (bh + 10);
+            const y = y0 + Math.floor(i / cols) * (bh + 10);
 
             this.button(x, y, bw, bh, label, () =>
             {
@@ -3082,6 +3234,7 @@ export class Game extends Scene
                 this.showBanner(this.battle.giveSkill(k, n));
             }, { parent: m.c, size: 15, bg: 0x2a3a6a });
         });
+        this.fitModal(m, y0 + Math.ceil(list.length / cols) * (bh + 10) + 14 - m.y);
     }
 
     // 딜러 칸이 꽉 찼을 때 교체 배치 확인: (c, r) 칸의 딜러를 먹이로 바꾸고 그 자리에 새 딜러
@@ -3095,23 +3248,28 @@ export class Game extends Scene
         if (!old || !S.pending || this.modal) return;
 
         const was = S.paused;
-        const m = this.openModal(520, 230);
+        const MW = SMALL ? 760 : 520;
+        const m = this.openModal(MW, 230);
         const oldName = `${speciesName(old.t)} ${'★'.repeat(old.star)}`;
         const newName = `${speciesName(S.pending.t)} ${'★'.repeat(S.pending.star)}`;
         const done = () => { S.paused = was; this.closeModal(); };
+        const bh = tapSize(this, 52);
+        let y = m.y + 22;
 
         S.paused = true;
-        this.text(m.c, m.x + 24, m.y + 22, '딜러 교체', 23, C.amb, { big: true });
-        this.text(m.c, m.x + 24, m.y + 62, `${josa(oldName, '을')} 먹이(+${B.foodOf(old)})로 바꾸고 교체할까요?\n그 자리에 ${josa(newName, '이')} 들어가요.`, 14, C.ink, { shadow: 0, wrap: 470 });
-        if (note) this.text(m.c, m.x + 24, m.y + 112, note, 14, C.amb, { shadow: 0, wrap: 470 });
-        this.button(m.x + 24, m.y + 152, 220, 52, '교체', () =>
+        y += this.text(m.c, m.x + 24, y, '딜러 교체', 23, C.amb, { big: true }).height + 12;
+        y += this.text(m.c, m.x + 24, y, `${josa(oldName, '을')} 먹이(+${B.foodOf(old)})로 바꾸고 교체할까요?\n그 자리에 ${josa(newName, '이')} 들어가요.`, 14, C.ink, { shadow: 0, wrap: MW - 50 }).height + 10;
+        if (note) y += this.text(m.c, m.x + 24, y, note, 14, C.amb, { shadow: 0, wrap: MW - 50 }).height + 10;
+        y += 6;
+        this.button(m.x + 24, y, 220, bh, '교체', () =>
         {
             const food = B.replaceAt(c, r);
 
             done();
             this.showBanner(`교체! 먹이 +${food}`);
         }, { parent: m.c, size: 16, color: '#2a1700', bg: 0xffc04a });
-        this.button(m.x + 256, m.y + 152, 140, 52, '취소', done, { parent: m.c, size: 16 });
+        this.button(m.x + 256, y, 140, bh, '취소', done, { parent: m.c, size: 16 });
+        this.fitModal(m, y + bh + 24 - m.y);
     }
 
     // 스킬 칸이 가득 찼을 때 바꿀 칸 고르기 (v4 openReplace)
@@ -3122,11 +3280,14 @@ export class Game extends Scene
         const was = S.paused;
         const K = SK[k];
         const n = S.sk.length + 1;
-        const m = this.openModal(520, 130 + n * 46);
+        const MW = SMALL ? 760 : 520;
+        const bh = tapSize(this, 40);
+        const m = this.openModal(MW, 130 + n * 46);
+        let y = m.y + 22;
 
         S.paused = true;
-        this.text(m.c, m.x + 24, m.y + 22, '스킬 칸이 가득 찼어요', 23, C.amb, { big: true });
-        this.text(m.c, m.x + 24, m.y + 58, `새 스킬 ${josa(K.name, '을')} 어느 칸과 바꿀까요? 버린 스킬은 먹이가 돼요.`, 13, C.ink, { shadow: 0, wrap: 470 });
+        y += this.text(m.c, m.x + 24, y, '스킬 칸이 가득 찼어요', 23, C.amb, { big: true }).height + 8;
+        y += this.text(m.c, m.x + 24, y, `새 스킬 ${josa(K.name, '을')} 어느 칸과 바꿀까요? 버린 스킬은 먹이가 돼요.`, 13, C.ink, { shadow: 0, wrap: MW - 50 }).height + 12;
 
         const pick = (i) =>
         {
@@ -3135,13 +3296,19 @@ export class Game extends Scene
             this.closeModal();
         };
 
+        // 폰에서는 버튼이 손가락 크기라 높아서, 칸이 많으면 두 줄(2열)로 놓는다
+        const cols = SMALL && n > 3 ? 2 : 1;
+        const bw = Math.round((MW - 48 - (cols - 1) * 8) / cols);
+        const at = (i) => [ m.x + 24 + (i % cols) * (bw + 8), y + Math.floor(i / cols) * (bh + 6) ];
+
         S.sk.forEach((s, i) =>
         {
-            this.button(m.x + 24, m.y + 100 + i * 46, 472, 40, `${SK[s.k].name} Lv.${s.lv}${s.used ? ' (사용함)' : ''} 버리기`, () => pick(i), { parent: m.c, size: 14 });
+            this.button(...at(i), bw, bh, `${SK[s.k].name} Lv.${s.lv}${s.used ? ' (사용함)' : ''} 버리기`, () => pick(i), { parent: m.c, size: 14 });
         });
-        this.button(m.x + 24, m.y + 100 + S.sk.length * 46, 472, 40, `새 스킬 버리기 · 먹이 +${SKILLS.foodDiscardNew}`, () => pick(-1), {
+        this.button(...at(S.sk.length), bw, bh, `새 스킬 버리기 · 먹이 +${SKILLS.foodDiscardNew}`, () => pick(-1), {
             parent: m.c, size: 14, color: '#2a1700', bg: 0xffc04a
         });
+        this.fitModal(m, y + Math.ceil(n / cols) * (bh + 6) + 18 - m.y);
     }
 
     // ---------- 무한 모드 (기획서 10.9) ----------
@@ -3153,26 +3320,22 @@ export class Game extends Scene
         sfx.lvl();
 
         const S = this.S;
-        const MW = 600;
-        const MH = 380;
-        const m = this.openModal(MW, MH);
+        const MW = SMALL ? 1000 : 600;
+        const m = this.openModal(MW, 380);
         const x0 = m.x + 32;
         const best = endlessBest(S.stage);
         let y = m.y + 26;
 
-        this.text(m.c, x0, y, `${WAVES.totalWaves}웨이브 클리어!`, 28, C.amb, { big: true });
-        y += 52;
-        this.text(m.c, x0, y, '둥지를 지켰어요. 여기서 정산할까요, 아니면 무한 모드로 계속 버틸까요?', 15, C.ink, { shadow: 0, wrap: MW - 64 });
-        y += 48;
-        this.text(m.c, x0, y, `· 계속 버티면 승리 보상은 지금 확정돼요 (둥지가 무너져도 받아요).\n· 곤충 체력이 웨이브마다 ×${ENDLESS.hpGrowth}씩 더 늘어요.\n· 쉬는 시간에 [그만하기]로 언제든 정산할 수 있어요.\n· ${ENDLESS.sfEvery}웨이브 더 버틸 때마다 둥지 슈퍼푸드 +${ENDLESS.sfAmount}`, 14, C.cream, { shadow: 0, wrap: MW - 64 });
-        y += 100;
-        this.text(m.c, x0, y, best ? `무한 최고 ${waveRecord(best)}` : '무한 최고 기록 없음 · 첫 도전!', 15, '#9be36b', { shadow: 0 });
+        y += this.text(m.c, x0, y, `${WAVES.totalWaves}웨이브 클리어!`, 28, C.amb, { big: true }).height + 16;
+        y += this.text(m.c, x0, y, '둥지를 지켰어요. 여기서 정산할까요, 아니면 무한 모드로 계속 버틸까요?', 15, C.ink, { shadow: 0, wrap: MW - 64 }).height + 12;
+        y += this.text(m.c, x0, y, `· 계속 버티면 승리 보상은 지금 확정돼요 (둥지가 무너져도 받아요).\n· 곤충 체력이 웨이브마다 ×${ENDLESS.hpGrowth}씩 더 늘어요.\n· 쉬는 시간에 [그만하기]로 언제든 정산할 수 있어요.\n· ${ENDLESS.sfEvery}웨이브 더 버틸 때마다 둥지 슈퍼푸드 +${ENDLESS.sfAmount}`, 14, C.cream, { shadow: 0, wrap: MW - 64 }).height + 12;
+        y += this.text(m.c, x0, y, best ? `무한 최고 ${waveRecord(best)}` : '무한 최고 기록 없음 · 첫 도전!', 15, '#9be36b', { shadow: 0 }).height + 18;
 
         const bw = (MW - 64 - 16) / 2;
-        const by = m.y + MH - 32 - 68;
-
-        this.button(x0, by, bw, 68, '정산하기', () => { this.closeModal(); this.battle.endRun(true); }, { parent: m.c, size: 20 });
-        this.button(x0 + bw + 16, by, bw, 68, '계속 버티기', () => { this.closeModal(); this.battle.goEndless(); }, {
+        const bh = tapSize(this, 68);
+        this.fitModal(m, y + bh + 32 - m.y);
+        this.button(x0, m.y + m.h - 32 - bh, bw, bh, '정산하기', () => { this.closeModal(); this.battle.endRun(true); }, { parent: m.c, size: 20 });
+        this.button(x0 + bw + 16, m.y + m.h - 32 - bh, bw, bh, '계속 버티기', () => { this.closeModal(); this.battle.goEndless(); }, {
             parent: m.c, size: 22, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ]
         });
     }
@@ -3208,47 +3371,63 @@ export class Game extends Scene
         const open = slotOpen();
         const colN = r.col && r.col.length ? r.col.length + 2 : 0; // 제목 + 받은 도장들 + 합계
         const en = r.endless; // 무한 모드 결과 { wave, best, prev, isNew, sf } (아니면 null)
-        const mh = 382 + r.rows.length * 24 + 48 + (r.grew ? 26 : 0) + (r.gift ? 22 : 0) + (r.prepOpened ? 22 : 0) + (r.feedOpened ? 22 : 0) + colN * 22;
-        const m = this.openModal(560, mh);
+        // 작은 화면(폰)은 글씨가 커서 한 줄로 쌓으면 화면을 넘는다 → 두 칸으로 나눈다
+        // (왼쪽: 기록·경험치 표·레벨, 오른쪽: 수집 보너스·둥지 지갑·안내·버튼). 줄 높이는 실제 글자 높이만큼
+        const two = SMALL;
+        const colW = two ? Math.min(660, Math.floor((this.L.W - 120) / 2)) : 504;
+        const MW = two ? colW * 2 + 28 * 3 : 560;
+        const m = this.openModal(MW, 600);
         const x0 = m.x + 28;
-        const x1 = m.x + 380;
-        const x2 = m.x + 532;
+        let cx = x0; // 지금 쓰는 칸의 왼쪽
+        const x1 = () => cx + Math.round(colW * 0.7);
+        const x2 = () => cx + colW;
         let y = m.y + 22;
+        let colTop = y;
+        let colBottom = 0;
+        const gap = two ? 4 : 0;
+        // 한 줄 쓰고 실제 높이만큼 내림 (min = 예전 줄 간격, 큰 화면은 예전과 같은 자리)
+        const line = (str, size, color, min, dx = 0, opts = {}) =>
+        {
+            const t = this.text(m.c, cx + dx, y, str, size, color, { shadow: 0, wrap: colW - dx, ...opts });
+
+            y += Math.max(min, t.height + gap);
+
+            return t;
+        };
 
         const dl = this.S.daily; // 일일 보스 사냥 결과면 { name … }
         const title = dl ? `일일 보스 ${dl.name} · ${r.nest.waves}/${this.S.lastWave}웨이브` : en ? (r.lost ? '무한 모드 · 둥지가 무너졌어요' : '무한 모드 끝') : r.win ? '둥지를 지켰어요!' : r.lost ? '둥지가 무너졌어요' : '판 종료';
 
-        this.text(m.c, x0, y, title, 23, C.amb, { big: true });
-        y += 44;
+        line(title, 23, C.amb, 44, 0, { big: true, shadow: 2 });
+        colTop = y;
 
         // 이번 기록과 최고 기록: 둘 다 "끝까지 버틴 마지막 웨이브" (waveRecord, 둥지·출격 화면과 같은 문구)
         const rec = r.record;
         const midNote = rec.mid ? ` (${rec.at}웨이브 도중 ${r.lost ? '무너짐' : '끝냄'})` : '';
         const isNew = en ? en.isNew : rec.isNew;
 
-        this.text(m.c, x0, y, `이번 기록  ${waveRecord(rec.cleared)}${midNote}`, 15, C.ink, { shadow: 0 });
-        y += 24;
+        line(`이번 기록  ${waveRecord(rec.cleared)}${midNote}`, 15, C.ink, 24);
 
         // 일일 보스 사냥은 스테이지 최고 기록에 들어가지 않으니 최고 기록 줄 대신 안내
-        const bestT = this.text(m.c, x0, y, rec.daily ? '일일 보스 사냥은 최고 기록에 들어가지 않아요' : `${en ? '무한 최고' : '최고 기록'}  ${waveRecord(en ? en.best : rec.best)}`, 15, isNew ? '#9be36b' : C.cream, { shadow: 0 });
+        const bestY = y;
+        const bestT = line(rec.daily ? '일일 보스 사냥은 최고 기록에 들어가지 않아요' : `${en ? '무한 최고' : '최고 기록'}  ${waveRecord(en ? en.best : rec.best)}`, 15, isNew ? '#9be36b' : C.cream, 30);
 
         // 새 기록이면 최고 기록 줄 바로 옆에 "새 기록!"이 반짝 (제목과 겹치지 않게)
         if (isNew)
         {
-            const badge = this.text(m.c, bestT.x + bestT.width + 12, y + bestT.height / 2, '새 기록!', 17, '#ffe14a', { big: true, shadow: 2 }).setOrigin(0, 0.5);
+            const badge = this.text(m.c, bestT.x + bestT.width + 12, bestY + bestT.height / 2, '새 기록!', 17, '#ffe14a', { big: true, shadow: 2 }).setOrigin(0, 0.5);
 
             this.tweens.add({ targets: badge, scale: 1.12, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
             if (!again && en) this.time.delayedCall(150, () => this.jackpot('최고 기록!'));
         }
 
-        y += 30;
-
         const row = (a, b, c, color) =>
         {
-            this.text(m.c, x0, y, a, 13, color || C.ink, { shadow: 0 });
-            this.text(m.c, x1, y, b, 13, color || C.ink, { shadow: 0 }).setOrigin(1, 0);
-            this.text(m.c, x2, y, c, 13, color || C.ink, { shadow: 0 }).setOrigin(1, 0);
-            y += 24;
+            const t = this.text(m.c, cx, y, a, 13, color || C.ink, { shadow: 0 });
+
+            this.text(m.c, x1(), y, b, 13, color || C.ink, { shadow: 0 }).setOrigin(1, 0);
+            this.text(m.c, x2(), y, c, 13, color || C.ink, { shadow: 0 }).setOrigin(1, 0);
+            y += Math.max(24, t.height + gap);
         };
 
         row('항목', '기록', '경험치', C.mut);
@@ -3256,35 +3435,29 @@ export class Game extends Scene
         row('합계', '', '+' + r.tot, C.amb);
         y += 8;
 
-        this.text(m.c, x0, y, `크레 Lv.${r.before} → Lv.${r.after} · ${stageName(r.after)}`, 15, C.ink, { shadow: 0 });
-        y += 26;
+        line(`크레 Lv.${r.before} → Lv.${r.after} · ${stageName(r.after)}`, 15, C.ink, 26);
 
-        if (r.grew)
-        {
-            this.text(m.c, x0, y, `${josa(stageName(r.after), '으로')} 성장했어요!`, 15, C.amb, { shadow: 0 });
-            y += 26;
-        }
+        if (r.grew) line(`${josa(stageName(r.after), '으로')} 성장했어요!`, 15, C.amb, 26);
 
         // 지금 모프·누적 보너스
         const bonus = SV.bonus ? ` · 예전 누적 보너스 +${(SV.bonus * 100).toFixed(1)}%` : '';
 
-        this.text(m.c, x0, y, `지금 크레: ${morphName(SV.morph)} Lv.${SV.lv} · ${stageName(SV.lv)}${bonus}`, 13, C.ink, { shadow: 0 });
-        y += 24;
+        line(`지금 크레: ${morphName(SV.morph)} Lv.${SV.lv} · ${stageName(SV.lv)}${bonus}`, 13, C.ink, 24);
+
+        // 두 칸이면 여기서 오른쪽 칸으로
+        if (two)
+        {
+            colBottom = y;
+            cx = x0 + colW + 28;
+            y = colTop;
+        }
 
         // 모프 수집 보너스: 이번 판에 새로 받은 도장
         if (colN)
         {
-            this.text(m.c, x0, y, '수집 보너스 획득!', 15, '#9be36b', { shadow: 0 });
-            y += 22;
-
-            for (const g of r.col)
-            {
-                this.text(m.c, x0 + 16, y, gainLine(g), 13, '#9be36b', { shadow: 0 });
-                y += 22;
-            }
-
-            this.text(m.c, x0 + 16, y, `지금 합계: ${totalsLine()}`, 12, C.mut, { shadow: 0 });
-            y += 22;
+            line('수집 보너스 획득!', 15, '#9be36b', 22);
+            for (const g of r.col) line(gainLine(g), 13, '#9be36b', 22, 16);
+            line(`지금 합계: ${totalsLine()}`, 12, C.mut, 22, 16);
         }
 
         // 둥지 지갑: 이번 판에 둥지로 가져간 양 + 계산식 (판 안 골드·슈퍼푸드는 옮기지 않음)
@@ -3299,46 +3472,33 @@ export class Game extends Scene
             ? `일일 보스 보상 · 버틴 웨이브 ${DR.map((x, i) => `${i + 1}: ${x.gold}`).join(' / ')}`
             : parts.join(' + ') + (n.mult !== 1 ? ` (×${n.mult})` : '');
 
-        this.text(m.c, x0, y, `둥지 골드 +${n.gold}  → 보유 ${SV.nestGold}`, 15, C.amb, { shadow: 0 });
-        y += 22;
-        this.text(m.c, x0 + 16, y, formula, 12, C.mut, { shadow: 0 });
-        y += 20;
+        line(`둥지 골드 +${n.gold}  → 보유 ${SV.nestGold}`, 15, C.amb, 22);
+        line(formula, 12, C.mut, 20, 16);
         const sfNote = n.daily ? `일일 보스 · 버틴 웨이브 ${DR.map((x, i) => `${i + 1}: ${x.sf}`).join(' / ')}` : `보스 ${NR.sfPerBoss}개씩${n.win ? ` + 승리 ${NR.sfWin}개` : ''}${en ? ` + 무한 ${en.sf}개` : ''}`;
 
-        this.text(m.c, x0, y, `둥지 슈퍼푸드 +${n.sf}  → 보유 ${SV.nestSf}   (${sfNote})`, 13, '#ff8fc0', { shadow: 0 });
-        y += 22;
-        this.text(m.c, x0, y, '판 안에서 남긴 골드·슈퍼푸드는 둥지로 가져가지 않아요.', 12, C.mut, { shadow: 0 });
-        y += 22;
+        line(`둥지 슈퍼푸드 +${n.sf}  → 보유 ${SV.nestSf}   (${sfNote})`, 13, '#ff8fc0', 22);
+        line('판 안에서 남긴 골드·슈퍼푸드는 둥지로 가져가지 않아요.', 12, C.mut, 22);
 
-        if (r.gift)
-        {
-            this.text(m.c, x0, y, `성체 달성! 모프 슬롯이 열렸어요 · 선물 둥지 슈퍼푸드 +${r.gift}`, 13, '#9be36b', { shadow: 0 });
-            y += 22;
-        }
-
-        if (r.prepOpened)
-        {
-            this.text(m.c, x0, y, `웨이브 ${NEST.prep.unlockWave} 도달! 이제 출격 전에 "출발 준비"를 할 수 있어요.`, 13, '#9be36b', { shadow: 0 });
-            y += 22;
-        }
-
-        if (r.feedOpened)
-        {
-            this.text(m.c, x0, y, '첫 보스 처치! 이제 둥지에서 "먹이주기"를 할 수 있어요.', 13, '#9be36b', { shadow: 0 });
-            y += 22;
-        }
+        if (r.gift) line(`성체 달성! 모프 슬롯이 열렸어요 · 선물 둥지 슈퍼푸드 +${r.gift}`, 13, '#9be36b', 22);
+        if (r.prepOpened) line(`웨이브 ${NEST.prep.unlockWave} 도달! 이제 출격 전에 "출발 준비"를 할 수 있어요.`, 13, '#9be36b', 22);
+        if (r.feedOpened) line('첫 보스 처치! 이제 둥지에서 "먹이주기"를 할 수 있어요.', 13, '#9be36b', 22);
 
         // 모프 교체(도감)와 모프 슬롯은 둥지에 있다
         const note = open
             ? '둥지의 모프 슬롯에서 같은 모프 3개를 맞추면 그 모프를 얻어요. 모프 교체는 둥지의 도감에서.'
             : `성체(Lv.${UNLOCK_LV})가 되면 둥지에서 모프 슬롯이 열려요. ${SV.runs}판째`;
 
-        this.text(m.c, x0, y, note, 12, C.mut, { shadow: 0, wrap: 500 });
+        line(note, 12, C.mut, 0, 0, { wrap: two ? colW : 500 });
 
-        const by = m.y + mh - 66;
+        // 버튼은 마지막 칸 아래 (두 칸이면 오른쪽 칸 아래)
+        const bh = tapSize(this, 48);
+        const by = y + 18;
 
-        this.button(x0, by, 200, 48, '둥지로', () => this.scene.start('Nest'), { parent: m.c, size: 17, color: '#2a1700', bg: 0xffc04a });
-        if (!dl) this.button(x0 + 212, by, 160, 48, '다시 하기', () => this.restart(), { parent: m.c, size: 15 }); // 일일 보스는 둥지에서 다시 도전
+        this.fitModal(m, Math.max(colBottom, by + bh) - m.y + 18);
+        const bY = m.y + m.h - 18 - bh;
+
+        this.button(cx, bY, 200, bh, '둥지로', () => this.scene.start('Nest'), { parent: m.c, size: 17, color: '#2a1700', bg: 0xffc04a });
+        if (!dl) this.button(cx + 212, bY, 160, bh, '다시 하기', () => this.restart(), { parent: m.c, size: 15 }); // 일일 보스는 둥지에서 다시 도전
 
         if (!again && r.after > r.before) this.time.delayedCall(300, () => sfx.lvl());
     }

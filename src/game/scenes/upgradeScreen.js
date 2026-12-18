@@ -4,14 +4,14 @@
 // 씬에 text·button·openModal·closeModal(uiKit.js)이 있으면 띄울 수 있다.
 import { initSound, sfx } from '../audio/sfx';
 import { SV } from '../save';
-import { C, confirmBox } from './uiKit';
+import { C, confirmBox, isSmall, sceneH, tapSize } from './uiKit';
 import {
     MAX_LV, KIND_NAME, slotLv, dealerOpts, skillOpts, upgradeCost, tryUpgrade,
     speciesUnlockLv, skillUnlockLv, maxSkillSlots, UP, GOLD_LEVELS, RAINBOW_LEVELS
 } from '../slot/upgradeLogic';
 
-const MW = 1180;
-const MH = 640;
+const MW0 = 1180; // 창 크기 (큰 화면). 작은 화면(폰)은 글씨가 커서 화면에 맞춰 더 크게
+const MH0 = 640;
 const pct = (v) => `${+(v * 100).toFixed(1)}%`;
 const mult = (v) => (v === 1 ? '보통' : `×${v}`);
 
@@ -49,23 +49,31 @@ export function openUpgrade (scene, opts = {}, flashKind = null)
 {
     if (scene.modal) { scene.modal.destroy(); scene.modal = null; } // 창만 갈아 끼움
 
+    const small = isSmall(scene);
+    const MW = small ? Math.max(MW0, Math.min(scene.L.W - 40, 1420)) : MW0;
+    const MH = small ? Math.min(sceneH(scene) - 16, 704) : MH0;
     const m = scene.openModal(MW, MH);
     const c = m.c;
+    const xb = tapSize(scene, 64); // 닫기 버튼 높이
 
     scene.text(c, m.x + 32, m.y + 24, '슬롯 강화', 28, C.amb, { big: true });
-    scene.text(c, m.x + 32, m.y + 68, `둥지 골드로 슬롯을 올리면 영구로 좋아져요. 기다리지 않고 바로 올라요. (최고 Lv.${MAX_LV})`, 14, C.mut, { shadow: 0 });
-    scene.text(c, m.x + MW - 32 - 170, m.y + 34, `둥지 골드 ${SV.nestGold.toLocaleString()}`, 20, C.amb, { shadow: 0 }).setOrigin(1, 0);
-    scene.button(m.x + MW - 32 - 150, m.y + 18, 150, 64, '닫기', () =>
+    const gt = scene.text(c, m.x + MW - 32 - 170, m.y + 34, `둥지 골드 ${SV.nestGold.toLocaleString()}`, 20, C.amb, { shadow: 0 }).setOrigin(1, 0);
+    const sub = scene.text(c, m.x + 32, m.y + (small ? 24 + 40 : 68), `둥지 골드로 슬롯을 올리면 영구로 좋아져요. 기다리지 않고 바로 올라요. (최고 Lv.${MAX_LV})`, 14, C.mut, { shadow: 0, wrap: MW - 64 });
+
+    if (small && sub.y < m.y + 18 + xb) sub.setWordWrapWidth(gt.x - gt.width - 24 - m.x - 32, true); // 닫기·골드 글자 옆이면 그 앞까지
+    scene.button(m.x + MW - 32 - 150, m.y + 18, 150, xb, '닫기', () =>
     {
         initSound(scene);
         scene.closeModal();
         if (opts.onClose) opts.onClose();
     }, { parent: c, size: 18 });
 
+    // 카드 위치: 설명 글·닫기 버튼 아래 (글이 두 줄이 되어도 겹치지 않게)
+    const top = Math.max(112, sub.y + sub.height + 14 - m.y, 18 + xb + 12);
     const CW = (MW - 64 - 24) / 2;
-    const CH = MH - 120 - 28;
+    const CH = MH - top - 28;
 
-    [ 'dealer', 'skill' ].forEach((kind, i) => drawCard(scene, c, m.x + 32 + i * (CW + 24), m.y + 112, CW, CH, kind, opts, flashKind === kind));
+    [ 'dealer', 'skill' ].forEach((kind, i) => drawCard(scene, c, m.x + 32 + i * (CW + 24), m.y + top, CW, CH, kind, opts, flashKind === kind));
 }
 
 function drawCard (scene, c, x, y, w, h, kind, opts, flash)
@@ -82,10 +90,10 @@ function drawCard (scene, c, x, y, w, h, kind, opts, flash)
 
     // 제목 + 레벨
     scene.text(c, x + 22, y + 16, KIND_NAME[kind], 24, C.ink, { big: true });
-    scene.text(c, x + w - 22, y + 16, `Lv.${lv}`, 30, C.amb, { big: true }).setOrigin(1, 0);
+    const lvT = scene.text(c, x + w - 22, y + 16, `Lv.${lv}`, 30, C.amb, { big: true }).setOrigin(1, 0);
 
-    // 레벨 10칸
-    const py = y + 62;
+    // 레벨 10칸 (글씨가 커지면 그만큼 아래로)
+    const py = Math.max(y + 62, lvT.y + lvT.height + 6);
     const pw = (w - 44 - 9 * 4) / MAX_LV;
 
     for (let i = 0; i < MAX_LV; i++)
@@ -99,31 +107,29 @@ function drawCard (scene, c, x, y, w, h, kind, opts, flash)
     // 지금 효과
     let ty = py + 34;
 
-    scene.text(c, x + 22, ty, '지금 효과', 15, C.cream, { shadow: 0 });
-    ty += 26;
+    // 줄은 실제 글 높이만큼 내린다 (두 줄이 되어도 다음 줄과 겹치지 않게). min = 큰 화면의 예전 줄 간격
+    ty += Math.max(26, scene.text(c, x + 22, ty, '지금 효과', 15, C.cream, { shadow: 0 }).height + 4);
 
     for (const line of nowLines(kind))
     {
-        scene.text(c, x + 32, ty, `· ${line}`, 14, C.ink, { shadow: 0, wrap: w - 54 });
-        ty += 24;
+        ty += Math.max(24, scene.text(c, x + 32, ty, `· ${line}`, 14, C.ink, { shadow: 0, wrap: w - 54 }).height + 2);
     }
 
     // 다음 레벨에서 바뀌는 점
     ty += 10;
-    g.fillStyle(0x000000, 0.3).fillRect(x + 16, ty - 6, w - 32, 82);
-    if (max)
-    {
-        scene.text(c, x + 28, ty, '최고 레벨이에요!', 17, '#9be36b', { shadow: 0 });
-        scene.text(c, x + 28, ty + 30, '모든 효과가 열렸어요.', 14, C.mut, { shadow: 0 });
-    }
-    else
-    {
-        scene.text(c, x + 28, ty, `다음 Lv.${lv + 1}`, 17, C.amb, { shadow: 0 });
-        scene.text(c, x + 28, ty + 28, levels[lv].desc, 15, '#9be36b', { shadow: 0, wrap: w - 56 });
-    }
+    const ng = scene.add.graphics();
+
+    c.add(ng);
+    const t1 = scene.text(c, x + 28, ty, max ? '최고 레벨이에요!' : `다음 Lv.${lv + 1}`, 17, max ? '#9be36b' : C.amb, { shadow: 0 });
+    const t2 = max
+        ? scene.text(c, x + 28, ty + Math.max(30, t1.height + 4), '모든 효과가 열렸어요.', 14, C.mut, { shadow: 0 })
+        : scene.text(c, x + 28, ty + Math.max(28, t1.height + 4), levels[lv].desc, 15, '#9be36b', { shadow: 0, wrap: w - 56 });
+
+    ng.fillStyle(0x000000, 0.3).fillRect(x + 16, ty - 6, w - 32, Math.max(82, t2.y + t2.height + 10 - ty + 6));
+    c.moveAbove(ng, g); // 카드 판 바로 위, 글자 아래
 
     // 강화 버튼 (아래에 고정)
-    const bh = 72;
+    const bh = tapSize(scene, 72);
     const by = y + h - bh - 34;
     const short = max ? 0 : cost - SV.nestGold;
     const doUpgrade = () =>

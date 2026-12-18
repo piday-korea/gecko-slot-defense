@@ -4,7 +4,7 @@
 // opts.onStart(prep) = 출발할 때 (prep = { 항목id: 더하는 양 }, 준비 없이면 null), opts.onBack() = [뒤로]
 import { initSound } from '../audio/sfx';
 import { SV } from '../save';
-import { C } from './uiKit';
+import { C, fs, tapSize, isSmall } from './uiKit';
 import NEST from '../../data/nest.json';
 import { buffChipRow } from './feedScreen';
 import { feedOpen } from '../feed/feedLogic';
@@ -19,10 +19,16 @@ export function prepCost (prep)
 export function openPrep (scene, st, pick, opts)
 {
     const items = NEST.prep.items;
-    const RH = 76;
-    const MW = 760;
-    const BUFF_H = feedOpen() ? 64 : 0; // 먹이 버프 줄 (먹이주기가 열렸을 때만)
-    const MH = 250 + BUFF_H + items.length * (RH + 10);
+    // 작은 화면(폰)은 글씨가 커서 창을 넓게, 버튼은 손가락 크기(tapSize)로
+    const small = isSmall(scene);
+    const bh = tapSize(scene, 64); // 아래 버튼 높이
+    const RH = Math.max(76, tapSize(scene, 60) + 16); // 항목 한 줄 높이 (안의 [담기] 버튼 + 위아래 8)
+    const MW = small ? 1040 : 760;
+    const chipH = Math.max(40, fs(scene, 14) + 14);
+    const BUFF_H = feedOpen() ? chipH + 24 : 0; // 먹이 버프 줄 (먹이주기가 열렸을 때만)
+    const top = small ? 30 + fs(scene, 26) + fs(scene, 14) + 22 : 96; // 제목·설명 아래
+    const MH = top + 4 + BUFF_H + items.length * (RH + 10) + 24 + bh + 24;
+    const BW = small ? [ 440, 280, 180 ] : [ 300, 220, 150 ]; // 아래 버튼 폭: 준비하고 출발 · 준비 없이 출발 · 뒤로
 
     if (scene.modal) { scene.modal.destroy(); scene.modal = null; } // 창만 갈아 끼움 (뒤 화면은 다시 그리지 않음)
 
@@ -32,20 +38,20 @@ export function openPrep (scene, st, pick, opts)
     const left = SV.nestGold - total;
 
     scene.text(c, m.x + 32, m.y + 24, `출발 준비 · ${st.name}`, 26, C.amb, { big: true });
-    scene.text(c, m.x + 32, m.y + 66, '이번 판에만 쓰여요. 항목마다 한 번씩 살 수 있어요.', 14, C.mut, { shadow: 0 });
+    scene.text(c, m.x + 32, m.y + (small ? 30 + fs(scene, 26) : 66), '이번 판에만 쓰여요. 항목마다 한 번씩 살 수 있어요.', 14, C.mut, { shadow: 0 });
     scene.text(c, m.x + MW - 32, m.y + 30, `둥지 골드 ${SV.nestGold.toLocaleString()}`, 18, C.amb, { shadow: 0 }).setOrigin(1, 0);
 
     // 이번 판에 쓰일 먹이 버프 (둥지에서 먹이주기로 받은 것)
     if (BUFF_H)
     {
-        const lt = scene.text(c, m.x + 32, m.y + 96 + 20, '먹이 버프', 15, C.cream, { shadow: 0 }).setOrigin(0, 0.5);
+        const lt = scene.text(c, m.x + 32, m.y + top + chipH / 2, '먹이 버프', 15, C.cream, { shadow: 0 }).setOrigin(0, 0.5);
 
-        buffChipRow(scene, c, lt.x + lt.width + 14, m.y + 96, { maxW: MW - 64 - lt.width - 14, empty: '없음 · 둥지의 [먹이주기]에서 받을 수 있어요' });
+        buffChipRow(scene, c, lt.x + lt.width + 14, m.y + top, { h: chipH, maxW: MW - 64 - lt.width - 14, empty: '없음 · 둥지의 [먹이주기]에서 받을 수 있어요' });
     }
 
     items.forEach((it, i) =>
     {
-        const y = m.y + 100 + BUFF_H + i * (RH + 10);
+        const y = m.y + top + 4 + BUFF_H + i * (RH + 10);
         const on = !!pick[it.id];
         const g = scene.add.graphics();
 
@@ -55,9 +61,9 @@ export function openPrep (scene, st, pick, opts)
         if (on) g.lineStyle(3, 0xffc04a).strokeRect(m.x + 36, y + 4, MW - 72, RH - 8);
 
         scene.text(c, m.x + 56, y + RH / 2, `${it.name} +${it.add}`, 20, C.ink, { shadow: 0 }).setOrigin(0, 0.5);
-        scene.text(c, m.x + MW - 260, y + RH / 2, `${it.cost.toLocaleString()} 골드`, 17, C.amb, { shadow: 0 }).setOrigin(1, 0.5);
+        scene.text(c, m.x + MW - (small ? 300 : 260), y + RH / 2, `${it.cost.toLocaleString()} 골드`, 17, C.amb, { shadow: 0 }).setOrigin(1, 0.5);
 
-        const b = scene.button(m.x + MW - 32 - 200, y + 8, 188, RH - 16, on ? '담음 (빼기)' : '담기', () =>
+        const b = scene.button(m.x + MW - 32 - (small ? 240 : 200), y + 8, small ? 228 : 188, RH - 16, on ? '담음 (빼기)' : '담기', () =>
         {
             initSound(scene);
             openPrep(scene, st, { ...pick, [it.id]: !on }, opts);
@@ -67,8 +73,8 @@ export function openPrep (scene, st, pick, opts)
         b.setEnabled(on || left >= it.cost, `둥지 골드가 ${(it.cost - left).toLocaleString()} 모자라요`);
     });
 
-    const by = m.y + MH - 88;
-    const go = scene.button(m.x + 32, by, 300, 64, total ? `준비하고 출발 · ${total.toLocaleString()} 골드` : '준비하고 출발', () =>
+    const by = m.y + MH - 24 - bh;
+    const go = scene.button(m.x + 32, by, BW[0], bh, total ? `준비하고 출발 · ${total.toLocaleString()} 골드` : '준비하고 출발', () =>
     {
         const prep = {};
 
@@ -80,6 +86,6 @@ export function openPrep (scene, st, pick, opts)
     }, { parent: c, size: 17, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] });
 
     go.setEnabled(total > 0 && total <= SV.nestGold, total > 0 ? `둥지 골드가 ${(total - SV.nestGold).toLocaleString()} 모자라요` : '먼저 준비물을 담아 주세요');
-    scene.button(m.x + 344, by, 220, 64, '준비 없이 출발', () => opts.onStart(null), { parent: c, size: 17 });
-    scene.button(m.x + MW - 32 - 150, by, 150, 64, '뒤로', () => opts.onBack(), { parent: c, size: 17 });
+    scene.button(m.x + 44 + BW[0], by, BW[1], bh, '준비 없이 출발', () => opts.onStart(null), { parent: c, size: 17 });
+    scene.button(m.x + MW - 32 - BW[2], by, BW[2], bh, '뒤로', () => opts.onBack(), { parent: c, size: 17 });
 }

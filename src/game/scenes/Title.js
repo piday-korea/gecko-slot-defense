@@ -1,7 +1,7 @@
 import { Scene } from 'phaser';
 import { tryFullscreen } from '../screen';
 import { SV } from '../save';
-import { UI_KIT, C, clearLayer } from './uiKit';
+import { UI_KIT, C, clearLayer, fs, tapSize } from './uiKit';
 import { FONT, FONT_BIG } from '../fonts';
 import { heroKey, HERO_FRAME } from '../art/morphArt';
 import { PROMO, linkButtons } from './promo';
@@ -42,17 +42,17 @@ export class Title extends Scene
         this.time.addEvent({ delay: 520, loop: true, callback: () => { breath ^= 1; hero.setTexture(heroKey('normal', 3, 0, breath ? HERO_FRAME.idle1 : HERO_FRAME.idle0)); } });
 
         const title = this.add.text(0, 0, '크레 슬롯 디펜스', {
-            fontFamily: FONT_BIG, fontSize: 76, color: '#ffc04a',
+            fontFamily: FONT_BIG, fontSize: fs(this, 76), color: '#ffc04a',
             stroke: '#3a1d00', strokeThickness: 10,
             shadow: { offsetX: 0, offsetY: 6, color: '#120a06', fill: true, stroke: true }
         }).setOrigin(0.5);
 
         const hint = this.add.text(0, 0, '화면을 탭하면 시작', {
-            fontFamily: FONT, fontSize: 30, color: '#ffe08a', stroke: '#120a06', strokeThickness: 6
+            fontFamily: FONT, fontSize: fs(this, 30), color: '#ffe08a', stroke: '#120a06', strokeThickness: 6
         }).setOrigin(0.5);
 
         const credit = this.add.text(0, 0, PROMO.creditLine, {
-            fontFamily: FONT, fontSize: '14px', color: C.mut
+            fontFamily: FONT, fontSize: `${fs(this, 14)}px`, color: C.mut
         }).setOrigin(0.5, 1);
 
         // 홍보 칸(링크 버튼). 화면 가로가 바뀌면 다시 그린다
@@ -113,15 +113,16 @@ export class Title extends Scene
     {
         clearLayer(this.ui);
 
-        const BW = 320; // 버튼 줄 폭
-        const BH = 48; // 버튼 높이 (손가락으로 누르기 쉽게)
-        const by = height - 34 - BH;
+        // 버튼 높이·폭은 손가락 크기와 글자 폭에 맞춘다 (폰에서 글씨가 커져도 넘치지 않게)
+        const BH = tapSize(this, 48); // 버튼 높이 (손가락으로 누르기 쉽게)
+        const BW = Math.max(320, (this.textW('인스타그램', 17) + 32) * 2 + 8); // 버튼 줄 폭
+        const by = height - 10 - fs(this, 14) - 10 - BH; // 맨 아래 개발자 글씨 위
 
         linkButtons(this, this.ui, Math.round((width - BW) / 2), by, BW, BH, { size: 17 });
 
         // 오른쪽 위: 저장 옮기기 (손가락으로 누르기 쉬운 크기)
-        const SW = 196;
-        const SH = 60;
+        const SW = Math.max(196, this.textW('저장 불러오기', 19) + 28);
+        const SH = tapSize(this, 60);
         const sx = width - 16 - SW * 2 - 10;
 
         this.button(sx, 16, SW, SH, '저장 내보내기', () => openExport(), { size: 19, up: true });

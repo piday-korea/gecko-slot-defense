@@ -90,6 +90,8 @@ function pageHeight (pg)
     return (pg.big ? BIG_H : 0) + (pg.big && rows ? GAP : 0) + smallH;
 }
 
+// 글씨·버튼 크기는 max(원래 크기, 실제 화면 12px·40px이 되는 크기)로 적는다(폰에서 반쯤으로 줄어도 읽고 누를 수 있게).
+// --k = 줄이는 배율(fit에서 넣음)
 const CSS = `
 .bp-root { position: absolute; inset: 0; z-index: 10; overflow: hidden; touch-action: manipulation;
   font-family: Galmuri11, sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -103,8 +105,8 @@ const CSS = `
   font-family: Galmuri14, Galmuri11, sans-serif; font-size: 24px; }
 .bp-x { position: absolute; right: -24px; top: -24px; width: ${X_SIZE}px; height: ${X_SIZE}px; padding: 0; margin: 0;
   border: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.bp-x span { width: 56px; height: 56px; box-sizing: border-box; background: #3b2c20; border: 3px solid #5c4632;
-  color: #f7eddb; font-size: 30px; line-height: 50px; text-align: center; font-family: Galmuri14, Galmuri11, sans-serif; }
+.bp-x span { width: max(56px, calc(40px / var(--k, 1))); height: max(56px, calc(40px / var(--k, 1))); box-sizing: border-box; background: #3b2c20; border: 3px solid #5c4632;
+  color: #f7eddb; font-size: 30px; line-height: 1; display: flex; align-items: center; justify-content: center; font-family: Galmuri14, Galmuri11, sans-serif; }
 .bp-x:active span { background: #5c4632; }
 .bp-body { flex: 1 0 auto; display: flex; flex-direction: column; gap: ${GAP}px; }
 .bp-smalls { display: flex; flex-wrap: wrap; justify-content: center; gap: ${GAP}px; }
@@ -112,19 +114,19 @@ const CSS = `
   text-decoration: none; cursor: pointer; }
 .bp-cell img { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: auto; }
 .bp-cell .bp-alt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  padding: 8px; box-sizing: border-box; color: #ffe2a8; font-size: 16px; text-align: center; }
+  padding: 8px; box-sizing: border-box; color: #ffe2a8; font-size: max(16px, calc(12px / var(--k, 1))); text-align: center; }
 .bp-big { width: ${INNER_W}px; height: ${BIG_H}px; }
 .bp-small { width: ${SMALL_W}px; height: ${SMALL_H}px; }
-.bp-tag { position: absolute; left: 6px; top: 6px; padding: 2px 6px; font-size: 12px; line-height: 16px;
+.bp-tag { position: absolute; left: 6px; top: 6px; padding: 2px 6px; font-size: max(12px, calc(12px / var(--k, 1))); line-height: 1.3;
   color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 3px; pointer-events: none; }
 .bp-tag.bp-dev { background: rgba(47, 74, 58, 0.85); }
-.bp-empty { color: #b9a68a; font-size: 18px; text-align: center; padding: 40px 0; }
-.bp-foot { height: ${FOOT_H}px; display: flex; align-items: center; justify-content: space-between; }
-.bp-check { display: flex; align-items: center; gap: 10px; height: 56px; padding-right: 12px; color: #f7eddb;
-  font-size: 17px; cursor: pointer; }
-.bp-check input { width: 30px; height: 30px; margin: 0; accent-color: #ffc04a; cursor: pointer; }
-.bp-pager { display: flex; align-items: center; gap: 6px; color: #f7eddb; font-size: 18px; }
-.bp-pager button { width: 56px; height: 52px; border: 3px solid #5c4632; background: #3b2c20; color: #f7eddb;
+.bp-empty { color: #b9a68a; font-size: max(18px, calc(12px / var(--k, 1))); text-align: center; padding: 40px 0; }
+.bp-foot { height: max(${FOOT_H}px, calc(48px / var(--k, 1))); display: flex; align-items: center; justify-content: space-between; }
+.bp-check { display: flex; align-items: center; gap: 10px; height: max(56px, calc(40px / var(--k, 1))); padding-right: 12px; color: #f7eddb;
+  font-size: max(17px, calc(12px / var(--k, 1))); cursor: pointer; }
+.bp-check input { width: max(30px, calc(20px / var(--k, 1))); height: max(30px, calc(20px / var(--k, 1))); margin: 0; accent-color: #ffc04a; cursor: pointer; }
+.bp-pager { display: flex; align-items: center; gap: 6px; color: #f7eddb; font-size: max(18px, calc(12px / var(--k, 1))); }
+.bp-pager button { width: max(56px, calc(40px / var(--k, 1))); height: max(52px, calc(40px / var(--k, 1))); border: 3px solid #5c4632; background: #3b2c20; color: #f7eddb;
   font-size: 20px; font-family: inherit; cursor: pointer; padding: 0; }
 .bp-pager button:disabled { opacity: 0.35; cursor: default; }
 .bp-pager span { min-width: 56px; text-align: center; }
@@ -301,6 +303,7 @@ export function openBanners (game)
 
         stage.style.width = `${w / k}px`;
         stage.style.transform = `scale(${k})`;
+        stage.style.setProperty('--k', k);
     };
 
     fit();

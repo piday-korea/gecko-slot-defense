@@ -5,7 +5,46 @@
 import { FONT, FONT_BIG } from '../fonts';
 import { sfx } from '../audio/sfx';
 
-export const H = 720;
+export const H = 720; // 설계 기준 높이. 태블릿(4:3)에서는 실제 게임 높이가 이보다 크다(screen.js) → sceneH()
+
+// ---------- 화면 배율에 맞춘 글씨·버튼 크기 ----------
+// 게임은 높이 720(게임 좌표)으로 그리고 화면 크기에 맞춰 줄이거나 키운다. 폰 가로 화면(높이 360~411)에서는
+// 게임 1픽셀이 실제 화면 약 0.5픽셀이라, 게임 좌표 13px 글씨가 실제로는 6~7px로 보여 읽기 힘들다.
+// 그래서 글씨·버튼은 "실제 화면에서의 크기"를 기준으로 최소 크기를 지킨다.
+export const MIN_TEXT_PX = 12; // 실제 화면에서 가장 작은 글씨 (CSS px)
+export const MIN_TAP_PX = 40; // 실제 화면에서 손가락으로 누르기 쉬운 버튼 크기 (CSS px)
+
+// 지금 게임 높이 (보통 720, 태블릿 4:3이면 최대 960)
+export const sceneH = (scene) => Math.round(scene.scale.height) || H;
+
+// 게임 1픽셀이 실제 화면에서 몇 픽셀인지 (폰 가로 0.5 정도, 1920×1080 PC 1.5)
+export function screenScale (scene)
+{
+    const s = scene.scale;
+    const k = s.displaySize.height / s.height;
+
+    return k > 0 ? k : 1;
+}
+
+// 글씨 크기(게임 좌표) → 실제 화면에서 MIN_TEXT_PX 이상 보이는 크기.
+// 큰 화면(PC)에서는 그대로, 작은 화면에서만 커진다. 작은 글씨가 가장 많이 커지고, 제목 같은 큰 글씨는 조금만
+// 커져서 크기 차이(제목 > 본문)는 남는다.
+export function fs (scene, size)
+{
+    const min = MIN_TEXT_PX / screenScale(scene);
+
+    return Math.ceil(Math.max(size, min + (size - MIN_TEXT_PX) * 0.35));
+}
+
+// 버튼 크기(게임 좌표) → 실제 화면에서 MIN_TAP_PX 이상 되는 크기
+export function tapSize (scene, n = 0)
+{
+    return Math.max(n, Math.ceil(MIN_TAP_PX / screenScale(scene)));
+}
+
+// 작은 화면인지: 게임이 실제 화면에 줄어서 보이는 곳(폰 가로, 태블릿, 작은 노트북 창).
+// 이런 화면은 글씨·버튼이 커지므로 배치를 넉넉하게 바꾼다. 게임 1픽셀이 실제 0.95픽셀보다 작으면
+export const isSmall = (scene) => screenScale(scene) < 0.95;
 
 // 색 (Game.js와 같은 값)
 export const C = {
@@ -45,7 +84,7 @@ export function blockedTap (scene, c, w, why)
 
     // 문구는 버튼 바로 위, 버튼과 같은 곳(창 컨테이너나 겹)에 넣는다. 버튼 안에 넣으면 흐린 버튼과 같이 흐려져서 따로 둔다
     const t = scene.add.text((c.shakeX0 ?? c.x) + w / 2, c.y - 6, why, {
-        fontFamily: FONT, fontSize: '16px', color: '#ffd0c4', align: 'center',
+        fontFamily: FONT, fontSize: `${fs(scene, 16)}px`, color: '#ffd0c4', align: 'center',
         backgroundColor: '#2a0f0b', padding: { x: 12, y: 6 }
     }).setOrigin(0.5, 1);
     const p = c.parentContainer || c.displayList;
@@ -70,31 +109,148 @@ export function blockedTap (scene, c, w, why)
     });
 }
 
+// 위아래로 끌어서(또는 마우스 휠로) 보는 칸. 작은 화면에서 글씨가 커져 창 안에 다 안 들어갈 때 쓴다.
+// 쓰는 법: const sv = scrollView(scene, 창컨테이너, x, y, w, h) → sv.c에 평소처럼 (화면 좌표로) 그린 뒤 sv.done()
+// 칸 밖은 가림막(Mask 필터)으로 안 보이고, 칸 밖으로 나간 버튼은 눌리지 않는다. 내용이 칸보다 작으면 그냥 그대로.
+// 칸 안 버튼은 손가락을 떼는 순간 눌리게(style.up) 만들면 끌기와 헷갈리지 않는다.
+export function scrollView (scene, parent, x, y, w, h)
+{
+    const c = scene.add.container(0, 0);
+    const bar = scene.add.graphics();
+    let off = 0;
+    let max = 0;
+    let drag = null; // { py: 누른 곳 y, off0: 그때 off }
+
+    parent.add([ c, bar ]);
+
+    const inView = (p) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
+
+    // 칸 밖으로 나간 버튼은 못 누르게 (뒤의 검은 막 위로 나와도 안 눌리게). 반쯤 걸친 버튼도 안 눌림(위 탭 버튼과 헷갈리지 않게)
+    const clip = () =>
+    {
+        const walk = (list) =>
+        {
+            for (const o of list)
+            {
+                if (o.input && o.getBounds)
+                {
+                    const b = o.getBounds();
+
+                    o.input.enabled = b.top >= y - 2 && b.bottom <= y + h + 2;
+                }
+                if (o.list) walk(o.list);
+            }
+        };
+
+        walk(c.list);
+    };
+
+    const set = (v) =>
+    {
+        off = Math.max(0, Math.min(max, Math.round(v)));
+        c.y = -off;
+        clip();
+        bar.clear();
+        if (max <= 0) return;
+
+        // 오른쪽 스크롤 막대 (어디쯤 보고 있는지)
+        const bh = Math.max(30, Math.round(h * h / (h + max)));
+        const by = y + Math.round((h - bh) * off / max);
+
+        bar.fillStyle(0x000000, 0.35).fillRect(x + w - 6, y, 6, h);
+        bar.fillStyle(0xffc04a, 0.8).fillRect(x + w - 6, by, 6, bh);
+    };
+
+    const onDown = (p) => { if (max > 0 && inView(p)) drag = { py: p.y, off0: off }; };
+    const onMove = (p) => { if (drag && p.isDown) set(drag.off0 - (p.y - drag.py)); };
+    const onUp = () => { drag = null; };
+    const onWheel = (p, objs, dx, dy) => { if (max > 0 && inView(p)) set(off + dy * 0.6); };
+
+    scene.input.on('pointerdown', onDown);
+    scene.input.on('pointermove', onMove);
+    scene.input.on('pointerup', onUp);
+    scene.input.on('wheel', onWheel);
+    c.once('destroy', () =>
+    {
+        scene.input.off('pointerdown', onDown);
+        scene.input.off('pointermove', onMove);
+        scene.input.off('pointerup', onUp);
+        scene.input.off('wheel', onWheel);
+    });
+
+    return {
+        c,
+        // 다 그린 뒤: 내용 맨 아래(bottom, 화면 좌표)를 주면 끌 수 있는 길이를 정한다
+        done (bottom)
+        {
+            max = Math.max(0, Math.ceil(bottom - (y + h)));
+
+            if (max > 0 && c.enableFilters)
+            {
+                const mg = scene.make.graphics({ add: false });
+
+                mg.fillStyle(0xffffff).fillRect(x, y, w, h);
+                c.enableFilters();
+                c.filters.external.addMask(mg);
+                c.once('destroy', () => mg.destroy());
+            }
+            set(0);
+
+            return max;
+        },
+        // 내용 맨 아래 y: 칸 안 글·그림 중 가장 아래 (그래픽은 크기를 몰라 빼고 잰다)
+        bottom ()
+        {
+            let b = y;
+            const walk = (list) =>
+            {
+                for (const o of list)
+                {
+                    if (o.list) { walk(o.list); continue; }
+                    if (o.type === 'Graphics' || !o.getBounds) continue;
+                    b = Math.max(b, o.getBounds().bottom);
+                }
+            };
+
+            walk(c.list);
+
+            return b;
+        }
+    };
+}
+
 // 확인 창: 지금 떠 있는 창(parent 컨테이너) 위에 작은 확인 판을 덮는다. [취소]는 확인 판만 닫는다.
 // opts = { title, text, yes: 확인 버튼 글자, onYes }. 씬에 text·panel·button 도구가 있어야 한다(둥지·게임 씬)
 export function confirmBox (scene, parent, opts)
 {
     const W = scene.L.W;
-    const MW = 560;
-    const MH = 250;
-    const x = Math.round((W - MW) / 2);
-    const y = Math.round((H - MH) / 2);
+    const small = isSmall(scene);
+    const MW = small ? 820 : 560; // 작은 화면은 글씨가 커서 넓게
+    const bh = tapSize(scene, 64);
     const c = scene.add.container(0, 0);
-    const back = scene.add.rectangle(-2000, 0, W + 4000, H, 0x000000, 0.6).setOrigin(0).setInteractive();
+    const back = scene.add.rectangle(-2000, -2000, W + 4000, sceneH(scene) + 4000, 0x000000, 0.6).setOrigin(0).setInteractive();
     const g = scene.add.graphics();
+    const x = Math.round((W - MW) / 2);
 
-    scene.panel(g, x, y, MW, MH);
     c.add([ back, g ]);
     parent.add(c);
 
-    scene.text(c, x + 32, y + 26, opts.title || '확인', 24, C.amb, { big: true });
-    scene.text(c, x + 32, y + 72, opts.text, 18, C.ink, { shadow: 0, wrap: MW - 64 });
+    // 글을 먼저 (창 위쪽 0 기준으로) 쌓아서 높이를 잰 뒤, 화면 가운데로 옮기고 판을 그린다
+    const tt = scene.text(c, x + 32, 26, opts.title || '확인', 24, C.amb, { big: true });
+    const bt = scene.text(c, x + 32, Math.max(72, tt.y + tt.height + 12), opts.text, 18, C.ink, { shadow: 0, wrap: MW - 64 });
+    const by0 = Math.max(250 - 32 - 64, bt.y + bt.height + 20);
+    const MH = by0 + bh + 32;
+    const y = Math.round((sceneH(scene) - MH) / 2);
+
+    tt.y += y;
+    bt.y += y;
+    scene.panel(g, x, y, MW, MH);
 
     const bw = (MW - 64 - 16) / 2;
-    const by = y + MH - 32 - 64;
+    const by = y + by0;
 
-    scene.button(x + 32, by, bw, 64, '취소', () => c.destroy(), { parent: c, size: 18 });
-    scene.button(x + 32 + bw + 16, by, bw, 64, opts.yes || '확인', () =>
+    scene.button(x + 32, by, bw, bh, '취소', () => c.destroy(), { parent: c, size: 18 });
+    scene.button(x + 32 + bw + 16, by, bw, bh, opts.yes || '확인', () =>
     {
         c.destroy();
         opts.onYes();
@@ -108,7 +264,7 @@ export const UI_KIT = {
     {
         const t = this.add.text(x, y, str, {
             fontFamily: opts.big ? FONT_BIG : FONT,
-            fontSize: `${size}px`,
+            fontSize: `${fs(this, size)}px`,
             color,
             align: opts.align || 'left',
             shadow: { offsetX: opts.shadow ?? 2, offsetY: opts.shadow ?? 2, color: '#000', fill: true },
@@ -118,6 +274,17 @@ export const UI_KIT = {
         layer.add(t);
 
         return t;
+    },
+
+    // 글자 폭 재기 (버튼 폭을 글자에 맞출 때). size는 text()와 같은 기준 크기
+    textW (str, size, big = false)
+    {
+        const t = this.add.text(0, 0, str, { fontFamily: big ? FONT_BIG : FONT, fontSize: `${fs(this, size)}px` });
+        const w = Math.ceil(t.width);
+
+        t.destroy();
+
+        return w;
     },
 
     // 검은 테두리 + 나무 테두리 두 겹 + 모서리 깎기
@@ -147,7 +314,7 @@ export const UI_KIT = {
         const c = this.add.container(x, y);
         const g = this.add.graphics();
         const t = this.add.text(w / 2, h / 2, label, {
-            fontFamily: FONT, fontSize: `${style.size || 15}px`, color: style.color || C.ink, align: 'center'
+            fontFamily: FONT, fontSize: `${fs(this, style.size || 15)}px`, color: style.color || C.ink, align: 'center'
         }).setOrigin(0.5);
         let enabled = true;
         let why = null; // 흐릴 때 눌러서 보여 줄 이유
@@ -204,17 +371,34 @@ export const UI_KIT = {
     openModal (w, h)
     {
         const c = this.add.container(0, 0);
-        const back = this.add.rectangle(-2000, 0, this.L.W + 4000, H, 0x000000, 0.8).setOrigin(0).setInteractive();
+        const back = this.add.rectangle(-2000, -2000, this.L.W + 4000, sceneH(this) + 4000, 0x000000, 0.8).setOrigin(0).setInteractive();
         const g = this.add.graphics();
         const x = Math.round((this.L.W - w) / 2);
-        const y = Math.round((H - h) / 2);
+        const y = Math.max(0, Math.round((sceneH(this) - h) / 2));
 
         this.panel(g, x, y, w, h);
         c.add([ back, g ]);
         this.modalLayer.add(c);
         this.modal = c;
 
-        return { c, x, y };
+        return { c, x, y, w, h };
+    },
+
+    // 다 그린 팝업을 실제 내용 높이(h)에 맞춘다: 판을 다시 그리고 화면 가운데로 옮긴다 (안의 것도 같이)
+    // 글씨 크기가 화면마다 달라서, 글을 차례로 쌓은 뒤 높이를 정할 때 쓴다. m = openModal이 돌려준 것
+    fitModal (m, h)
+    {
+        const g = m.c.list[1];
+        const ny = Math.max(0, Math.round((sceneH(this) - h) / 2));
+        const dy = ny - m.y;
+
+        g.clear();
+        this.panel(g, m.x, ny, m.w, h);
+        for (const o of m.c.list.slice(2)) o.y += dy;
+        m.y = ny;
+        m.h = h;
+
+        return m;
     },
 
     closeModal ()
@@ -227,8 +411,8 @@ export const UI_KIT = {
     // 효과 겹(fx)에 번쩍임·큰 글자를 준비한다 (create에서 한 번)
     buildFx ()
     {
-        this.flashRect = this.add.rectangle(-2000, 0, this.L.W + 4000, H, 0xffffff).setOrigin(0).setAlpha(0);
-        this.jkText = this.add.text(this.L.W / 2, H * 0.4, '', {
+        this.flashRect = this.add.rectangle(-2000, -2000, this.L.W + 4000, sceneH(this) + 4000, 0xffffff).setOrigin(0).setAlpha(0);
+        this.jkText = this.add.text(this.L.W / 2, sceneH(this) * 0.4, '', {
             fontFamily: FONT_BIG, fontSize: '100px', color: '#ffe066',
             stroke: '#000', strokeThickness: 6,
             shadow: { offsetX: 5, offsetY: 5, color: '#c2185b', fill: true, stroke: true }
@@ -265,11 +449,11 @@ export const UI_KIT = {
 
                 t.setAlpha(along(p, [ [ 0, 0 ], [ 0.2, 1 ], [ 0.7, 1 ], [ 1, 0 ] ]));
                 t.setScale(along(p, [ [ 0, 0.3 ], [ 0.2, 1.15 ], [ 0.7, 1 ], [ 1, 1 ] ]));
-                t.y = H * 0.4 - along(p, [ [ 0, 0 ], [ 0.7, 0 ], [ 1, 0.2 ] ]) * t.height;
+                t.y = sceneH(this) * 0.4 - along(p, [ [ 0, 0 ], [ 0.7, 0 ], [ 1, 0.2 ] ]) * t.height;
             }
         });
 
-        this.coins(36, at ? at.x : this.L.W / 2, at ? at.y : H / 2);
+        this.coins(36, at ? at.x : this.L.W / 2, at ? at.y : sceneH(this) / 2);
     },
 
     // 동전 튀기기 (둥지 골드 아이콘)

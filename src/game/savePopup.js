@@ -11,6 +11,8 @@ const PANEL_W = 780;
 
 let root = null; // 떠 있는 창(없으면 null)
 
+// 크기는 게임 좌표(높이 720)로 적고 통째로 줄이는데, 폰에서는 반쯤으로 줄어 글씨·버튼이 너무 작아진다.
+// 그래서 글씨·버튼 크기는 max(원래 크기, 실제 화면 12px·40px이 되는 크기)로 적는다. --k = 줄이는 배율(fit에서 넣음)
 const CSS = `
 .sp-root { position: absolute; inset: 0; z-index: 11; overflow: hidden; touch-action: manipulation;
   font-family: Galmuri11, sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -24,24 +26,24 @@ const CSS = `
   font-family: Galmuri14, Galmuri11, sans-serif; font-size: 28px; }
 .sp-x { position: absolute; right: -24px; top: -24px; width: 100px; height: 100px; padding: 0; margin: 0;
   border: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.sp-x span { width: 56px; height: 56px; box-sizing: border-box; background: #3b2c20; border: 3px solid #5c4632;
-  color: #f7eddb; font-size: 30px; line-height: 50px; text-align: center; font-family: Galmuri14, Galmuri11, sans-serif; }
+.sp-x span { width: max(56px, calc(40px / var(--k, 1))); height: max(56px, calc(40px / var(--k, 1))); box-sizing: border-box; background: #3b2c20; border: 3px solid #5c4632;
+  color: #f7eddb; font-size: 30px; line-height: 1; display: flex; align-items: center; justify-content: center; font-family: Galmuri14, Galmuri11, sans-serif; }
 .sp-x:active span { background: #5c4632; }
-.sp-text { font-size: 20px; line-height: 1.5; color: #f7eddb; white-space: pre-line; }
+.sp-text { font-size: max(20px, calc(12px / var(--k, 1))); line-height: 1.5; color: #f7eddb; white-space: pre-line; }
 .sp-text b { color: #ffc04a; font-weight: normal; }
 .sp-code { display: block; width: 100%; height: 190px; box-sizing: border-box; margin: 0; padding: 12px 14px; resize: none;
   background: #120d0a; color: #ffe2a8; border: 3px solid #5c4632; outline: none; border-radius: 0;
-  font-family: monospace; font-size: 18px; line-height: 1.35; word-break: break-all; overflow-y: auto;
+  font-family: monospace; font-size: max(18px, calc(12px / var(--k, 1))); line-height: 1.35; word-break: break-all; overflow-y: auto;
   -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; touch-action: pan-y; }
 .sp-code:focus { border-color: #ffc04a; }
 .sp-code::placeholder { color: #8a7660; font-family: Galmuri11, sans-serif; }
 .sp-row { display: flex; gap: 14px; }
-.sp-btn { flex: 1; height: 68px; padding: 0 10px; border: 3px solid #0b0705; background: #3b2c20; color: #f7eddb;
-  font-family: Galmuri11, sans-serif; font-size: 22px; cursor: pointer; box-shadow: inset 0 3px 0 rgba(255,255,255,.13), inset 0 -3px 0 rgba(0,0,0,.4); }
+.sp-btn { flex: 1; height: max(68px, calc(40px / var(--k, 1))); padding: 0 10px; border: 3px solid #0b0705; background: #3b2c20; color: #f7eddb;
+  font-family: Galmuri11, sans-serif; font-size: max(22px, calc(12px / var(--k, 1))); cursor: pointer; box-shadow: inset 0 3px 0 rgba(255,255,255,.13), inset 0 -3px 0 rgba(0,0,0,.4); }
 .sp-btn:active { transform: translateY(1px); }
 .sp-btn.sp-main { background: linear-gradient(#ffd36b, #e09b1d); color: #3a1d00; }
 .sp-btn:disabled { opacity: 0.4; cursor: default; }
-.sp-msg { min-height: 30px; font-size: 20px; line-height: 1.5; color: #b9a68a; }
+.sp-msg { min-height: 30px; font-size: max(20px, calc(12px / var(--k, 1))); line-height: 1.5; color: #b9a68a; }
 .sp-msg.sp-bad { color: #ff9c8a; }
 .sp-msg.sp-good { color: #9be38a; }
 .sp-ask { position: absolute; inset: 0; background: rgba(8, 5, 3, 0.82); display: flex; align-items: center; justify-content: center; }
@@ -134,6 +136,7 @@ function openFrame (title)
 
         stage.style.width = `${w / k}px`;
         stage.style.transform = `scale(${k})`;
+        stage.style.setProperty('--k', k);
     };
 
     fit();
