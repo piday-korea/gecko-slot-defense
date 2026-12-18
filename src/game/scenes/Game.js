@@ -28,6 +28,7 @@ import NEST from '../../data/nest.json';
 import DAILY from '../../data/daily.json';
 import { stageById, waveRecord } from '../battle/stageLogic';
 import { josa } from '../josa';
+import { buildDragonBtn, placeDragonBtn, updateDragonBtn, synergyRoom, dragonFieldTap, dragonInfoTap, startDragonIntro, resetDragonUi, drawDragon, placeTestDragon } from './dragonUi';
 
 // 게임 씬: v4 프로토타입의 슬롯(5릴 20라인 파충류 슬롯)과 디펜스 전투를 옮겼다.
 // 화면 배치: 위 상단 바, 왼쪽 슬롯 캐비닛(v4 폭의 3/4), 오른쪽 전장 + 아래 스킬 막대.
@@ -248,6 +249,7 @@ export class Game extends Scene
             newBug: (t) => this.newBug(t),
             endlessChoice: () => this.openEndlessChoice(),
             merge: (m) => this.mergeFx.push({ ...m, t0: this.lastT || 0 }),
+            dragon: (m) => startDragonIntro(this, m), // 하늘의 용 합체 연출 (dragonUi.js)
             size: (t) => { const img = this.textures.get(`bug-${t}-0`).getSourceImage(); return { w: img.width, h: img.height }; },
             bugColor: (t) => bugColor(t)
         });
@@ -385,8 +387,16 @@ export class Game extends Scene
             this.time.delayedCall(400, () => this.showBanner(`확인용: 알 낳기·파이어업 Lv.${lv}`));
         }
 
+        // 확인용 ?test=dragon (&n=6): 판을 시작하자마자 3성 딜러 n마리 (한 번만, battle.json dragon.testDealers)
+        if (TEST.dragon)
+        {
+            placeTestDragon(this, TEST.dragon);
+            TEST.dragon = 0;
+        }
+
         this.sfShown = null; // 새 판 시작 숫자에는 +N을 띄우지 않음
         this.mergeFx = [];
+        resetDragonUi(this);
         this.renderBuffs();
         if (buffs.length) this.time.delayedCall(400, () => this.showBanner(`먹이 버프 ${buffs.length}개 적용!`));
         this.out.setText('레버를 당겨요. 왼쪽부터 같은 계열 3개가 이어지면 소환!');
@@ -856,6 +866,9 @@ export class Game extends Scene
         this.ui.add(this.synRow);
         this.synSig = null;
 
+        // 하늘의 용 합체 버튼 (시너지 줄 오른쪽 끝, dragonUi.js)
+        buildDragonBtn(this);
+
         // 정보 패널 (v4 .info): 소환 대기 / 고른 딜러 / 크레
         this.info = null;
         this.infoSig = null;
@@ -1161,6 +1174,7 @@ export class Game extends Scene
         this.placeEndless();
         this.synRow.setPosition(L.SX, L.SY + L.SH + 6);
         this.synSig = null;
+        placeDragonBtn(this);
         this.placeBanner();
         this.placeBugNote();
         this.placeBuffs();
@@ -2101,6 +2115,7 @@ export class Game extends Scene
         }
 
         this.drawMerge(t, a2);
+        drawDragon(this, t, a2); // 하늘의 용 (합체 연출·떠다니기·브레스, dragonUi.js)
 
         // 곤충 (그리는 동안 목록이 바뀌어도 건너뛰지 않게 복사본을 돈다)
         for (const e of [ ...S.en ])
@@ -2594,8 +2609,9 @@ export class Game extends Scene
 
         this.cardBtn.setEnabled((S.sf >= SKILLS.cardCost || S.freeCards > 0) && !S.over && !noCard, cardWhy);
 
-        // 시너지 칩
+        // 시너지 칩, 하늘의 용 합체 버튼
         this.renderSynergy();
+        updateDragonBtn(this);
 
         this.refreshHud();
         this.renderSkills();
@@ -2623,7 +2639,7 @@ export class Game extends Scene
         const GAP = 6;
         const IC = Math.round(CH * 0.72); // 아이콘 자리
         const TX = IC + 8; // 글자 시작
-        const maxW = this.L.SW;
+        const maxW = synergyRoom(this); // 오른쪽 끝은 하늘의 용 합체 버튼 자리
         const label = (x) => `${x.label} ${x.pct ? x.count + '%' : x.on && x.count >= x.need ? x.count : x.count + '/' + x.need}`;
         const effect = (x) => (x.on ? x.text : '+1이면 ' + x.next);
 
@@ -2959,6 +2975,10 @@ export class Game extends Scene
 
         // 헛클릭 표시: 누른 자리에 빨간 네모. shake = 배치해야 하는데 잘못 눌렀으면 칸들도 흔들림
         const missAt = (shake) => { this.missFx = { x: lx, y: ly, t: this.lastT || 0, shake }; };
+
+        // 하늘의 용: 합칠 3성 고르기 중이면 고르기, 용을 누르면 세기 안내 (dragonUi.js)
+        if (dragonFieldTap(this, c, r)) return;
+        if (!S.pending && dragonInfoTap(this, lx, ly)) return;
 
         if (c >= 0 && r >= 0)
         {
