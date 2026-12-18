@@ -1,7 +1,7 @@
 import { Scene } from 'phaser';
 import { tryFullscreen } from '../screen';
 import { SV } from '../save';
-import { UI_KIT, C, clearLayer } from './uiKit';
+import { UI_KIT, C, clearLayer, fs } from './uiKit';
 import { FONT, FONT_BIG } from '../fonts';
 import { heroKey, HERO_FRAME } from '../art/morphArt';
 import { PROMO, linkButtons } from './promo';
@@ -42,17 +42,17 @@ export class Title extends Scene
         this.time.addEvent({ delay: 520, loop: true, callback: () => { breath ^= 1; hero.setTexture(heroKey('normal', 3, 0, breath ? HERO_FRAME.idle1 : HERO_FRAME.idle0)); } });
 
         const title = this.add.text(0, 0, '크레 슬롯 디펜스', {
-            fontFamily: FONT_BIG, fontSize: 76, color: '#ffc04a',
+            fontFamily: FONT_BIG, fontSize: fs(this, 76), color: '#ffc04a',
             stroke: '#3a1d00', strokeThickness: 10,
             shadow: { offsetX: 0, offsetY: 6, color: '#120a06', fill: true, stroke: true }
         }).setOrigin(0.5);
 
         const hint = this.add.text(0, 0, '화면을 탭하면 시작', {
-            fontFamily: FONT, fontSize: 30, color: '#ffe08a', stroke: '#120a06', strokeThickness: 6
+            fontFamily: FONT, fontSize: fs(this, 30), color: '#ffe08a', stroke: '#120a06', strokeThickness: 6
         }).setOrigin(0.5);
 
         const credit = this.add.text(0, 0, PROMO.creditLine, {
-            fontFamily: FONT, fontSize: '14px', color: C.mut
+            fontFamily: FONT, fontSize: `${fs(this, 14)}px`, color: C.mut
         }).setOrigin(0.5, 1);
 
         // 홍보 칸(링크 버튼). 화면 가로가 바뀌면 다시 그린다

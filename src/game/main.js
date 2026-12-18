@@ -3,7 +3,7 @@ import { Boot } from './scenes/Boot';
 import { Title } from './scenes/Title';
 import { Nest } from './scenes/Nest';
 import { Game as GameScene } from './scenes/Game';
-import { setupScreen, attachGame, showA2hsGuide } from './screen';
+import { setupScreen, attachGame, showA2hsGuide, currentGameSize } from './screen';
 import { startSeenClock } from './daily/dailyLogic';
 import { settleLeftRun } from './battle/battle';
 
@@ -15,11 +15,12 @@ const config = {
     parent: 'game-container',
     backgroundColor: '#1d2b1f',
     pixelArt: true,
-    // 높이 720은 그대로, 화면이 더 넓으면 가로를 늘려 꽉 채운다(EXPAND).
-    // 가로가 늘어나는 한도(21:9)와 노치·홈바 피하기는 screen.js와 index.html이 맡는다.
+    // 게임 크기(정수)는 screen.js가 화면 비율에 맞춰 정하고(16:9보다 넓으면 가로, 좁으면 세로를 늘림),
+    // 그 크기를 칸에 꼭 맞게 확대·축소한다(FIT). 노치·홈바 피하기는 screen.js와 index.html이 맡는다.
     scale: {
-        mode: Scale.EXPAND,
-        autoCenter: Scale.CENTER_BOTH
+        mode: Scale.FIT,
+        autoCenter: Scale.CENTER_BOTH,
+        autoRound: true
     },
     scene: [
         Boot,
@@ -34,9 +35,11 @@ const StartGame = (parent) => {
     startSeenClock(); // 오프라인 보상용: 게임이 켜져 있는 시간을 남김 (기획서 10.8)
     settleLeftRun(); // 지난번에 판 도중 페이지를 떠났으면 그때까지의 보상을 정산 (둥지 화면이 한 번 알려 줌)
 
-    const game = new Game({ ...config, parent });
+    const { w, h } = currentGameSize();
+    const game = new Game({ ...config, width: w, height: h, parent });
 
     attachGame(game);
+    if (import.meta.env.DEV) window.__game = game; // 개발 화면에서만: 화면 크기별 확인 도구가 씬을 열 때 쓴다
     showA2hsGuide();
 
     return game;

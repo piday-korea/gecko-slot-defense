@@ -7,7 +7,7 @@ import { SV, need, stageName, stageIndex } from '../save';
 import { heroKey } from '../art/morphArt';
 import { gainLine } from '../morph/collection';
 import { FONT } from '../fonts';
-import { C } from './uiKit';
+import { C, fs } from './uiKit';
 import { josa } from '../josa';
 import BATTLE from '../../data/battle.json';
 import { KINDS, MAX_BUFFS, BUFF, GRADE, buffList, buffDesc, groupBuffs, canFeed, feedOdds, feed } from '../feed/feedLogic';
@@ -29,7 +29,7 @@ export function buffChip (scene, id, n, opts = {})
     ic.setScale(Math.max(1, Math.floor((h - 8) / ic.height)));
 
     const label = opts.short ? `${b.name}${n > 1 ? ` ×${n}` : ''}` : buffDesc(id, n);
-    const t = scene.add.text(6 + ic.displayWidth + 8, h / 2, label, { fontFamily: FONT, fontSize: `${size}px`, color: C.ink }).setOrigin(0, 0.5);
+    const t = scene.add.text(6 + ic.displayWidth + 8, h / 2, label, { fontFamily: FONT, fontSize: `${fs(scene, size)}px`, color: C.ink }).setOrigin(0, 0.5);
     const w = Math.ceil(t.x + t.width + 10);
 
     bg.fillStyle(C.edge, opts.alpha ?? 1).fillRect(0, 0, w, h);
@@ -59,7 +59,7 @@ export function buffChipRow (scene, layer, x, y, opts = {})
 
     if (!groups.length)
     {
-        if (opts.empty) layer.add(scene.add.text(x, y + (opts.h || 40) / 2, opts.empty, { fontFamily: FONT, fontSize: '14px', color: C.mut }).setOrigin(0, 0.5));
+        if (opts.empty) layer.add(scene.add.text(x, y + (opts.h || 40) / 2, opts.empty, { fontFamily: FONT, fontSize: `${fs(scene, 14)}px`, color: C.mut }).setOrigin(0, 0.5));
 
         return x;
     }
@@ -167,7 +167,7 @@ export function openFeed (scene, anim = null)
         if (!id)
         {
             cg.fillStyle(0x1d150f).fillRect(-RW / 2 + 3, -SH / 2 + 3, RW - 6, SH - 6);
-            card.add(scene.add.text(0, 0, '빈 칸', { fontFamily: FONT, fontSize: '15px', color: '#6e5d4a' }).setOrigin(0.5));
+            card.add(scene.add.text(0, 0, '빈 칸', { fontFamily: FONT, fontSize: `${fs(scene, 15)}px`, color: '#6e5d4a' }).setOrigin(0.5));
             continue;
         }
 
@@ -178,7 +178,7 @@ export function openFeed (scene, anim = null)
         cg.fillStyle(num(G.color)).fillRect(-RW / 2 + 3, -SH / 2 + 3, 8, SH - 6);
 
         const ic = scene.add.image(-RW / 2 + 22, 0, 'buff-' + id).setOrigin(0, 0.5).setScale(3);
-        const tagT = scene.add.text(0, 0, G.name, { fontFamily: FONT, fontSize: '13px', color: '#1a120c' }).setOrigin(0.5);
+        const tagT = scene.add.text(0, 0, G.name, { fontFamily: FONT, fontSize: `${fs(scene, 13)}px`, color: '#1a120c' }).setOrigin(0.5);
         const tagW = tagT.width + 16;
         const tx = -RW / 2 + 22 + ic.displayWidth + 16;
 
@@ -186,8 +186,8 @@ export function openFeed (scene, anim = null)
         cg.fillStyle(num(G.color)).fillRect(tx + 2, -SH / 2 + 12, tagW - 4, 20);
         tagT.setPosition(tx + tagW / 2, -SH / 2 + 22);
         card.add([ ic, tagT,
-            scene.add.text(tx + tagW + 10, -SH / 2 + 22, B.name, { fontFamily: FONT, fontSize: '18px', color: C.ink }).setOrigin(0, 0.5),
-            scene.add.text(tx, SH / 2 - 20, buffDesc(id), { fontFamily: FONT, fontSize: '15px', color: C.cream }).setOrigin(0, 0.5)
+            scene.add.text(tx + tagW + 10, -SH / 2 + 22, B.name, { fontFamily: FONT, fontSize: `${fs(scene, 18)}px`, color: C.ink }).setOrigin(0, 0.5),
+            scene.add.text(tx, SH / 2 - 20, buffDesc(id), { fontFamily: FONT, fontSize: `${fs(scene, 15)}px`, color: C.cream }).setOrigin(0, 0.5)
         ]);
 
         if (i === reveal) revealCard = card;
@@ -213,7 +213,7 @@ export function openFeed (scene, anim = null)
         });
 
         b.t.y -= 12;
-        b.c.add(scene.add.text(BW / 2, BH / 2 + 18, sub, { fontFamily: FONT, fontSize: '12px', color: kind === 'sf' ? '#ffd6ea' : '#5a3300' }).setOrigin(0.5));
+        b.c.add(scene.add.text(BW / 2, BH / 2 + 18, sub, { fontFamily: FONT, fontSize: `${fs(scene, 12)}px`, color: kind === 'sf' ? '#ffd6ea' : '#5a3300' }).setOrigin(0.5));
         b.setEnabled(chk.ok, chk.why);
         btns.push({ b, ok: chk.ok, why: chk.why });
 

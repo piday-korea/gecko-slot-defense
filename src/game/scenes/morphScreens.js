@@ -2,6 +2,7 @@
 // Game 씬의 팝업 도구(openModal·button·text·panel)와 잭팟 연출(jackpot)을 그대로 빌려 쓴다.
 // 규칙(확률·슈퍼푸드·교체)은 morph/morphLogic.js, 숫자는 src/data/morphs.json.
 import { FONT } from '../fonts';
+import { fs } from './uiKit';
 import { sfx, startTick, stopTick } from '../audio/sfx';
 import { SV, stageName } from '../save';
 import { josa } from '../josa';
@@ -124,8 +125,8 @@ export function openMorphSlot (scene, back)
     {
         r.g = scene.add.graphics();
         r.img = scene.add.image(CELL / 2, CELL * 0.45, '__DEFAULT').setScale(1.5);
-        r.gradeT = scene.add.text(CELL / 2, 8, '', { fontFamily: FONT, fontSize: '12px', color: '#2a1a0e' }).setOrigin(0.5, 0);
-        r.nameT = scene.add.text(CELL / 2, CELL - 10, '', { fontFamily: FONT, fontSize: '15px', color: '#2a1a0e' }).setOrigin(0.5, 1);
+        r.gradeT = scene.add.text(CELL / 2, 8, '', { fontFamily: FONT, fontSize: `${fs(scene, 12)}px`, color: '#2a1a0e' }).setOrigin(0.5, 0);
+        r.nameT = scene.add.text(CELL / 2, CELL - 10, '', { fontFamily: FONT, fontSize: `${fs(scene, 15)}px`, color: '#2a1a0e' }).setOrigin(0.5, 1);
         r.cell.add([ r.g, r.img, r.gradeT, r.nameT ]);
     }
 
@@ -496,7 +497,7 @@ function dexDealers (scene, m, MW)
         scene.text(c, x + 92, y + 10, speciesName(id), 15, AMB, { shadow: 0 });
         scene.text(c, x + 92, y + 32, `${DEALERS.families[D.family]} · ${DEALERS.origins[D.origin]}`, 12, '#9be36b', { shadow: 0 });
 
-        const gt = scene.add.text(x + 92, y + 50, G.name, { fontFamily: FONT, fontSize: '11px', color: '#1a120c', backgroundColor: G.color, padding: { x: 4, y: 1 } });
+        const gt = scene.add.text(x + 92, y + 50, G.name, { fontFamily: FONT, fontSize: `${fs(scene, 11)}px`, color: '#1a120c', backgroundColor: G.color, padding: { x: 4, y: 1 } });
 
         c.add(gt);
         scene.text(c, x + 92 + gt.width + 6, y + 51, `${n}번 뽑음`, 11, MUT, { shadow: 0 });
@@ -535,7 +536,7 @@ function dexBugs (scene, m, MW)
         c.add(img);
 
         const tag = scene.add.text(x + 14, y + 70, T.boss ? `${st.name} · 보스` : st.name, {
-            fontFamily: FONT, fontSize: '11px', color: '#1a120c', backgroundColor: T.boss ? '#ff8a6a' : st.color, padding: { x: 4, y: 1 }
+            fontFamily: FONT, fontSize: `${fs(scene, 11)}px`, color: '#1a120c', backgroundColor: T.boss ? '#ff8a6a' : st.color, padding: { x: 4, y: 1 }
         });
 
         c.add(tag);

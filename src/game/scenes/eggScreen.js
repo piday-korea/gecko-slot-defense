@@ -4,13 +4,13 @@
 //   S.egg가 있는 동안 전투(벌레·딜러·스킬)는 멈춘다(Game.update). 'spin' 단계에서만 슬롯이 무료로 돌아간다.
 // 알 그림: tools/ui-art/eggs.mjs (egg-모프, eggcrack-모프-1~4, eggtop-·eggbot-모프, 20×26)
 import { FONT, FONT_BIG } from '../fonts';
+import { fs, sceneH } from './uiKit';
 import { sfx } from '../audio/sfx';
 import { heroKey } from '../art/morphArt';
 import { morphName } from '../morph/morphLogic';
 import { EGG, eggChoices, rollRandom, anyRoll, spinScale } from '../slot/eggLogic';
 import { TEST } from '../save';
 
-const H = 720;
 const ROW_SC = 5; // 아래 줄 알 (100×130)
 const RND_SC = 6; // 위 랜덤 알 (120×156)
 const BIG_SC = 9; // 고른 알 (180×234)
@@ -27,7 +27,7 @@ const AMB = '#ffc04a';
 function txt (scene, parent, x, y, str, size, color, big = false)
 {
     const t = scene.add.text(x, y, str, {
-        fontFamily: big ? FONT_BIG : FONT, fontSize: `${size}px`, color, align: 'center',
+        fontFamily: big ? FONT_BIG : FONT, fontSize: `${fs(scene, size)}px`, color, align: 'center',
         stroke: '#000', strokeThickness: big ? 6 : 4
     }).setOrigin(0.5);
 
@@ -61,7 +61,7 @@ export function openEggPick (scene)
     E.phase = 'pick';
     const c = scene.add.container(0, 0);
     // 뒤 막(터치를 받아 아래 화면이 눌리지 않게, 고른 뒤에는 화면 어디를 눌러도 "톡")
-    const back = scene.add.rectangle(-2000, 0, scene.L.W + 4000, H, 0x0a081e, 0.93).setOrigin(0).setInteractive();
+    const back = scene.add.rectangle(-2000, -2000, scene.L.W + 4000, sceneH(scene) + 4000, 0x0a081e, 0.93).setOrigin(0).setInteractive();
     const root = scene.add.container(Math.round(scene.L.W / 2), 0); // 가운데 기준
 
     c.add([ back, root ]);
@@ -292,7 +292,7 @@ export function openEggPick (scene)
     // 알비노: 화면 전체가 하얗게 번쩍 + 빨간 눈 반짝임 + "알비노!!"
     function albinoFx (baby)
     {
-        const white = scene.add.rectangle(-2000, 0, scene.L.W + 4000, H, 0xffffff, 1).setOrigin(0);
+        const white = scene.add.rectangle(-2000, -2000, scene.L.W + 4000, sceneH(scene) + 4000, 0xffffff, 1).setOrigin(0);
 
         c.add(white);
         scene.tweens.add({ targets: white, alpha: 0, duration: 1400, ease: 'Quad.In', onComplete: () => white.destroy() });

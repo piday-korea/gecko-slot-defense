@@ -13,7 +13,7 @@ import { openUpgrade } from './upgradeScreen';
 import { upgradeOpen, slotLv } from '../slot/upgradeLogic';
 import { openFeed, buffChipRow } from './feedScreen';
 import { feedOpen, MAX_BUFFS, buffList } from '../feed/feedLogic';
-import { UI_KIT, C, H, along, clearLayer } from './uiKit';
+import { UI_KIT, C, along, clearLayer, fs, sceneH, tapSize, isSmall } from './uiKit';
 import { endlessOpen, endlessBest, endlessBestList } from '../battle/endlessLogic';
 import { stageOpen, lockText, stageBest, waveRecord } from '../battle/stageLogic';
 import BATTLE from '../../data/battle.json';
@@ -98,6 +98,7 @@ export class Nest extends Scene
         {
             this.L.W = size.width;
             this.jkText.x = size.width / 2;
+            this.jkText.y = sceneH(this) * 0.4;
             this.draw();
         };
 
@@ -146,6 +147,7 @@ export class Nest extends Scene
         this.drawWallet(W - PAD - 20, PAD + TOP_H / 2);
 
         // 가운데 크레 판
+        const H = sceneH(this); // 보통 720, 태블릿(4:3)은 더 큼 → 가운데 크레 판이 길어진다
         const rowY = H - PAD - ROW_PANEL_H;
         const heroY = PAD + TOP_H + PAD;
         const heroH = rowY - PAD - heroY;
@@ -325,7 +327,7 @@ export class Nest extends Scene
                 b.c.addAt(this.add.image(w / 2, 26, locked ? 'lock' : ic).setScale(2), 1);
             }
 
-            if (sub) b.c.add(this.add.text(w / 2, ic ? 82 : ROW_H / 2 + 18, sub, { fontFamily: b.t.style.fontFamily, fontSize: '13px', color: C.mut }).setOrigin(0.5));
+            if (sub) b.c.add(this.add.text(w / 2, ic ? 82 : ROW_H / 2 + 18, sub, { fontFamily: b.t.style.fontFamily, fontSize: `${fs(this, 13)}px`, color: C.mut }).setOrigin(0.5));
 
             x += w + GAP;
 
@@ -588,7 +590,7 @@ export class Nest extends Scene
     toast (str)
     {
         const t = this.toastText;
-        const y0 = H * 0.45;
+        const y0 = sceneH(this) * 0.45;
 
         t.setText(str);
         t.x = this.L.W / 2;

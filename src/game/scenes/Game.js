@@ -15,7 +15,7 @@ import { openManual } from './manualScreen';
 import { startEggBonus, openEggSummary } from './eggScreen';
 import { EGG, retriggerSpins } from '../slot/eggLogic';
 import { openPrep, prepCost } from './prepScreen';
-import { blockedTap } from './uiKit';
+import { blockedTap, fs, sceneH, tapSize, isSmall } from './uiKit';
 import { buffChip } from './feedScreen';
 import { buffList, groupBuffs, buffDesc, BUFF } from '../feed/feedLogic';
 import { maxSkillSlots } from '../slot/upgradeLogic';
@@ -381,7 +381,7 @@ export class Game extends Scene
     {
         const t = this.add.text(x, y, str, {
             fontFamily: opts.big ? FONT_BIG : FONT,
-            fontSize: `${size}px`,
+            fontSize: `${fs(this, size)}px`,
             color,
             align: opts.align || 'left',
             shadow: { offsetX: opts.shadow ?? 2, offsetY: opts.shadow ?? 2, color: '#000', fill: true },
@@ -420,7 +420,7 @@ export class Game extends Scene
         const c = this.add.container(x, y);
         const g = this.add.graphics();
         const t = this.add.text(w / 2, h / 2, label, {
-            fontFamily: FONT, fontSize: `${style.size || 15}px`, color: style.color || C.ink, align: 'center'
+            fontFamily: FONT, fontSize: `${fs(this, style.size || 15)}px`, color: style.color || C.ink, align: 'center'
         }).setOrigin(0.5);
         let enabled = true;
         let why = null; // 흐릴 때 눌러서 보여 줄 이유 (setEnabled(false, 이유))
@@ -669,7 +669,7 @@ export class Game extends Scene
         if (this.sys.game.device.os.desktop)
         {
             this.spinBtn.c.add(this.add.text(spinW - 10, SPIN_H - 7, 'Space', {
-                fontFamily: FONT, fontSize: '11px', color: '#3a1d00', backgroundColor: '#ffffff55', padding: { x: 4, y: 1 }
+                fontFamily: FONT, fontSize: `${fs(this, 11)}px`, color: '#3a1d00', backgroundColor: '#ffffff55', padding: { x: 4, y: 1 }
             }).setOrigin(1, 1).setAlpha(0.8));
         }
     }
@@ -884,8 +884,8 @@ export class Game extends Scene
             const c = this.add.container(x, y);
             const bg = this.add.graphics();
             const icon = this.add.image(size / 2, size / 2 - 1, '__DEFAULT').setScale(2);
-            const lv = this.add.text(size - 3, 1, '', { fontFamily: FONT, fontSize: '10px', color: C.amb, shadow: { offsetX: 1, offsetY: 1, color: '#000', fill: true } }).setOrigin(1, 0);
-            const nm = this.add.text(size / 2, size - 1, '', { fontFamily: FONT, fontSize: '10px', color: C.ink, shadow: { offsetX: 1, offsetY: 1, color: '#000', fill: true } }).setOrigin(0.5, 1);
+            const lv = this.add.text(size - 3, 1, '', { fontFamily: FONT, fontSize: `${fs(this, 10)}px`, color: C.amb, shadow: { offsetX: 1, offsetY: 1, color: '#000', fill: true } }).setOrigin(1, 0);
+            const nm = this.add.text(size / 2, size - 1, '', { fontFamily: FONT, fontSize: `${fs(this, 10)}px`, color: C.ink, shadow: { offsetX: 1, offsetY: 1, color: '#000', fill: true } }).setOrigin(0.5, 1);
             const mask = this.add.graphics();
             const shine = this.add.rectangle(3, 3, size - 6, size - 6, 0xffffff).setOrigin(0).setAlpha(0); // 자동으로 썼을 때 반짝
             const hit = this.add.zone(0, 0, size, size).setOrigin(0).setInteractive();
@@ -1117,7 +1117,7 @@ export class Game extends Scene
         this.linesG = this.add.graphics();
         // 지금 보여 주는 당첨 줄 이름 (릴 위 가운데)
         this.lineLabel = this.add.text(REEL_X + REELS_W / 2, REEL_Y + 4, '', {
-            fontFamily: FONT, fontSize: '13px', color: '#ffffff', backgroundColor: '#000000c0', padding: { x: 6, y: 3 }
+            fontFamily: FONT, fontSize: `${fs(this, 13)}px`, color: '#ffffff', backgroundColor: '#000000c0', padding: { x: 6, y: 3 }
         }).setOrigin(0.5, 0).setVisible(false);
         this.reelLayer.add([ this.reachG, this.linesG, this.lineLabel ]);
         this.reach = -1;
@@ -1140,7 +1140,7 @@ export class Game extends Scene
         img.setScale(scale);
 
         const label = this.add.text(REEL_W / 2, y + S * 0.84, symbolLabel(k), {
-            fontFamily: FONT, fontSize: `${SYM_FONT}px`, color: '#2a1a0e'
+            fontFamily: FONT, fontSize: `${fs(this, SYM_FONT)}px`, color: '#2a1a0e'
         }).setOrigin(0.5);
 
         return { k, bg, parts: [ bg, img, label ] };
@@ -2510,7 +2510,7 @@ export class Game extends Scene
 
         if (!list.length)
         {
-            row.add(this.add.text(0, 10, '시너지 없음 · 같은 계열 2마리, 같은 출신지 2종(뉴칼레도니아는 크레 포함)을 모으면 켜져요', { fontFamily: FONT, fontSize: '12px', color: C.mut }));
+            row.add(this.add.text(0, 10, '시너지 없음 · 같은 계열 2마리, 같은 출신지 2종(뉴칼레도니아는 크레 포함)을 모으면 켜져요', { fontFamily: FONT, fontSize: `${fs(this, 12)}px`, color: C.mut }));
 
             return;
         }
@@ -2519,13 +2519,13 @@ export class Game extends Scene
         // 가로가 모자라면 먼저 흐린 칩(하나만 더)부터 효과 줄을 빼고, 켜진 칩만으로도 모자라면 모두 뺀다
         const measure = (x, compact) =>
         {
-            const t1 = this.add.text(0, 0, label(x), { fontFamily: FONT, fontSize: '12px' });
+            const t1 = this.add.text(0, 0, label(x), { fontFamily: FONT, fontSize: `${fs(this, 12)}px` });
             const w1 = t1.width;
 
             t1.destroy();
             if (compact) return 34 + w1 + 8;
 
-            const t2 = this.add.text(0, 0, effect(x), { fontFamily: FONT, fontSize: '10px' });
+            const t2 = this.add.text(0, 0, effect(x), { fontFamily: FONT, fontSize: `${fs(this, 10)}px` });
             const w2 = t2.width;
 
             t2.destroy();
@@ -2574,8 +2574,8 @@ export class Game extends Scene
 
             im.setScale(Math.min(26 / im.width, 26 / im.height));
             c.add(im);
-            c.add(this.add.text(34, compact[i] ? CH / 2 - 8 : 3, label(x), { fontFamily: FONT, fontSize: '12px', color: x.on ? '#ffffff' : C.mut }));
-            if (!compact[i]) c.add(this.add.text(34, 19, effect(x), { fontFamily: FONT, fontSize: '10px', color: x.on ? '#9be36b' : C.mut }));
+            c.add(this.add.text(34, compact[i] ? CH / 2 - 8 : 3, label(x), { fontFamily: FONT, fontSize: `${fs(this, 12)}px`, color: x.on ? '#ffffff' : C.mut }));
+            if (!compact[i]) c.add(this.add.text(34, 19, effect(x), { fontFamily: FONT, fontSize: `${fs(this, 10)}px`, color: x.on ? '#9be36b' : C.mut }));
             c.setAlpha(x.on ? 1 : 0.45);
 
             const z = this.add.zone(0, 0, w, CH).setOrigin(0).setInteractive();
@@ -2594,7 +2594,7 @@ export class Game extends Scene
             g.fillStyle(C.edge).fillRect(x0, 0, MORE_W, CH);
             g.fillStyle(0x3b2c20).fillRect(x0 + 2, 2, MORE_W - 4, CH - 4);
             row.add(g);
-            row.add(this.add.text(x0 + MORE_W / 2, CH / 2, '+' + rest.length, { fontFamily: FONT, fontSize: '13px', color: C.ink }).setOrigin(0.5));
+            row.add(this.add.text(x0 + MORE_W / 2, CH / 2, '+' + rest.length, { fontFamily: FONT, fontSize: `${fs(this, 13)}px`, color: C.ink }).setOrigin(0.5));
 
             const z = this.add.zone(x0, 0, MORE_W, CH).setOrigin(0).setInteractive();
 
@@ -2609,7 +2609,7 @@ export class Game extends Scene
         if (this.synTip) this.synTip.destroy();
 
         const L = this.L;
-        const t = this.add.text(0, 0, str, { fontFamily: FONT, fontSize: '13px', color: C.ink, lineSpacing: 4, wordWrap: { width: Math.min(520, L.SW - 40), useAdvancedWrap: true } });
+        const t = this.add.text(0, 0, str, { fontFamily: FONT, fontSize: `${fs(this, 13)}px`, color: C.ink, lineSpacing: 4, wordWrap: { width: Math.min(520, L.SW - 40), useAdvancedWrap: true } });
         const w = t.width + 24;
         const h = t.height + 18;
         const c = this.add.container(L.SX + 6, L.SY + L.SH - h - 6);
@@ -2770,19 +2770,19 @@ export class Game extends Scene
 
         im.setScale(Math.min(66 / im.width, 60 / im.height));
 
-        const nt = this.add.text(92, 16, name, { fontFamily: FONT, fontSize: '15px', color: C.amb });
+        const nt = this.add.text(92, 16, name, { fontFamily: FONT, fontSize: `${fs(this, 15)}px`, color: C.amb });
         const parts = [ g, im, nt ];
 
         // 등급 딱지
         if (grade)
         {
-            const gt = this.add.text(92 + nt.width + 10, 17, grade.name, { fontFamily: FONT, fontSize: '11px', color: '#1a120c', backgroundColor: grade.color, padding: { x: 5, y: 1 } });
+            const gt = this.add.text(92 + nt.width + 10, 17, grade.name, { fontFamily: FONT, fontSize: `${fs(this, 11)}px`, color: '#1a120c', backgroundColor: grade.color, padding: { x: 5, y: 1 } });
 
             parts.push(gt);
         }
 
         const dt = this.add.text(92, 40, desc, {
-            fontFamily: FONT, fontSize: '12px', color: C.ink, lineSpacing: 3, wordWrap: { width: w - 110, useAdvancedWrap: true }
+            fontFamily: FONT, fontSize: `${fs(this, 12)}px`, color: C.ink, lineSpacing: 3, wordWrap: { width: w - 110, useAdvancedWrap: true }
         });
         const maxH = this.L.SH - 12;
         let by = Math.max(84, 40 + dt.height + 8);
@@ -2886,10 +2886,10 @@ export class Game extends Scene
     {
         const c = this.add.container(0, 0);
         // 뒤 막은 화면보다 넉넉히 깐다: 도중에 화면 가로가 바뀌어 팝업이 옮겨져도 빈틈이 안 생기게
-        const back = this.add.rectangle(-2000, 0, this.L.W + 4000, H, 0x000000, 0.8).setOrigin(0).setInteractive();
+        const back = this.add.rectangle(-2000, -2000, this.L.W + 4000, sceneH(this) + 4000, 0x000000, 0.8).setOrigin(0).setInteractive();
         const g = this.add.graphics();
         const x = Math.round((this.L.W - w) / 2);
-        const y = Math.round((H - h) / 2);
+        const y = Math.max(0, Math.round((sceneH(this) - h) / 2));
 
         this.panel(g, x, y, w, h);
         c.add([ back, g ]);
@@ -3014,8 +3014,8 @@ export class Game extends Scene
             {
                 b.c.add([
                     this.add.image(cw / 2, 52, 'rainbow-star').setScale(3),
-                    this.add.text(cw / 2, 90, look.tag, { fontFamily: FONT, fontSize: '15px', color: look.color }).setOrigin(0.5, 0),
-                    this.add.text(cw / 2, 124, `원하는 스킬을 골라\n+${card.n}레벨`, { fontFamily: FONT, fontSize: '13px', color: C.ink, align: 'center', lineSpacing: 3 }).setOrigin(0.5, 0)
+                    this.add.text(cw / 2, 90, look.tag, { fontFamily: FONT, fontSize: `${fs(this, 15)}px`, color: look.color }).setOrigin(0.5, 0),
+                    this.add.text(cw / 2, 124, `원하는 스킬을 골라\n+${card.n}레벨`, { fontFamily: FONT, fontSize: `${fs(this, 13)}px`, color: C.ink, align: 'center', lineSpacing: 3 }).setOrigin(0.5, 0)
                 ]);
 
                 return;
@@ -3027,11 +3027,11 @@ export class Game extends Scene
 
             b.c.add([
                 this.add.image(cw / 2, 40, 'skill-' + card.k).setScale(3),
-                this.add.text(cw / 2, 76, K.name, { fontFamily: FONT, fontSize: '15px', color: C.amb }).setOrigin(0.5, 0),
-                this.add.text(cw / 2, 100, lvTxt, { fontFamily: FONT, fontSize: '13px', color: C.ink }).setOrigin(0.5, 0),
-                this.add.text(cw / 2, 124, K.tip, { fontFamily: FONT, fontSize: '12px', color: C.mut, align: 'center', lineSpacing: 3, wordWrap: { width: cw - 16, useAdvancedWrap: true } }).setOrigin(0.5, 0)
+                this.add.text(cw / 2, 76, K.name, { fontFamily: FONT, fontSize: `${fs(this, 15)}px`, color: C.amb }).setOrigin(0.5, 0),
+                this.add.text(cw / 2, 100, lvTxt, { fontFamily: FONT, fontSize: `${fs(this, 13)}px`, color: C.ink }).setOrigin(0.5, 0),
+                this.add.text(cw / 2, 124, K.tip, { fontFamily: FONT, fontSize: `${fs(this, 12)}px`, color: C.mut, align: 'center', lineSpacing: 3, wordWrap: { width: cw - 16, useAdvancedWrap: true } }).setOrigin(0.5, 0)
             ]);
-            if (look.tag) b.c.add(this.add.text(cw / 2, 194, `${look.tag} · +${card.n}레벨`, { fontFamily: FONT, fontSize: '13px', color: look.color }).setOrigin(0.5, 0));
+            if (look.tag) b.c.add(this.add.text(cw / 2, 194, `${look.tag} · +${card.n}레벨`, { fontFamily: FONT, fontSize: `${fs(this, 13)}px`, color: look.color }).setOrigin(0.5, 0));
         });
     }
 

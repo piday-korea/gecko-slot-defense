@@ -5,7 +5,45 @@
 import { FONT, FONT_BIG } from '../fonts';
 import { sfx } from '../audio/sfx';
 
-export const H = 720;
+export const H = 720; // 설계 기준 높이. 태블릿(4:3)에서는 실제 게임 높이가 이보다 크다(screen.js) → sceneH()
+
+// ---------- 화면 배율에 맞춘 글씨·버튼 크기 ----------
+// 게임은 높이 720(게임 좌표)으로 그리고 화면 크기에 맞춰 줄이거나 키운다. 폰 가로 화면(높이 360~411)에서는
+// 게임 1픽셀이 실제 화면 약 0.5픽셀이라, 게임 좌표 13px 글씨가 실제로는 6~7px로 보여 읽기 힘들다.
+// 그래서 글씨·버튼은 "실제 화면에서의 크기"를 기준으로 최소 크기를 지킨다.
+export const MIN_TEXT_PX = 12; // 실제 화면에서 가장 작은 글씨 (CSS px)
+export const MIN_TAP_PX = 40; // 실제 화면에서 손가락으로 누르기 쉬운 버튼 크기 (CSS px)
+
+// 지금 게임 높이 (보통 720, 태블릿 4:3이면 최대 960)
+export const sceneH = (scene) => Math.round(scene.scale.height) || H;
+
+// 게임 1픽셀이 실제 화면에서 몇 픽셀인지 (폰 가로 0.5 정도, 1920×1080 PC 1.5)
+export function screenScale (scene)
+{
+    const s = scene.scale;
+    const k = s.displaySize.height / s.height;
+
+    return k > 0 ? k : 1;
+}
+
+// 글씨 크기(게임 좌표) → 실제 화면에서 MIN_TEXT_PX 이상 보이는 크기.
+// 큰 화면(PC)에서는 그대로, 작은 화면에서만 커진다. 작은 글씨가 가장 많이 커지고, 제목 같은 큰 글씨는 조금만
+// 커져서(키운 몫의 절반) 크기 차이(제목 > 본문)는 남는다.
+export function fs (scene, size)
+{
+    const min = MIN_TEXT_PX / screenScale(scene);
+
+    return Math.ceil(Math.max(size, min + (size - MIN_TEXT_PX) * 0.5));
+}
+
+// 버튼 크기(게임 좌표) → 실제 화면에서 MIN_TAP_PX 이상 되는 크기
+export function tapSize (scene, n = 0)
+{
+    return Math.max(n, Math.ceil(MIN_TAP_PX / screenScale(scene)));
+}
+
+// 폰처럼 작은 화면인지 (글씨가 많이 커져서 배치를 바꿔야 하는 화면). 게임 1픽셀이 실제 0.75픽셀보다 작으면
+export const isSmall = (scene) => screenScale(scene) < 0.75;
 
 // 색 (Game.js와 같은 값)
 export const C = {
@@ -45,7 +83,7 @@ export function blockedTap (scene, c, w, why)
 
     // 문구는 버튼 바로 위, 버튼과 같은 곳(창 컨테이너나 겹)에 넣는다. 버튼 안에 넣으면 흐린 버튼과 같이 흐려져서 따로 둔다
     const t = scene.add.text((c.shakeX0 ?? c.x) + w / 2, c.y - 6, why, {
-        fontFamily: FONT, fontSize: '16px', color: '#ffd0c4', align: 'center',
+        fontFamily: FONT, fontSize: `${fs(scene, 16)}px`, color: '#ffd0c4', align: 'center',
         backgroundColor: '#2a0f0b', padding: { x: 12, y: 6 }
     }).setOrigin(0.5, 1);
     const p = c.parentContainer || c.displayList;
@@ -78,9 +116,9 @@ export function confirmBox (scene, parent, opts)
     const MW = 560;
     const MH = 250;
     const x = Math.round((W - MW) / 2);
-    const y = Math.round((H - MH) / 2);
+    const y = Math.round((sceneH(scene) - MH) / 2);
     const c = scene.add.container(0, 0);
-    const back = scene.add.rectangle(-2000, 0, W + 4000, H, 0x000000, 0.6).setOrigin(0).setInteractive();
+    const back = scene.add.rectangle(-2000, -2000, W + 4000, sceneH(scene) + 4000, 0x000000, 0.6).setOrigin(0).setInteractive();
     const g = scene.add.graphics();
 
     scene.panel(g, x, y, MW, MH);
@@ -108,7 +146,7 @@ export const UI_KIT = {
     {
         const t = this.add.text(x, y, str, {
             fontFamily: opts.big ? FONT_BIG : FONT,
-            fontSize: `${size}px`,
+            fontSize: `${fs(this, size)}px`,
             color,
             align: opts.align || 'left',
             shadow: { offsetX: opts.shadow ?? 2, offsetY: opts.shadow ?? 2, color: '#000', fill: true },
@@ -147,7 +185,7 @@ export const UI_KIT = {
         const c = this.add.container(x, y);
         const g = this.add.graphics();
         const t = this.add.text(w / 2, h / 2, label, {
-            fontFamily: FONT, fontSize: `${style.size || 15}px`, color: style.color || C.ink, align: 'center'
+            fontFamily: FONT, fontSize: `${fs(this, style.size || 15)}px`, color: style.color || C.ink, align: 'center'
         }).setOrigin(0.5);
         let enabled = true;
         let why = null; // 흐릴 때 눌러서 보여 줄 이유
@@ -204,10 +242,10 @@ export const UI_KIT = {
     openModal (w, h)
     {
         const c = this.add.container(0, 0);
-        const back = this.add.rectangle(-2000, 0, this.L.W + 4000, H, 0x000000, 0.8).setOrigin(0).setInteractive();
+        const back = this.add.rectangle(-2000, -2000, this.L.W + 4000, sceneH(this) + 4000, 0x000000, 0.8).setOrigin(0).setInteractive();
         const g = this.add.graphics();
         const x = Math.round((this.L.W - w) / 2);
-        const y = Math.round((H - h) / 2);
+        const y = Math.max(0, Math.round((sceneH(this) - h) / 2));
 
         this.panel(g, x, y, w, h);
         c.add([ back, g ]);
@@ -227,8 +265,8 @@ export const UI_KIT = {
     // 효과 겹(fx)에 번쩍임·큰 글자를 준비한다 (create에서 한 번)
     buildFx ()
     {
-        this.flashRect = this.add.rectangle(-2000, 0, this.L.W + 4000, H, 0xffffff).setOrigin(0).setAlpha(0);
-        this.jkText = this.add.text(this.L.W / 2, H * 0.4, '', {
+        this.flashRect = this.add.rectangle(-2000, -2000, this.L.W + 4000, sceneH(this) + 4000, 0xffffff).setOrigin(0).setAlpha(0);
+        this.jkText = this.add.text(this.L.W / 2, sceneH(this) * 0.4, '', {
             fontFamily: FONT_BIG, fontSize: '100px', color: '#ffe066',
             stroke: '#000', strokeThickness: 6,
             shadow: { offsetX: 5, offsetY: 5, color: '#c2185b', fill: true, stroke: true }
@@ -265,11 +303,11 @@ export const UI_KIT = {
 
                 t.setAlpha(along(p, [ [ 0, 0 ], [ 0.2, 1 ], [ 0.7, 1 ], [ 1, 0 ] ]));
                 t.setScale(along(p, [ [ 0, 0.3 ], [ 0.2, 1.15 ], [ 0.7, 1 ], [ 1, 1 ] ]));
-                t.y = H * 0.4 - along(p, [ [ 0, 0 ], [ 0.7, 0 ], [ 1, 0.2 ] ]) * t.height;
+                t.y = sceneH(this) * 0.4 - along(p, [ [ 0, 0 ], [ 0.7, 0 ], [ 1, 0.2 ] ]) * t.height;
             }
         });
 
-        this.coins(36, at ? at.x : this.L.W / 2, at ? at.y : H / 2);
+        this.coins(36, at ? at.x : this.L.W / 2, at ? at.y : sceneH(this) / 2);
     },
 
     // 동전 튀기기 (둥지 골드 아이콘)
