@@ -4,7 +4,7 @@
 //   S.egg가 있는 동안 전투(벌레·딜러·스킬)는 멈춘다(Game.update). 'spin' 단계에서만 슬롯이 무료로 돌아간다.
 // 알 그림: tools/ui-art/eggs.mjs (egg-모프, eggcrack-모프-1~4, eggtop-·eggbot-모프, 20×26)
 import { FONT, FONT_BIG } from '../fonts';
-import { fs, sceneH } from './uiKit';
+import { fs, sceneH, tapSize, isSmall } from './uiKit';
 import { sfx } from '../audio/sfx';
 import { heroKey } from '../art/morphArt';
 import { morphName } from '../morph/morphLogic';
@@ -62,20 +62,24 @@ export function openEggPick (scene)
     const c = scene.add.container(0, 0);
     // 뒤 막(터치를 받아 아래 화면이 눌리지 않게, 고른 뒤에는 화면 어디를 눌러도 "톡")
     const back = scene.add.rectangle(-2000, -2000, scene.L.W + 4000, sceneH(scene) + 4000, 0x0a081e, 0.93).setOrigin(0).setInteractive();
-    const root = scene.add.container(Math.round(scene.L.W / 2), 0); // 가운데 기준
+    // 가운데 기준. 태블릿처럼 화면이 720보다 높으면 위아래 가운데로
+    const root = scene.add.container(Math.round(scene.L.W / 2), Math.round((sceneH(scene) - 720) / 2));
+    // 작은 화면(폰)은 글씨가 커서 아래 줄 알 사이를 화면 폭에 맞춰 넓힌다
+    const gap = isSmall(scene) ? Math.max(ROW_GAP, Math.min(290, Math.floor((scene.L.W - 60) / 5))) : ROW_GAP;
 
     c.add([ back, root ]);
     scene.modalLayer.add(c);
     scene.modal = c;
 
     const scale = spinScale(E.eggs);
-    const title = txt(scene, root, 0, 40, '알 보너스! 알을 하나 골라요', 32, AMB, true);
-    const sub = txt(scene, root, 0, 80, scale > 1 ? `알 ${E.eggs}개라서 무료 스핀 횟수 ×${scale}!` : '횟수가 많으면 딜러가 많이, 배율이 크면 골드·먹이가 많이 나와요', 15, scale > 1 ? '#9be36b' : MUT);
+    const small = isSmall(scene); // 글씨가 커지는 작은 화면: 제목 두 줄을 조금 위로 (랜덤 알 테두리와 겹치지 않게)
+    const title = txt(scene, root, 0, small ? 28 : 40, '알 보너스! 알을 하나 골라요', 32, AMB, true);
+    const sub = txt(scene, root, 0, small ? 66 : 80, scale > 1 ? `알 ${E.eggs}개라서 무료 스핀 횟수 ×${scale}!` : '횟수가 많으면 딜러가 많이, 배율이 크면 골드·먹이가 많이 나와요', 15, scale > 1 ? '#9be36b' : MUT);
     const hint = txt(scene, root, 0, 690, '알을 눌러 골라요 · ← → 키로 옮기고 스페이스바로 골라도 돼요', 14, MUT);
 
     // 고를 수 있는 것: 0 = 랜덤 알, 1~5 = 아래 줄
     const items = [ { id: 'random', random: true, x: 0, y: RND_Y, sc: RND_SC } ]
-        .concat(eggChoices(E.eggs).map((e, i) => ({ ...e, x: (i - 2) * ROW_GAP, y: ROW_Y, sc: ROW_SC })));
+        .concat(eggChoices(E.eggs).map((e, i) => ({ ...e, x: (i - 2) * gap, y: ROW_Y, sc: ROW_SC })));
     const hl = scene.add.graphics();
 
     root.add(hl);
@@ -84,13 +88,18 @@ export function openEggPick (scene)
     {
         it.img = scene.add.image(it.x, it.y, 'egg-' + it.id).setScale(it.sc);
         const ly = it.y + 13 * it.sc + 16;
+        // 줄 간격은 글씨 크기에 맞춘다 (폰에서 글씨가 커져도 겹치지 않게). 랜덤 알 글은 알 오른쪽에 왼쪽 맞춤
+        const rx = it.x + 13 * it.sc + 24;
+        const r1 = fs(scene, 22);
+        const r2 = fs(scene, 20);
 
         it.labels = it.random
-            ? [ txt(scene, root, it.x + 190, it.y - 18, '랜덤 알', 22, '#d9c6ff'), txt(scene, root, it.x + 190, it.y + 14, '?회 × ?배', 20, INK), txt(scene, root, it.x + 190, it.y + 42, `알비노가 나올 수도…`, 13, MUT) ]
-            : [ txt(scene, root, it.x, ly, `${it.name} 알`, 16, MUT), txt(scene, root, it.x, ly + 26, `${it.spins}회 × ${it.mult}배`, 22, INK) ];
+            ? [ txt(scene, root, rx, it.y - r1, '랜덤 알', 22, '#d9c6ff'), txt(scene, root, rx, it.y + 6, '?회 × ?배', 20, INK), txt(scene, root, rx, it.y + 12 + r2, `알비노가 나올 수도…`, 13, MUT) ]
+            : [ txt(scene, root, it.x, ly, `${it.name} 알`, 16, MUT), txt(scene, root, it.x, ly + Math.max(26, fs(scene, 16) / 2 + fs(scene, 22) / 2 + 8), `${it.spins}회 × ${it.mult}배`, 22, INK) ];
+        if (it.random) it.labels.forEach((t) => t.setOrigin(0, 0.5));
         root.add(it.img);
         // 누르는 영역: 그림보다 넉넉하게 (폰에서 손가락으로)
-        const zw = it.random ? 300 : ROW_GAP - 14;
+        const zw = it.random ? 300 : gap - 14;
         const zh = it.random ? 200 : 13 * it.sc * 2 + 80;
         const zone = scene.add.zone(it.random ? it.x + 70 : it.x, it.random ? it.y : it.y + 30, zw, zh).setInteractive();
 
@@ -365,8 +374,10 @@ export function openEggSummary (scene)
 
     if (!E || scene.modal) return;
     E.phase = 'done';
-    const m = scene.openModal(540, 360);
-    const cx = m.x + 270;
+    const bh = tapSize(scene, 56); // 버튼 높이 (손가락 크기)
+    const MW = isSmall(scene) ? 720 : 540;
+    const m = scene.openModal(MW, 304 + bh);
+    const cx = m.x + MW / 2;
     const lines = [
         [ `${E.random ? `랜덤 알 → ${morphName(E.morph)}` : `${morphName(E.morph)} 알`} · ${E.spins}회 × ${E.mult}배`, MUT, 16 ],
         [ `골드 +${E.gold}`, '#ffe066', 26 ],
@@ -389,7 +400,7 @@ export function openEggSummary (scene)
         scene.refreshHud();
     };
 
-    scene.button(cx - 130, m.y + 280, 260, 56, '전투로 돌아가기', done, { parent: m.c, size: 18, grad: [ 0xffd36b, 0xe09b1d ], color: '#2a1700' });
+    scene.button(cx - 150, m.y + 280, 300, bh, '전투로 돌아가기', done, { parent: m.c, size: 18, grad: [ 0xffd36b, 0xe09b1d ], color: '#2a1700' });
     scene.eggUi = { key: done };
     sfx.win();
 }

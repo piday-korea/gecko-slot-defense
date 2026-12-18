@@ -1029,7 +1029,7 @@ export class Game extends Scene
 
         c.add(back);
         this.text(c, W / 2, H / 2 - 70, '일시정지', 56, C.amb, { big: true, shadow: 4 }).setOrigin(0.5);
-        this.button(Math.round(W / 2 - 130), H / 2 + 10, 260, 76, '계속하기', () => this.setPause(false), {
+        this.button(Math.round(W / 2 - 130), H / 2 + 10, 260, tapSize(this, 76), '계속하기', () => this.setPause(false), {
             parent: c, size: 24, color: '#3a1d00', grad: SPIN_GRAD
         });
         this.modalLayer.add(c);
@@ -1604,27 +1604,33 @@ export class Game extends Scene
 
         const A = SLOT.autoSpin;
         const last = SV.autoSpinN || A.default;
-        const bw = 96;
+        const bw = Math.max(96, this.textW('100회', 18) + 24);
+        const bh = tapSize(this, 64);
         const gap = 10;
         const w = A.counts.length * (bw + gap) - gap + 56;
         const m = this.openModal(w, 250);
         const c = m.c;
+        let y = m.y + 28;
 
-        this.text(c, m.x + w / 2, m.y + 28, '자동 돌리기', 22, C.amb, { big: true }).setOrigin(0.5, 0);
-        this.text(c, m.x + w / 2, m.y + 62, '몇 번 돌릴까요? 무료 스핀은 따로 돌고 이어서 돌아요.\n골드 부족·칸 가득·알 보너스·스킬 카드가 뜨면 멈춰요.', 13, C.mut, { align: 'center', shadow: 0 }).setOrigin(0.5, 0);
+        y += this.text(c, m.x + w / 2, y, '자동 돌리기', 22, C.amb, { big: true }).setOrigin(0.5, 0).height + 8;
+        y += this.text(c, m.x + w / 2, y, '몇 번 돌릴까요? 무료 스핀은 따로 돌고 이어서 돌아요.\n골드 부족·칸 가득·알 보너스·스킬 카드가 뜨면 멈춰요.', 13, C.mut, { align: 'center', shadow: 0, wrap: w - 48 }).setOrigin(0.5, 0).height + 16;
 
         A.counts.forEach((n, i) =>
         {
             const on = n === last;
 
-            this.button(m.x + 28 + i * (bw + gap), m.y + 118, bw, 64, `${n}회`, () =>
+            this.button(m.x + 28 + i * (bw + gap), y, bw, bh, `${n}회`, () =>
             {
                 this.closeModal();
                 this.startAutoSpin(n);
             }, { parent: c, size: 18, color: on ? '#3a1d00' : C.ink, ...(on ? { grad: SPIN_GRAD } : { bg: 0x3b2c20 }) });
         });
+        y += bh + 12;
 
-        this.button(m.x + w / 2 - 70, m.y + 194, 140, 44, '취소', () => this.closeModal(), { parent: c, size: 15 });
+        const ch = tapSize(this, 44);
+
+        this.button(m.x + w / 2 - 70, y, 140, ch, '취소', () => this.closeModal(), { parent: c, size: 15 });
+        this.fitModal(m, y + ch + 24 - m.y);
     }
 
     startAutoSpin (n)
@@ -3015,7 +3021,24 @@ export class Game extends Scene
         this.modalLayer.add(c);
         this.modal = c;
 
-        return { c, x, y };
+        return { c, x, y, w, h };
+    }
+
+    // 다 그린 팝업을 실제 내용 높이(h)에 맞춘다: 판을 다시 그리고 화면 가운데로 옮긴다 (안의 것도 같이)
+    // 글씨 크기가 화면마다 달라서, 글을 차례로 쌓은 뒤 높이를 정할 때 쓴다
+    fitModal (m, h)
+    {
+        const g = m.c.list[1];
+        const ny = Math.max(0, Math.round((this.L.H - h) / 2));
+        const dy = ny - m.y;
+
+        g.clear();
+        this.panel(g, m.x, ny, m.w, h);
+        for (const o of m.c.list.slice(2)) o.y += dy;
+        m.y = ny;
+        m.h = h;
+
+        return m;
     }
 
     closeModal ()
@@ -3180,23 +3203,28 @@ export class Game extends Scene
             return;
         }
 
-        const bw = 300;
-        const bh = 64;
+        const labels = list.map((k) =>
+        {
+            const ex = S.sk.find((s) => s.k === k);
+
+            return `${SK[k].name}  ${ex ? `Lv.${ex.lv} → ${Math.min(SKILLS.maxLevel, ex.lv + n)}` : `새 스킬 Lv.${Math.min(SKILLS.maxLevel, n)}`}`;
+        });
+        const bw = Math.max(300, ...labels.map((l) => this.textW(l, 15) + 24));
+        const bh = tapSize(this, 64);
         const cols = list.length > 3 ? 2 : 1;
-        const rows = Math.ceil(list.length / cols);
         const w = cols * (bw + 12) + 36;
-        const m = this.openModal(w, 110 + rows * (bh + 10));
+        const m = this.openModal(w, 400);
+        let y0 = m.y + 22;
 
         S.paused = true;
-        this.text(m.c, m.x + 24, m.y + 22, `무지개 카드 · 스킬 +${n}레벨`, 23, '#9ef0ff', { big: true });
-        this.text(m.c, m.x + 24, m.y + 58, '올리고 싶은 스킬을 하나 골라요. 없는 스킬이면 새로 얻어요.', 12, C.mut, { shadow: 0 });
+        y0 += this.text(m.c, m.x + 24, y0, `무지개 카드 · 스킬 +${n}레벨`, 23, '#9ef0ff', { big: true }).height + 8;
+        y0 += this.text(m.c, m.x + 24, y0, '올리고 싶은 스킬을 하나 골라요. 없는 스킬이면 새로 얻어요.', 12, C.mut, { shadow: 0, wrap: w - 48 }).height + 14;
 
         list.forEach((k, i) =>
         {
-            const ex = S.sk.find((s) => s.k === k);
-            const label = `${SK[k].name}  ${ex ? `Lv.${ex.lv} → ${Math.min(SKILLS.maxLevel, ex.lv + n)}` : `새 스킬 Lv.${Math.min(SKILLS.maxLevel, n)}`}`;
+            const label = labels[i];
             const x = m.x + 24 + (i % cols) * (bw + 12);
-            const y = m.y + 90 + Math.floor(i / cols) * (bh + 10);
+            const y = y0 + Math.floor(i / cols) * (bh + 10);
 
             this.button(x, y, bw, bh, label, () =>
             {
@@ -3206,6 +3234,7 @@ export class Game extends Scene
                 this.showBanner(this.battle.giveSkill(k, n));
             }, { parent: m.c, size: 15, bg: 0x2a3a6a });
         });
+        this.fitModal(m, y0 + Math.ceil(list.length / cols) * (bh + 10) + 14 - m.y);
     }
 
     // 딜러 칸이 꽉 찼을 때 교체 배치 확인: (c, r) 칸의 딜러를 먹이로 바꾸고 그 자리에 새 딜러
@@ -3219,23 +3248,28 @@ export class Game extends Scene
         if (!old || !S.pending || this.modal) return;
 
         const was = S.paused;
-        const m = this.openModal(520, 230);
+        const MW = SMALL ? 760 : 520;
+        const m = this.openModal(MW, 230);
         const oldName = `${speciesName(old.t)} ${'★'.repeat(old.star)}`;
         const newName = `${speciesName(S.pending.t)} ${'★'.repeat(S.pending.star)}`;
         const done = () => { S.paused = was; this.closeModal(); };
+        const bh = tapSize(this, 52);
+        let y = m.y + 22;
 
         S.paused = true;
-        this.text(m.c, m.x + 24, m.y + 22, '딜러 교체', 23, C.amb, { big: true });
-        this.text(m.c, m.x + 24, m.y + 62, `${josa(oldName, '을')} 먹이(+${B.foodOf(old)})로 바꾸고 교체할까요?\n그 자리에 ${josa(newName, '이')} 들어가요.`, 14, C.ink, { shadow: 0, wrap: 470 });
-        if (note) this.text(m.c, m.x + 24, m.y + 112, note, 14, C.amb, { shadow: 0, wrap: 470 });
-        this.button(m.x + 24, m.y + 152, 220, 52, '교체', () =>
+        y += this.text(m.c, m.x + 24, y, '딜러 교체', 23, C.amb, { big: true }).height + 12;
+        y += this.text(m.c, m.x + 24, y, `${josa(oldName, '을')} 먹이(+${B.foodOf(old)})로 바꾸고 교체할까요?\n그 자리에 ${josa(newName, '이')} 들어가요.`, 14, C.ink, { shadow: 0, wrap: MW - 50 }).height + 10;
+        if (note) y += this.text(m.c, m.x + 24, y, note, 14, C.amb, { shadow: 0, wrap: MW - 50 }).height + 10;
+        y += 6;
+        this.button(m.x + 24, y, 220, bh, '교체', () =>
         {
             const food = B.replaceAt(c, r);
 
             done();
             this.showBanner(`교체! 먹이 +${food}`);
         }, { parent: m.c, size: 16, color: '#2a1700', bg: 0xffc04a });
-        this.button(m.x + 256, m.y + 152, 140, 52, '취소', done, { parent: m.c, size: 16 });
+        this.button(m.x + 256, y, 140, bh, '취소', done, { parent: m.c, size: 16 });
+        this.fitModal(m, y + bh + 24 - m.y);
     }
 
     // 스킬 칸이 가득 찼을 때 바꿀 칸 고르기 (v4 openReplace)
@@ -3246,11 +3280,14 @@ export class Game extends Scene
         const was = S.paused;
         const K = SK[k];
         const n = S.sk.length + 1;
-        const m = this.openModal(520, 130 + n * 46);
+        const MW = SMALL ? 760 : 520;
+        const bh = tapSize(this, 40);
+        const m = this.openModal(MW, 130 + n * 46);
+        let y = m.y + 22;
 
         S.paused = true;
-        this.text(m.c, m.x + 24, m.y + 22, '스킬 칸이 가득 찼어요', 23, C.amb, { big: true });
-        this.text(m.c, m.x + 24, m.y + 58, `새 스킬 ${josa(K.name, '을')} 어느 칸과 바꿀까요? 버린 스킬은 먹이가 돼요.`, 13, C.ink, { shadow: 0, wrap: 470 });
+        y += this.text(m.c, m.x + 24, y, '스킬 칸이 가득 찼어요', 23, C.amb, { big: true }).height + 8;
+        y += this.text(m.c, m.x + 24, y, `새 스킬 ${josa(K.name, '을')} 어느 칸과 바꿀까요? 버린 스킬은 먹이가 돼요.`, 13, C.ink, { shadow: 0, wrap: MW - 50 }).height + 12;
 
         const pick = (i) =>
         {
@@ -3259,13 +3296,19 @@ export class Game extends Scene
             this.closeModal();
         };
 
+        // 폰에서는 버튼이 손가락 크기라 높아서, 칸이 많으면 두 줄(2열)로 놓는다
+        const cols = SMALL && n > 3 ? 2 : 1;
+        const bw = Math.round((MW - 48 - (cols - 1) * 8) / cols);
+        const at = (i) => [ m.x + 24 + (i % cols) * (bw + 8), y + Math.floor(i / cols) * (bh + 6) ];
+
         S.sk.forEach((s, i) =>
         {
-            this.button(m.x + 24, m.y + 100 + i * 46, 472, 40, `${SK[s.k].name} Lv.${s.lv}${s.used ? ' (사용함)' : ''} 버리기`, () => pick(i), { parent: m.c, size: 14 });
+            this.button(...at(i), bw, bh, `${SK[s.k].name} Lv.${s.lv}${s.used ? ' (사용함)' : ''} 버리기`, () => pick(i), { parent: m.c, size: 14 });
         });
-        this.button(m.x + 24, m.y + 100 + S.sk.length * 46, 472, 40, `새 스킬 버리기 · 먹이 +${SKILLS.foodDiscardNew}`, () => pick(-1), {
+        this.button(...at(S.sk.length), bw, bh, `새 스킬 버리기 · 먹이 +${SKILLS.foodDiscardNew}`, () => pick(-1), {
             parent: m.c, size: 14, color: '#2a1700', bg: 0xffc04a
         });
+        this.fitModal(m, y + Math.ceil(n / cols) * (bh + 6) + 18 - m.y);
     }
 
     // ---------- 무한 모드 (기획서 10.9) ----------
@@ -3277,26 +3320,22 @@ export class Game extends Scene
         sfx.lvl();
 
         const S = this.S;
-        const MW = 600;
-        const MH = 380;
-        const m = this.openModal(MW, MH);
+        const MW = SMALL ? 1000 : 600;
+        const m = this.openModal(MW, 380);
         const x0 = m.x + 32;
         const best = endlessBest(S.stage);
         let y = m.y + 26;
 
-        this.text(m.c, x0, y, `${WAVES.totalWaves}웨이브 클리어!`, 28, C.amb, { big: true });
-        y += 52;
-        this.text(m.c, x0, y, '둥지를 지켰어요. 여기서 정산할까요, 아니면 무한 모드로 계속 버틸까요?', 15, C.ink, { shadow: 0, wrap: MW - 64 });
-        y += 48;
-        this.text(m.c, x0, y, `· 계속 버티면 승리 보상은 지금 확정돼요 (둥지가 무너져도 받아요).\n· 곤충 체력이 웨이브마다 ×${ENDLESS.hpGrowth}씩 더 늘어요.\n· 쉬는 시간에 [그만하기]로 언제든 정산할 수 있어요.\n· ${ENDLESS.sfEvery}웨이브 더 버틸 때마다 둥지 슈퍼푸드 +${ENDLESS.sfAmount}`, 14, C.cream, { shadow: 0, wrap: MW - 64 });
-        y += 100;
-        this.text(m.c, x0, y, best ? `무한 최고 ${waveRecord(best)}` : '무한 최고 기록 없음 · 첫 도전!', 15, '#9be36b', { shadow: 0 });
+        y += this.text(m.c, x0, y, `${WAVES.totalWaves}웨이브 클리어!`, 28, C.amb, { big: true }).height + 16;
+        y += this.text(m.c, x0, y, '둥지를 지켰어요. 여기서 정산할까요, 아니면 무한 모드로 계속 버틸까요?', 15, C.ink, { shadow: 0, wrap: MW - 64 }).height + 12;
+        y += this.text(m.c, x0, y, `· 계속 버티면 승리 보상은 지금 확정돼요 (둥지가 무너져도 받아요).\n· 곤충 체력이 웨이브마다 ×${ENDLESS.hpGrowth}씩 더 늘어요.\n· 쉬는 시간에 [그만하기]로 언제든 정산할 수 있어요.\n· ${ENDLESS.sfEvery}웨이브 더 버틸 때마다 둥지 슈퍼푸드 +${ENDLESS.sfAmount}`, 14, C.cream, { shadow: 0, wrap: MW - 64 }).height + 12;
+        y += this.text(m.c, x0, y, best ? `무한 최고 ${waveRecord(best)}` : '무한 최고 기록 없음 · 첫 도전!', 15, '#9be36b', { shadow: 0 }).height + 18;
 
         const bw = (MW - 64 - 16) / 2;
-        const by = m.y + MH - 32 - 68;
-
-        this.button(x0, by, bw, 68, '정산하기', () => { this.closeModal(); this.battle.endRun(true); }, { parent: m.c, size: 20 });
-        this.button(x0 + bw + 16, by, bw, 68, '계속 버티기', () => { this.closeModal(); this.battle.goEndless(); }, {
+        const bh = tapSize(this, 68);
+        this.fitModal(m, y + bh + 32 - m.y);
+        this.button(x0, m.y + m.h - 32 - bh, bw, bh, '정산하기', () => { this.closeModal(); this.battle.endRun(true); }, { parent: m.c, size: 20 });
+        this.button(x0 + bw + 16, m.y + m.h - 32 - bh, bw, bh, '계속 버티기', () => { this.closeModal(); this.battle.goEndless(); }, {
             parent: m.c, size: 22, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ]
         });
     }
@@ -3332,47 +3371,63 @@ export class Game extends Scene
         const open = slotOpen();
         const colN = r.col && r.col.length ? r.col.length + 2 : 0; // 제목 + 받은 도장들 + 합계
         const en = r.endless; // 무한 모드 결과 { wave, best, prev, isNew, sf } (아니면 null)
-        const mh = 382 + r.rows.length * 24 + 48 + (r.grew ? 26 : 0) + (r.gift ? 22 : 0) + (r.prepOpened ? 22 : 0) + (r.feedOpened ? 22 : 0) + colN * 22;
-        const m = this.openModal(560, mh);
+        // 작은 화면(폰)은 글씨가 커서 한 줄로 쌓으면 화면을 넘는다 → 두 칸으로 나눈다
+        // (왼쪽: 기록·경험치 표·레벨, 오른쪽: 수집 보너스·둥지 지갑·안내·버튼). 줄 높이는 실제 글자 높이만큼
+        const two = SMALL;
+        const colW = two ? Math.min(660, Math.floor((this.L.W - 120) / 2)) : 504;
+        const MW = two ? colW * 2 + 28 * 3 : 560;
+        const m = this.openModal(MW, 600);
         const x0 = m.x + 28;
-        const x1 = m.x + 380;
-        const x2 = m.x + 532;
+        let cx = x0; // 지금 쓰는 칸의 왼쪽
+        const x1 = () => cx + Math.round(colW * 0.7);
+        const x2 = () => cx + colW;
         let y = m.y + 22;
+        let colTop = y;
+        let colBottom = 0;
+        const gap = two ? 4 : 0;
+        // 한 줄 쓰고 실제 높이만큼 내림 (min = 예전 줄 간격, 큰 화면은 예전과 같은 자리)
+        const line = (str, size, color, min, dx = 0, opts = {}) =>
+        {
+            const t = this.text(m.c, cx + dx, y, str, size, color, { shadow: 0, wrap: colW - dx, ...opts });
+
+            y += Math.max(min, t.height + gap);
+
+            return t;
+        };
 
         const dl = this.S.daily; // 일일 보스 사냥 결과면 { name … }
         const title = dl ? `일일 보스 ${dl.name} · ${r.nest.waves}/${this.S.lastWave}웨이브` : en ? (r.lost ? '무한 모드 · 둥지가 무너졌어요' : '무한 모드 끝') : r.win ? '둥지를 지켰어요!' : r.lost ? '둥지가 무너졌어요' : '판 종료';
 
-        this.text(m.c, x0, y, title, 23, C.amb, { big: true });
-        y += 44;
+        line(title, 23, C.amb, 44, 0, { big: true, shadow: 2 });
+        colTop = y;
 
         // 이번 기록과 최고 기록: 둘 다 "끝까지 버틴 마지막 웨이브" (waveRecord, 둥지·출격 화면과 같은 문구)
         const rec = r.record;
         const midNote = rec.mid ? ` (${rec.at}웨이브 도중 ${r.lost ? '무너짐' : '끝냄'})` : '';
         const isNew = en ? en.isNew : rec.isNew;
 
-        this.text(m.c, x0, y, `이번 기록  ${waveRecord(rec.cleared)}${midNote}`, 15, C.ink, { shadow: 0 });
-        y += 24;
+        line(`이번 기록  ${waveRecord(rec.cleared)}${midNote}`, 15, C.ink, 24);
 
         // 일일 보스 사냥은 스테이지 최고 기록에 들어가지 않으니 최고 기록 줄 대신 안내
-        const bestT = this.text(m.c, x0, y, rec.daily ? '일일 보스 사냥은 최고 기록에 들어가지 않아요' : `${en ? '무한 최고' : '최고 기록'}  ${waveRecord(en ? en.best : rec.best)}`, 15, isNew ? '#9be36b' : C.cream, { shadow: 0 });
+        const bestY = y;
+        const bestT = line(rec.daily ? '일일 보스 사냥은 최고 기록에 들어가지 않아요' : `${en ? '무한 최고' : '최고 기록'}  ${waveRecord(en ? en.best : rec.best)}`, 15, isNew ? '#9be36b' : C.cream, 30);
 
         // 새 기록이면 최고 기록 줄 바로 옆에 "새 기록!"이 반짝 (제목과 겹치지 않게)
         if (isNew)
         {
-            const badge = this.text(m.c, bestT.x + bestT.width + 12, y + bestT.height / 2, '새 기록!', 17, '#ffe14a', { big: true, shadow: 2 }).setOrigin(0, 0.5);
+            const badge = this.text(m.c, bestT.x + bestT.width + 12, bestY + bestT.height / 2, '새 기록!', 17, '#ffe14a', { big: true, shadow: 2 }).setOrigin(0, 0.5);
 
             this.tweens.add({ targets: badge, scale: 1.12, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
             if (!again && en) this.time.delayedCall(150, () => this.jackpot('최고 기록!'));
         }
 
-        y += 30;
-
         const row = (a, b, c, color) =>
         {
-            this.text(m.c, x0, y, a, 13, color || C.ink, { shadow: 0 });
-            this.text(m.c, x1, y, b, 13, color || C.ink, { shadow: 0 }).setOrigin(1, 0);
-            this.text(m.c, x2, y, c, 13, color || C.ink, { shadow: 0 }).setOrigin(1, 0);
-            y += 24;
+            const t = this.text(m.c, cx, y, a, 13, color || C.ink, { shadow: 0 });
+
+            this.text(m.c, x1(), y, b, 13, color || C.ink, { shadow: 0 }).setOrigin(1, 0);
+            this.text(m.c, x2(), y, c, 13, color || C.ink, { shadow: 0 }).setOrigin(1, 0);
+            y += Math.max(24, t.height + gap);
         };
 
         row('항목', '기록', '경험치', C.mut);
@@ -3380,35 +3435,29 @@ export class Game extends Scene
         row('합계', '', '+' + r.tot, C.amb);
         y += 8;
 
-        this.text(m.c, x0, y, `크레 Lv.${r.before} → Lv.${r.after} · ${stageName(r.after)}`, 15, C.ink, { shadow: 0 });
-        y += 26;
+        line(`크레 Lv.${r.before} → Lv.${r.after} · ${stageName(r.after)}`, 15, C.ink, 26);
 
-        if (r.grew)
-        {
-            this.text(m.c, x0, y, `${josa(stageName(r.after), '으로')} 성장했어요!`, 15, C.amb, { shadow: 0 });
-            y += 26;
-        }
+        if (r.grew) line(`${josa(stageName(r.after), '으로')} 성장했어요!`, 15, C.amb, 26);
 
         // 지금 모프·누적 보너스
         const bonus = SV.bonus ? ` · 예전 누적 보너스 +${(SV.bonus * 100).toFixed(1)}%` : '';
 
-        this.text(m.c, x0, y, `지금 크레: ${morphName(SV.morph)} Lv.${SV.lv} · ${stageName(SV.lv)}${bonus}`, 13, C.ink, { shadow: 0 });
-        y += 24;
+        line(`지금 크레: ${morphName(SV.morph)} Lv.${SV.lv} · ${stageName(SV.lv)}${bonus}`, 13, C.ink, 24);
+
+        // 두 칸이면 여기서 오른쪽 칸으로
+        if (two)
+        {
+            colBottom = y;
+            cx = x0 + colW + 28;
+            y = colTop;
+        }
 
         // 모프 수집 보너스: 이번 판에 새로 받은 도장
         if (colN)
         {
-            this.text(m.c, x0, y, '수집 보너스 획득!', 15, '#9be36b', { shadow: 0 });
-            y += 22;
-
-            for (const g of r.col)
-            {
-                this.text(m.c, x0 + 16, y, gainLine(g), 13, '#9be36b', { shadow: 0 });
-                y += 22;
-            }
-
-            this.text(m.c, x0 + 16, y, `지금 합계: ${totalsLine()}`, 12, C.mut, { shadow: 0 });
-            y += 22;
+            line('수집 보너스 획득!', 15, '#9be36b', 22);
+            for (const g of r.col) line(gainLine(g), 13, '#9be36b', 22, 16);
+            line(`지금 합계: ${totalsLine()}`, 12, C.mut, 22, 16);
         }
 
         // 둥지 지갑: 이번 판에 둥지로 가져간 양 + 계산식 (판 안 골드·슈퍼푸드는 옮기지 않음)
@@ -3423,46 +3472,33 @@ export class Game extends Scene
             ? `일일 보스 보상 · 버틴 웨이브 ${DR.map((x, i) => `${i + 1}: ${x.gold}`).join(' / ')}`
             : parts.join(' + ') + (n.mult !== 1 ? ` (×${n.mult})` : '');
 
-        this.text(m.c, x0, y, `둥지 골드 +${n.gold}  → 보유 ${SV.nestGold}`, 15, C.amb, { shadow: 0 });
-        y += 22;
-        this.text(m.c, x0 + 16, y, formula, 12, C.mut, { shadow: 0 });
-        y += 20;
+        line(`둥지 골드 +${n.gold}  → 보유 ${SV.nestGold}`, 15, C.amb, 22);
+        line(formula, 12, C.mut, 20, 16);
         const sfNote = n.daily ? `일일 보스 · 버틴 웨이브 ${DR.map((x, i) => `${i + 1}: ${x.sf}`).join(' / ')}` : `보스 ${NR.sfPerBoss}개씩${n.win ? ` + 승리 ${NR.sfWin}개` : ''}${en ? ` + 무한 ${en.sf}개` : ''}`;
 
-        this.text(m.c, x0, y, `둥지 슈퍼푸드 +${n.sf}  → 보유 ${SV.nestSf}   (${sfNote})`, 13, '#ff8fc0', { shadow: 0 });
-        y += 22;
-        this.text(m.c, x0, y, '판 안에서 남긴 골드·슈퍼푸드는 둥지로 가져가지 않아요.', 12, C.mut, { shadow: 0 });
-        y += 22;
+        line(`둥지 슈퍼푸드 +${n.sf}  → 보유 ${SV.nestSf}   (${sfNote})`, 13, '#ff8fc0', 22);
+        line('판 안에서 남긴 골드·슈퍼푸드는 둥지로 가져가지 않아요.', 12, C.mut, 22);
 
-        if (r.gift)
-        {
-            this.text(m.c, x0, y, `성체 달성! 모프 슬롯이 열렸어요 · 선물 둥지 슈퍼푸드 +${r.gift}`, 13, '#9be36b', { shadow: 0 });
-            y += 22;
-        }
-
-        if (r.prepOpened)
-        {
-            this.text(m.c, x0, y, `웨이브 ${NEST.prep.unlockWave} 도달! 이제 출격 전에 "출발 준비"를 할 수 있어요.`, 13, '#9be36b', { shadow: 0 });
-            y += 22;
-        }
-
-        if (r.feedOpened)
-        {
-            this.text(m.c, x0, y, '첫 보스 처치! 이제 둥지에서 "먹이주기"를 할 수 있어요.', 13, '#9be36b', { shadow: 0 });
-            y += 22;
-        }
+        if (r.gift) line(`성체 달성! 모프 슬롯이 열렸어요 · 선물 둥지 슈퍼푸드 +${r.gift}`, 13, '#9be36b', 22);
+        if (r.prepOpened) line(`웨이브 ${NEST.prep.unlockWave} 도달! 이제 출격 전에 "출발 준비"를 할 수 있어요.`, 13, '#9be36b', 22);
+        if (r.feedOpened) line('첫 보스 처치! 이제 둥지에서 "먹이주기"를 할 수 있어요.', 13, '#9be36b', 22);
 
         // 모프 교체(도감)와 모프 슬롯은 둥지에 있다
         const note = open
             ? '둥지의 모프 슬롯에서 같은 모프 3개를 맞추면 그 모프를 얻어요. 모프 교체는 둥지의 도감에서.'
             : `성체(Lv.${UNLOCK_LV})가 되면 둥지에서 모프 슬롯이 열려요. ${SV.runs}판째`;
 
-        this.text(m.c, x0, y, note, 12, C.mut, { shadow: 0, wrap: 500 });
+        line(note, 12, C.mut, 0, 0, { wrap: two ? colW : 500 });
 
-        const by = m.y + mh - 66;
+        // 버튼은 마지막 칸 아래 (두 칸이면 오른쪽 칸 아래)
+        const bh = tapSize(this, 48);
+        const by = y + 18;
 
-        this.button(x0, by, 200, 48, '둥지로', () => this.scene.start('Nest'), { parent: m.c, size: 17, color: '#2a1700', bg: 0xffc04a });
-        if (!dl) this.button(x0 + 212, by, 160, 48, '다시 하기', () => this.restart(), { parent: m.c, size: 15 }); // 일일 보스는 둥지에서 다시 도전
+        this.fitModal(m, Math.max(colBottom, by + bh) - m.y + 18);
+        const bY = m.y + m.h - 18 - bh;
+
+        this.button(cx, bY, 200, bh, '둥지로', () => this.scene.start('Nest'), { parent: m.c, size: 17, color: '#2a1700', bg: 0xffc04a });
+        if (!dl) this.button(cx + 212, bY, 160, bh, '다시 하기', () => this.restart(), { parent: m.c, size: 15 }); // 일일 보스는 둥지에서 다시 도전
 
         if (!again && r.after > r.before) this.time.delayedCall(300, () => sfx.lvl());
     }
