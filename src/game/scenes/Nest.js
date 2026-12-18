@@ -28,6 +28,9 @@ import { openBanners } from '../bannerPopup';
 import { mateOpen, topCount, UNLOCK, nestIndividual, EGGS as MATE_EGGS } from '../mating/creLogic';
 import { nameParts } from '../mating/genetics';
 import { openMating } from './matingScreen';
+import { openForest } from './forestScreen';
+import { ensureForestIcon } from '../art/forestArt';
+import { FOREST, forestOpen, forestNoticePending, markForestNoticed, habitatList, MORPH_IDS } from '../forest/forestLogic';
 import { ensureCreArt, creTexKey } from '../art/creArt';
 import { DAILY, DECO, refreshDay, dailyOpen, missionsOpen, bossOpen, bossLeft, claimableCount, hasDailyAlert, decoOpen, decoOwned, decoOn, offlinePending } from '../daily/dailyLogic';
 
@@ -39,6 +42,7 @@ import { DAILY, DECO, refreshDay, dailyOpen, missionsOpen, bossOpen, bossLeft, c
 // [슬롯 강화]는 출발 준비와 같은 조건(웨이브 5 도달)에 열리고 슬롯 강화 창(upgradeScreen.js)을 띄운다.
 // [일일]은 크레 Lv5(미션) 또는 숲 첫 클리어(일일 보스)에 열리고 일일 창(dailyScreen.js)을 띄운다. 받을 게 있으면 빨간 점.
 // [메이팅]은 Lv.100 크레 2마리에 열리고 메이팅·인큐베이터·내 크레 창(matingScreen.js)을 띄운다. 잠겨 있으면 "Lv100 성체 2마리 필요 (현재 n/2)".
+// [뉴칼레도니아]는 메이팅 알이 처음 부화하면 열리고 숲 창(forestScreen.js, 기획서 10.21)을 띄운다. 잠겨 있으면 "첫 해칭 시 해제". 처음 열리면 알림 한 번.
 // 둥지 크레가 부화한 크레면(기획서 10.20) 그 개체 무늬 그림(creArt.js)과 개체 이름을 보여 준다.
 // [꾸미기]는 숲 첫 클리어에 열리고 꾸미기 창(decoScreen.js)을 띄운다. 켜 둔 장식은 크레 판(사육장, nestRoom.js)에 보이고, 황금 테두리는 화면 둘레에(기획서 10.2-1).
 // 크레 판은 유리 사육장 안(nestRoom.js): 크레가 가끔 좌우로 걷거나 나뭇가지에 올라갔다 내려온다(heroLife).
@@ -89,6 +93,7 @@ export class Nest extends Scene
         {
             this.draw();
             if (this.offlineNext && !this.modal) { this.offlineNext = false; this.showOffline(); }
+            if (!this.modal) this.showForestNotice();
         };
         // 창 안에서 둥지 골드·슈퍼푸드를 쓰면(슬롯 강화·먹이주기·꾸미기) 창 뒤의 둥지 화면도 바로 새 값으로 다시 그린다
         this.refreshBack = () => this.draw();
@@ -100,6 +105,7 @@ export class Nest extends Scene
             this.openRetro();
         }
         else this.showOffline();
+        if (!this.modal) this.showForestNotice();
 
         const onResize = (size) =>
         {
@@ -131,6 +137,30 @@ export class Nest extends Scene
             this.draw();
             this.toast(`둥지 골드 +${r.gold.toLocaleString()} 받았어요!`);
         });
+    }
+
+    // "뉴칼레도니아가 열렸어요!" (메이팅 알이 처음 부화한 뒤 한 번, 기획서 10.21)
+    showForestNotice ()
+    {
+        if (!forestNoticePending()) return;
+        markForestNoticed();
+
+        const W = isSmall(this) ? 900 : 620;
+        const m = this.openModal(W, 300);
+        const bh = tapSize(this, 52);
+        const below = (t, gap) => t.y + t.height + gap;
+        let y = m.y + 24;
+
+        sfx.jackpot();
+        this.flash(0xc8ffb0, 0.35);
+        y = below(this.text(m.c, m.x + 28, y, FOREST.unlock.notice, 26, '#9be36b', { big: true }), 10);
+        y = below(this.text(m.c, m.x + 28, y, '부화한 크레들이 뉴칼레도니아 숲에 살기 시작했어요. 모프마다 크레가 많이 살수록(1·3·5·10마리) 그 모프의 숲 버프가 세져요. 숲 버프는 본게임·무한 모드·일일 보스에 모두 들어가요.', 15, C.ink, { shadow: 0, wrap: W - 56 }), 16);
+
+        const bw = (W - 56 - 12) / 2;
+
+        this.button(m.x + 28, y, bw, bh, '좋아요', () => this.closeModal(), { parent: m.c, size: 17 });
+        this.button(m.x + 28 + bw + 12, y, bw, bh, '숲에 가 보기', () => openForest(this), { parent: m.c, size: 17, color: '#1d2a10', bg: 0x9be36b });
+        this.fitModal(m, y + bh + 22 - m.y);
     }
 
     // ---------- 바탕 화면 ----------
@@ -333,13 +363,13 @@ export class Nest extends Scene
     {
         const W = this.L.W;
         // [출격]은 다른 버튼의 1.6배 폭. 넓은 화면에서는 너무 커지지 않게 한도를 두고 가운데 정렬
-        // 버튼 9개. 작은 화면(폰)은 글씨가 커서 [출격]을 다른 버튼과 같은 폭으로 줄이고 간격을 좁혀 다른 버튼의 설명이 두 줄 안에 들어가게
+        // 버튼 10개. 작은 화면(폰)은 글씨가 커서 [출격]을 다른 버튼과 같은 폭으로 줄이고 간격을 좁혀 다른 버튼의 설명이 두 줄 안에 들어가게
         const inner = W - PAD * 2 - 36;
         const gap = this.small ? 6 : GAP;
         const goK = this.small ? 1 : 1.6;
-        const unit = Math.min(190, Math.floor((inner - gap * 8) / (8 + goK)));
+        const unit = Math.min(190, Math.floor((inner - gap * 9) / (9 + goK)));
         const goW = Math.floor(unit * goK);
-        const total = goW + unit * 8 + gap * 8;
+        const total = goW + unit * 9 + gap * 9;
         let x = Math.round((W - total) / 2);
         const open = slotOpen();
 
@@ -441,6 +471,17 @@ export class Nest extends Scene
         }, mOpen ? { bg: 0x7a3a3a, color: '#ffffff', icScale: 1.5 } : { ...dim, stack: true }, mOpen ? (SV.eggs.length ? `알 ${SV.eggs.length}/${MATE_EGGS.incubatorMax}` : `내 크레 ${SV.cres.length}`) : (this.small ? `Lv${UNLOCK.level}\n현재 ${Math.min(topCount(), UNLOCK.count)}/${UNLOCK.count}` : mLock.replace(' (', '\n(')), 'egg-lilly', !mOpen);
 
         if (mOpen && eggsReady) this.redDot(mb.c, unit);
+
+        // 뉴칼레도니아: 메이팅 알이 처음 부화하면 열림 (기획서 10.21)
+        const nOpen = forestOpen();
+
+        ensureForestIcon(this);
+        btn(unit, '뉴칼레도니아', () =>
+        {
+            if (forestOpen()) openForest(this);
+            else { sfx.no(); this.toast(`${FOREST.unlock.lockText} — 메이팅 알이 처음 부화하면 열려요`); }
+        }, nOpen ? { bg: 0x2f5a2a, color: '#ffffff', size: 16 } : { ...dim, size: 16 },
+        nOpen ? `버프 ${habitatList().filter((h) => h.tier > 0).length}/${MORPH_IDS.length}` : (this.small ? '첫 해칭 시\n해제' : FOREST.unlock.lockText), 'nb-forest', !nOpen);
 
         // 꾸미기: 숲 첫 클리어에 열림 (기획서 10.2-1)
         const kOpen = decoOpen();

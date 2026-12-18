@@ -7,7 +7,7 @@ import WAVES from '../../data/waves.json';
 import DEALERS from '../../data/dealers.json';
 import SKILLS from '../../data/skills.json';
 import BATTLE from '../../data/battle.json';
-import { SLOT } from '../slot/slotLogic';
+import { SLOT, setEggWeightMult } from '../slot/slotLogic';
 import { sfx } from '../audio/sfx';
 import { SV, saveSV, addExp, stageName } from '../save';
 import { grantAdultGift, recordBest } from '../morph/morphLogic';
@@ -21,6 +21,7 @@ import { addRunProgress, bossReward, useBossTry } from '../daily/dailyLogic';
 import { buffTotals, rollStar2Dealer, takeBuffs, STAR2_STAR, MIN_SKILL_CD } from '../feed/feedLogic';
 import { dealerOpts, skillOpts, skillOpen, maxSkillSlots, GOLD_LEVELS, RAINBOW_LEVELS } from '../slot/upgradeLogic';
 import { josa } from '../josa';
+import { forestTotals, boostFeed, eggWeightMult } from '../forest/forestLogic';
 
 // 전장 좌표 (v4와 같음): 전장 크기, 땅 높이, 줄 3개, 배치 칸 3열, 크레 위치, 둥지 앞, 곤충 나오는 곳
 export const FW = 224;
@@ -196,13 +197,17 @@ export class Battle
     newRun (prep = {}, buffs = [], stage = 'forest', daily = null)
     {
         const old = this.S;
-        const B = buffTotals(buffs);
+        // 뉴칼레도니아 숲 서식 버프 (기획서 10.21): 본게임·무한 모드·일일 보스 모두. 판 안에서는 바뀌지 않음
+        const F = forestTotals();
+        // 먹이 버프 합계 (프라푸치노 숲 버프가 있으면 효과를 키움)
+        const B = boostFeed(buffTotals(buffs), F);
         const UD = dealerOpts(); // 슬롯 강화: 딜러 슬롯 레벨 (시작 무료 스핀)
         const US = skillOpts(); // 슬롯 강화: 스킬 슬롯 레벨 (시작 슈퍼푸드)
 
         this.S = {
-            gold: daily ? DAILY.boss.startGold : SLOT.startGold + (prep.gold || 0) + B.startGold, sf: BATTLE.startSuperfood + (prep.sf || 0) + US.startSf, nest: BATTLE.nestHp + (prep.nest || 0) + B.nestHp,
-            buff: B, buffIds: buffs.slice(), freeCards: B.freeCard,
+            gold: (daily ? DAILY.boss.startGold : SLOT.startGold + (prep.gold || 0) + B.startGold) + F.startGold,
+            sf: BATTLE.startSuperfood + (prep.sf || 0) + US.startSf, nest: BATTLE.nestHp + (prep.nest || 0) + B.nestHp + F.nestHp,
+            buff: B, forest: F, goldFrac: 0, // forest = 숲 버프 합계, goldFrac = 처치 골드 숲 버프의 소수점 모음(1이 되면 골드로) buffIds: buffs.slice(), freeCards: B.freeCard,
             barrier: 0, wave: 0, active: false,
             queue: [], spawnT: 0, breakT: -1, en: [], dl: [], sk: [], pr: [], kills: 0, bossKills: 0, food: 0,
             speed: old ? old.speed : BATTLE.speeds[0], paused: false, over: false, frog: false, pending: null, sel: null,
@@ -225,6 +230,7 @@ export class Battle
 
         this.SY = this.synergy();
         this.col = colTotals(); // 모프 수집 보너스 합계 (판 안에서는 바뀌지 않음)
+        setEggWeightMult(eggWeightMult(F)); // 숲 버프(알비노): 알 심볼 비중
 
         return this.S;
     }
@@ -306,6 +312,13 @@ export class Battle
         // 파이어업 중: 공격 속도 증가 (먹이 버프·시너지와 곱해짐)
         if (this.S && this.S.fire) st.rate /= 1 + this.S.fire.spd;
 
+        // 숲 버프: 딜러 공격력(슈퍼달마시안)·공격 속도(카푸치노), 곱하기
+        if (this.S && this.S.forest)
+        {
+            st.dmg *= 1 + this.S.forest.dealerAtk;
+            st.rate /= 1 + this.S.forest.dealerSpd;
+        }
+
         return st;
     }
 
@@ -330,7 +343,7 @@ export class Battle
 
         const bossPool = w > WAVES.totalWaves ? endlessBossPool(stage.id) : null;
 
-        return buildQueue(w, WAVES, EN, { em: endlessHpMult(w), stage, bossPool });
+        return buildQueue(w, WAVES, EN, { em: endlessHpMult(w), stage, bossPool, goldBugAdd: this.S.forest ? this.S.forest.goldBug : 0 });
     }
 
     // 웨이브 줄에서 하나 꺼내 내보내기. 떼(swarm)로 오는 벌레는 같은 줄에 여러 마리
@@ -506,6 +519,8 @@ export class Battle
             return;
         }
 
+        dmg *= this.forestDmg(e); // 숲 버프: 보스 피해(세이블)·일일 보스 피해(릴리초초)
+
         // 갑옷: 한 방마다 피해를 줄임 (적어도 armorMin)
         if (T.armor && !o.pierce) dmg = Math.max(Math.min(dmg, ER.armorMin), dmg - T.armor);
 
@@ -515,6 +530,16 @@ export class Battle
         if (e.hp <= 0) return this.die(e, o);
 
         this.hurtSpecial(e);
+    }
+
+    // 숲 버프 피해 배수: 보스에게(세이블) × 일일 보스 사냥에서(릴리초초)
+    forestDmg (e)
+    {
+        const F = this.S.forest;
+
+        if (!F) return 1;
+
+        return (e.boss ? 1 + F.bossDmg : 1) * (this.S.daily ? 1 + F.dailyDmg : 1);
     }
 
     // 체력이 줄었을 때 특수 능력: 장수풍뎅이 돌진, 대왕 지네 분열
@@ -569,7 +594,17 @@ export class Battle
     kill (e, o)
     {
         const S = this.S;
-        const g = (e.g + (this.SY.am ? SYN.amKillGold : 0)) * (o.goldX || 1);
+        let g = (e.g + (this.SY.am ? SYN.amKillGold : 0)) * (o.goldX || 1);
+
+        // 숲 버프(파이드): 처치 골드 +%. 소수점은 모아 두었다가 1이 넘으면 그만큼 더 줌
+        if (S.forest && S.forest.killGold)
+        {
+            S.goldFrac = (S.goldFrac || 0) + g * S.forest.killGold;
+            const extra = Math.floor(S.goldFrac);
+
+            S.goldFrac -= extra;
+            g += extra;
+        }
 
         S.gold += g;
         S.kills++;
@@ -723,7 +758,7 @@ export class Battle
             if (e.poi)
             {
                 e.poi.t -= dt;
-                e.hp -= e.poi.dps * dt; // 독은 갑옷을 무시
+                e.hp -= e.poi.dps * dt * this.forestDmg(e); // 독은 갑옷을 무시 (숲 버프 피해 배수는 받음)
                 if (e.poi && e.poi.t <= 0) e.poi = null;
                 if (e.hp <= 0 && !e.dead) this.die(e, {});
                 else if (!e.dead) this.hurtSpecial(e);
@@ -1076,7 +1111,7 @@ export class Battle
         }
 
         S.casts++; // 일일 미션: 스킬 사용 (자동 포함)
-        s.cdT = (K.cd || 0) * (this.SY.as ? SYN.asSkillCooldown : 1) * (this.SY.nc >= 4 ? SYN.ncSkillCooldown4 : 1) * Math.max(MIN_SKILL_CD, 1 - S.buff.skillCd); // 먹이 버프: 대기시간
+        s.cdT = (K.cd || 0) * (this.SY.as ? SYN.asSkillCooldown : 1) * (this.SY.nc >= 4 ? SYN.ncSkillCooldown4 : 1) * Math.max(MIN_SKILL_CD, 1 - S.buff.skillCd - (S.forest ? S.forest.skillCd : 0)); // 먹이 버프 + 숲 버프(초초): 대기시간
     }
 
     // 알 낳기: 크레 앞에 알 → hatch초 뒤 새끼 크레들이 우르르 (skills.json egg). P = 지금 크레 공격 배수
@@ -1625,7 +1660,13 @@ export class Battle
 
         if (buffExp > 0) rows.push([ '먹이 버프', pctStr(buffExp), sum * mult * buffExp ]);
 
-        const tot = Math.round(sum * mult * (1 + colExp + buffExp));
+        // 숲 버프(노멀): 크레 경험치 +% (수집 보너스·먹이 버프와 더함). 떠난 판 정산은 지금 숲 버프로
+        const F = S.forest || forestTotals();
+        const forestExp = F.exp || 0;
+
+        if (forestExp > 0) rows.push([ '숲 버프', pctStr(forestExp), sum * mult * forestExp ]);
+
+        const tot = Math.round(sum * mult * (1 + colExp + buffExp + forestExp));
         const before = SV.lv;
         const beforeStage = stageName(before);
 
@@ -1663,6 +1704,13 @@ export class Battle
             nest.gold = dr.gold;
             nest.sf = dr.sf;
             nest.daily = true;
+        }
+
+        // 숲 버프(릴리아잔틱): 정산 둥지 골드 +% (일일 보스 보상 골드 포함, 슈퍼푸드는 그대로)
+        if (F.nestGold > 0)
+        {
+            nest.forestGold = Math.round(nest.gold * F.nestGold);
+            nest.gold += nest.forestGold;
         }
 
         // 무한 모드: 무한 구간 10웨이브마다 둥지 슈퍼푸드 + 스테이지별 최고 웨이브

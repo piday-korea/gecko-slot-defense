@@ -434,10 +434,19 @@ function openPicker (scene, k)
 // ---------- 내 크레 탭 ----------
 function listTab (scene, c, A, ticks, small)
 {
-    const list = allCres();
     const head = scene.text(c, A.x, A.y, `부화한 크레 ${hatchedCount()}/${STORAGE_MAX}  ·  도감 크레는 세지 않아요  ·  헷은 겉모습이 노멀이어도 분홍색으로 적어요`, 14, C.mut, { shadow: 0, wrap: A.w });
     const top = head.y + head.height + 10;
-    const sv = scrollView(scene, c, A.x, top, A.w, A.y + A.h - top);
+
+    creList(scene, c, { x: A.x, y: top, w: A.w, h: A.y + A.h - top }, allCres(), ticks, small, () => openMating(scene, { tab: 1 }), { full: true });
+}
+
+// 크레 목록 (끌어서 봄): 이름·개체 그림·헷·부모·부화일·성장 단계 + [둥지로] [놓아주기](확인 창).
+// [내 크레] 탭과 뉴칼레도니아 숲의 모프별 목록(forestScreen.js)이 같이 쓴다.
+// A = 목록 칸 { x, y, w, h }, list = view() 목록, reopen() = 바뀐 뒤 창을 다시 그리는 함수, o.full = 보관함 꽉 참 안내를 보일지
+export function creList (scene, c, A, list, ticks, small, reopen, o = {})
+{
+    const top = A.y;
+    const sv = scrollView(scene, c, A.x, top, A.w, A.h);
     const R = sv.c;
     const IW = small ? 150 : 130;
     const BW = small ? 220 : 150;
@@ -479,7 +488,7 @@ function listTab (scene, c, A, ticks, small)
                 const nv = view(v.id);
 
                 if (!nv) return;
-                if (nv.stage !== st0) { openMating(scene); return; } // 자랐으면 그림까지 다시
+                if (nv.stage !== st0) { reopen(); return; } // 자랐으면 그림까지 다시
                 gt.setText(`성장 ${growLine(nv)}`);
             });
         }
@@ -505,7 +514,7 @@ function listTab (scene, c, A, ticks, small)
                         sfx.lvl();
                         if (scene.refreshBack) scene.refreshBack();
                         if (scene.toast) scene.toast(`${josa(v.name, '이')} 둥지 크레가 됐어요!`);
-                        openMating(scene, { tab: 1 });
+                        reopen();
                     }
                 });
             }, { parent: R, size: 16, bg: 0x2e6a5a, color: '#ffffff', up: true });
@@ -529,7 +538,7 @@ function listTab (scene, c, A, ticks, small)
                         if (state.b === v.id) state.b = null;
                         release(v.id);
                         if (scene.toast) scene.toast(`${josa(v.name, '을')} 놓아줬어요`);
-                        openMating(scene, { tab: 1 });
+                        reopen();
                     }
                 });
             }, { parent: R, size: 16, bg: 0x6a2e2e, color: '#ffffff', up: true });
@@ -545,7 +554,7 @@ function listTab (scene, c, A, ticks, small)
         y += rh + 8;
     }
 
-    if (hatchedCount() >= STORAGE_MAX) scene.text(R, A.x, y, `보관함이 꽉 찼어요. 다 된 알은 놓아주기로 자리를 만들면 부화할 수 있어요.`, 14, '#ffb0a0', { shadow: 0, wrap: A.w - 20 });
+    if (o.full && hatchedCount() >= STORAGE_MAX) scene.text(R, A.x, y, `보관함이 꽉 찼어요. 다 된 알은 놓아주기로 자리를 만들면 부화할 수 있어요.`, 14, '#ffb0a0', { shadow: 0, wrap: A.w - 20 });
 
     sv.done(y + 30);
 }

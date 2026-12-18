@@ -33,6 +33,7 @@ const oldNeed = (l) => BATTLE.oldLevels.base + l * BATTLE.oldLevels.perLevel;
 // 메이팅(기획서 10.20, mating/creLogic.js): cres = 부화한 크레 목록 [{ id, seed, g 유전자, pat 무늬, par 부모 id 2개, parName 부모 이름 2개, born 부화 시각(ms), lv·exp 둥지에서 키운 레벨 }],
 //   eggs = 인큐베이터 알 [{ id, laid·hatch 낳은·부화 시각(ms), child { seed, g, pat, lethal }, par, parName }], founders = 도감 크레의 시드·숨은 무늬 { 모프id: { seed, pat } },
 //   nestCre = 지금 둥지 크레가 부화한 크레면 그 id(도감 크레면 null), nextCre = 다음 개체 번호, mateOpen = 메이팅이 열렸는지(한 번 열리면 계속)
+// 뉴칼레도니아 숲(기획서 10.21, forest/forestLogic.js): forestOpen = 숲이 열렸는지(메이팅 알 첫 부화, 한 번 열리면 계속), forestNoticed = "열렸어요" 알림을 보여 줬는지. 서식 마릿수는 저장하지 않고 cres에서 센다
 // leftRun = 판 도중에 페이지를 떠났을 때 정산할 판 기록 (없으면 칸 자체가 없음, battle.js saveLeftRun·settleLeftRun). 예전 저장에는 없어도 된다
 export const SV = {
     lv: 1, exp: 0, runs: 0, best: 0, morph: MORPHS.startMorph, dex: {}, stamps: {}, bonus: 0, unlocked: false, seenDl: {}, seenBug: undefined, autoSkill: false,

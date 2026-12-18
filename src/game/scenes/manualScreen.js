@@ -25,7 +25,9 @@ import { oddsTable } from '../morph/morphLogic';
 import { feedOdds, buffDesc, BUFF } from '../feed/feedLogic';
 import { eggChoices, randomOdds } from '../slot/eggLogic';
 import { fs, isSmall, sceneH, tapSize, scrollView } from './uiKit';
-import { slotLv, symbolWeights, summonTable, skillOpts, skillUnlockLv, speciesUnlockLv, GOLD_LEVELS, RAINBOW_LEVELS } from '../slot/upgradeLogic';
+import { reelWeights } from '../slot/slotLogic';
+import { FOREST, forestTotals, eggWeightMult } from '../forest/forestLogic';
+import { slotLv, summonTable, skillOpts, skillUnlockLv, speciesUnlockLv, GOLD_LEVELS, RAINBOW_LEVELS } from '../slot/upgradeLogic';
 
 const INK = '#f7eddb';
 const MUT = '#b9a68a';
@@ -38,7 +40,7 @@ const MW0 = 1180; // 창 크기 (큰 화면). 작은 화면(폰)은 화면만큼
 const MH0 = 700;
 const TOP_Y = 112; // 탭 아래 내용이 시작하는 곳 (창 위에서부터)
 
-const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST, collection: COLLECTION, feed: FEED, enemies: ENEMIES, stages: STAGES, daily: DAILY, egg: EGG, mating: MATING };
+const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST, collection: COLLECTION, feed: FEED, enemies: ENEMIES, stages: STAGES, daily: DAILY, egg: EGG, mating: MATING, forest: FOREST };
 
 // 소수 둘째 자리까지, 끝의 0은 지움 (0.15 → 15, 0.003 → 0.3)
 const tidy = (v) => String(+v.toFixed(2));
@@ -630,10 +632,11 @@ function oddsTab (ctx)
     [ oddsSymbols, oddsEgg, oddsSummon, oddsSkill, oddsMorph, oddsFeed ][sub](at);
 }
 
-// 슬롯 심볼: 가중치 / 합계. 와일드가 안 나오는 릴은 와일드를 빼고 다시 나눈다. 전설 심볼 비중은 지금 딜러 슬롯 레벨 기준
+// 슬롯 심볼: 가중치 / 합계. 와일드가 안 나오는 릴은 와일드를 빼고 다시 나눈다. 전설 심볼 비중은 지금 딜러 슬롯 레벨 기준,
+// 알 심볼 비중은 지금 숲 버프(알비노, 기획서 10.21) 포함
 export function symbolOdds ()
 {
-    const W = symbolWeights();
+    const W = reelWeights(eggWeightMult(forestTotals()));
     const keys = Object.keys(W);
     const all = keys.reduce((a, k) => a + W[k].weight, 0);
     const noWild = all - W[SLOT.wildSymbol].weight;
@@ -658,15 +661,17 @@ function oddsSymbols ({ scene, c, x, y, w, small })
 
     for (let i = 0; i < SLOT.reels; i++) (SLOT.wildBlockedReels.includes(i) ? reelsWithout : reelsWith).push(i + 1);
 
-    const nt = scene.text(c, x, y, `${lvNote('dealer')} ${fill(MANUAL.odds.symbolNote)}`, 13, MUT, { shadow: 0, wrap: w });
+    const em = eggWeightMult(forestTotals());
+    const forestNote = em !== 1 ? ` ${fill(MANUAL.odds.forestEggNote).replace('{mult}', +em.toFixed(3))}` : '';
+    const nt = scene.text(c, x, y, `${lvNote('dealer')} ${fill(MANUAL.odds.symbolNote)}${forestNote}`, 13, MUT, { shadow: 0, wrap: w });
 
     const cols = [ { x: 0, w: 160 }, { x: 170, w: 90, align: 'right' }, { x: 280, w: 160, align: 'right' }, { x: 460, w: 160, align: 'right' } ];
     const ty = small ? Math.max(y + 50, below(nt, 12)) : y + 50;
 
     table(scene, c, x, ty, cols,
         [ '심볼', '비중', `${reelsWith.join('·')}번 릴`, `${reelsWithout.join('·')}번 릴` ],
-        rows.map((r) => [ r.name, r.weight, p2(r.mid), p2(r.edge) ]),
-        [ '합계', rows.reduce((a, r) => a + r.weight, 0), p2(rows.reduce((a, r) => a + r.mid, 0)), p2(rows.reduce((a, r) => a + r.edge, 0)) ]);
+        rows.map((r) => [ r.name, +r.weight.toFixed(2), p2(r.mid), p2(r.edge) ]),
+        [ '합계', +rows.reduce((a, r) => a + r.weight, 0).toFixed(2), p2(rows.reduce((a, r) => a + r.mid, 0)), p2(rows.reduce((a, r) => a + r.edge, 0)) ]);
 }
 
 // 알 보너스: 고르는 알 5종(+ 알비노) / 랜덤 알의 횟수·배율 확률 (egg.json)

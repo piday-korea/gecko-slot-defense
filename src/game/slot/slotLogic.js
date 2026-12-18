@@ -31,11 +31,26 @@ function pickWeighted (table, rng, skip)
     return keys[0];
 }
 
+// 숲 버프(알비노, 기획서 10.21): 알 심볼 비중 배수. 판이 시작될 때 battle.js newRun이 정한다(버프 없으면 1)
+let eggWeightMult = 1;
+
+export const setEggWeightMult = (m) => { eggWeightMult = m > 0 ? m : 1; };
+
+// 릴 심볼 비중: 슬롯 강화 레벨 비중(upgradeLogic.js) + 숲 버프 알 비중. eggMult를 주면 그 값으로(확률 공개 화면용)
+export function reelWeights (eggMult = eggWeightMult)
+{
+    const table = symbolWeights();
+
+    if (eggMult === 1) return table;
+
+    return { ...table, [EGG]: { ...table[EGG], weight: table[EGG].weight * eggMult } };
+}
+
 // 5릴 × 3줄 결과를 만든다. grid[릴][줄] = 심볼 키
 export function genGrid (rng = Math.random)
 {
     const grid = [];
-    const table = symbolWeights();
+    const table = reelWeights();
 
     for (let i = 0; i < SLOT.reels; i++)
     {
@@ -199,14 +214,20 @@ export function resolveSpin (grid, rng = Math.random, opts = {})
 }
 
 // 지금 한 번 돌리는 가격: 돌린 횟수와 지금 웨이브에 따라 오른다
-export const spinCost = (spins, wave = 1) => SLOT.spinCost.base + Math.floor(spins / SLOT.spinCost.addEvery) * SLOT.spinCost.add
-    + Math.floor(Math.max(0, wave - 1) * (SLOT.spinCost.perWave || 0));
+// disc = 숲 버프(아잔틱) 할인 비율(0.04 = -4%): 할인한 값을 반올림, 최소 1
+export function spinCost (spins, wave = 1, disc = 0)
+{
+    const base = SLOT.spinCost.base + Math.floor(spins / SLOT.spinCost.addEvery) * SLOT.spinCost.add
+        + Math.floor(Math.max(0, wave - 1) * (SLOT.spinCost.perWave || 0));
+
+    return disc > 0 ? Math.max(1, Math.round(base * (1 - disc))) : base;
+}
 
 // 릴에 표시할 이름
 export const symbolLabel = (k) => SLOT.symbols[k].short || SLOT.symbols[k].name;
 
 // 연출용: 돌아가는 동안 지나가는 아무 심볼 하나
 export const randomSymbol = (reel, rng = Math.random) =>
-    pickWeighted(symbolWeights(), rng, (k) => k === WILD && SLOT.wildBlockedReels.includes(reel));
+    pickWeighted(reelWeights(), rng, (k) => k === WILD && SLOT.wildBlockedReels.includes(reel));
 
 export { SLOT };
