@@ -38,6 +38,7 @@ const ER = ENEMIES.rules;
 // 벌레 키 목록 (설명·규칙 항목은 빼고, 적어 둔 순서대로)
 export const BUG_IDS = Object.keys(ENEMIES).filter((k) => ENEMIES[k] && ENEMIES[k].hp);
 const SYN = DEALERS.synergy;
+const DRAGON = BATTLE.dragon; // 하늘의 용 (기획서 10.19)
 
 export const speciesName = (id) =>
 {
@@ -213,6 +214,7 @@ export class Battle
             daily, lastWave: daily ? DAILY.boss.waves : WAVES.totalWaves, // 일일 보스 정보, 마지막 웨이브
             rolls: 0, merges: 0, casts: 0, // 일일 미션용: 슬롯 돌린 수(무료 포함), 합체 수, 스킬 쓴 수
             miss: 0, // 꽝 보정: 딜러가 안 나온 유료 스핀이 몇 번 이어졌는지 (slot.json pity)
+            dragon: null, dragonUsed: false, // 하늘의 용 { pow 초당 세기, cd 다음 브레스까지, hold 합체 연출 중(브레스 멈춤) }, 이번 판에 합체했는지(한 판 1회)
             wavesDone: 0, // 곤충을 다 막아 실제로 끝낸 웨이브 수 (일일 보스 보상은 이것으로 정함)
             // 판을 "쓴 것"으로 확정했는지 (첫 웨이브 시작 또는 판 끝). 그 전에는 먹이 버프·출발 준비 둥지 골드·일일 보스 횟수를 아직 쓰지 않은 상태
             committed: false, prepCost: 0 // prepCost = 출발 준비로 낼 둥지 골드 (Game.startRun이 채움)
@@ -893,6 +895,8 @@ export class Battle
             else S.pr.push(Object.assign({ x: x + 8, y, tg, s: D.big ? 3 : 2 }, P));
         }
 
+        this.stepDragon(dt);
+
         // 날아가는 탄
         for (const p of S.pr)
         {
@@ -1467,6 +1471,99 @@ export class Battle
         sfx.place();
     }
 
+    // ---------- 하늘의 용 (기획서 10.19, 숫자는 battle.json dragon) ----------
+    // 합체 재료가 될 수 있는 필드 딜러 (★3, 종류 상관없음. 놓은 순서 = 오래된 순)
+    dragonCands ()
+    {
+        return this.S.dl.filter((d) => d.star >= DRAGON.star);
+    }
+
+    // 지금 합체할 수 있는지 (한 판 1회, ★3이 need마리 이상)
+    dragonCanMerge ()
+    {
+        const S = this.S;
+
+        return !S.over && !S.dragonUsed && this.dragonCands().length >= DRAGON.need;
+    }
+
+    // 딜러 한 마리의 초당 공격력 (도감 숫자 = ★·수집 보너스 포함, 시너지·버프 빼고) + 독. 거북(방어벽)은 0
+    dragonPowerOf (d)
+    {
+        const D = DL[d.t];
+
+        if (D.wall) return 0;
+
+        const st = dealerStats(d, null, 0, this.col.dealer);
+
+        return st.dmg / st.rate + (D.poison ? D.poison * DEALERS.starMult[d.star - 1] : 0);
+    }
+
+    // 합체: list(★3 need마리)를 없애고 하늘의 용을 부른다. 그 칸들은 빈칸이 된다. 했으면 true
+    summonDragon (list)
+    {
+        const S = this.S;
+
+        if (!this.dragonCanMerge() || list.length !== DRAGON.need) return false;
+        if (list.some((d) => !S.dl.includes(d) || d.star < DRAGON.star) || new Set(list).size !== list.length) return false;
+
+        const pow = list.reduce((a, d) => a + this.dragonPowerOf(d), 0) * DRAGON.powerMult;
+        const from = list.map((d) => ({ c: d.c, r: d.r, kind: d.t }));
+
+        S.dl = S.dl.filter((d) => !list.includes(d));
+        if (list.includes(S.sel)) S.sel = null;
+        S.dragonUsed = true;
+        S.dragon = { pow, cd: DRAGON.firstDelay, hold: true, breaths: 0 };
+        this.SY = this.synergy();
+        sfx.merge();
+        if (this.h.dragon) this.h.dragon({ from });
+
+        return true;
+    }
+
+    // 무한 모드에서 용 세기 배수 (마지막 웨이브까지 1, 그 뒤로 웨이브마다 endlessGrowth배, 최대 endlessMaxMult)
+    dragonMult ()
+    {
+        const S = this.S;
+        const over = S.wave - S.lastWave;
+
+        return S.daily || over <= 0 ? 1 : Math.min(DRAGON.endlessMaxMult, DRAGON.endlessGrowth ** over);
+    }
+
+    // 지금 브레스 한 번의 총 피해 (맞은 적 n마리)
+    dragonBreathTotal (n)
+    {
+        const H = DRAGON.hitMult;
+
+        return this.S.dragon.pow * DRAGON.cooldown * this.dragonMult() * H[Math.max(1, Math.min(n, H.length)) - 1];
+    }
+
+    // 용 브레스: 대기시간마다 맨 앞 적부터 뒤로 range칸 안의 적 모두에게. 총 피해를 맞은 수만큼 똑같이 나눔
+    stepDragon (dt)
+    {
+        const S = this.S;
+        const G = S.dragon;
+
+        if (!G || G.hold) return;
+
+        G.cd = Math.max(0, G.cd - dt);
+        if (G.cd > 0) return;
+
+        const f = this.front();
+
+        if (!f) return; // 적이 없으면 준비된 채로 기다림
+
+        const x0 = f.x;
+        const x1 = x0 + DRAGON.range;
+        const hits = S.en.filter((e) => !e.dead && e.x >= x0 && e.x <= x1);
+        const each = this.dragonBreathTotal(hits.length) / hits.length;
+
+        G.cd = DRAGON.cooldown;
+        G.breaths++;
+        S.fx.push({ k: 'breath', x0, x1, t: 0.8, T: 0.8 });
+        sfx.thump();
+        for (const e of hits) this.hit(e, each);
+    }
+
     // ---------- 무한 모드 ----------
     // "계속 버티기": 다음 웨이브부터 끝없이. 쉬는 시간부터 다시 흐른다
     goEndless ()
@@ -1490,6 +1587,7 @@ export class Battle
         S.over = true;
         S.pending = null;
         S.egg = null;
+        S.dragon = null; // 판이 끝나면 하늘의 용도 사라짐
         S.fs = 0;
 
         const R = BATTLE.reward;

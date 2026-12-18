@@ -4,6 +4,7 @@ import { loadUiArt, registerUiTextures } from '../art/uiArt';
 import { loadMorphSheets, registerMorphTextures } from '../art/morphArt';
 import { loadDealerArt, registerDealerTextures } from '../art/dealerArt';
 import { loadBugArt, registerBugTextures } from '../art/bugArt';
+import { loadDragonArt, registerDragonTextures } from '../art/dragonArt';
 import { loadPromo } from './promo';
 
 // 로딩 씬: 그림·글꼴을 준비하는 동안 진행 막대를 보여 주고, 끝나면 제목 화면으로 간다.
@@ -36,6 +37,8 @@ export class Boot extends Scene
         loadBugArt(this);
         // 아이콘·둥지 사육장·꾸미기·카드 테두리·타이틀 조각(public/sprites/ui/ui.png)
         loadUiArt(this);
+        // 하늘의 용(public/sprites/dragon/)
+        loadDragonArt(this);
     }
 
     create ()
@@ -45,6 +48,7 @@ export class Boot extends Scene
         registerMorphTextures(this);
         registerDealerTextures(this);
         registerBugTextures(this);
+        registerDragonTextures(this);
         loadFonts().then(() => this.scene.start('Title'));
     }
 }
