@@ -28,12 +28,12 @@ export function screenScale (scene)
 
 // 글씨 크기(게임 좌표) → 실제 화면에서 MIN_TEXT_PX 이상 보이는 크기.
 // 큰 화면(PC)에서는 그대로, 작은 화면에서만 커진다. 작은 글씨가 가장 많이 커지고, 제목 같은 큰 글씨는 조금만
-// 커져서(키운 몫의 절반) 크기 차이(제목 > 본문)는 남는다.
+// 커져서 크기 차이(제목 > 본문)는 남는다.
 export function fs (scene, size)
 {
     const min = MIN_TEXT_PX / screenScale(scene);
 
-    return Math.ceil(Math.max(size, min + (size - MIN_TEXT_PX) * 0.5));
+    return Math.ceil(Math.max(size, min + (size - MIN_TEXT_PX) * 0.35));
 }
 
 // 버튼 크기(게임 좌표) → 실제 화면에서 MIN_TAP_PX 이상 되는 크기
@@ -42,8 +42,9 @@ export function tapSize (scene, n = 0)
     return Math.max(n, Math.ceil(MIN_TAP_PX / screenScale(scene)));
 }
 
-// 폰처럼 작은 화면인지 (글씨가 많이 커져서 배치를 바꿔야 하는 화면). 게임 1픽셀이 실제 0.75픽셀보다 작으면
-export const isSmall = (scene) => screenScale(scene) < 0.75;
+// 작은 화면인지: 게임이 실제 화면에 줄어서 보이는 곳(폰 가로, 태블릿, 작은 노트북 창).
+// 이런 화면은 글씨·버튼이 커지므로 배치를 넉넉하게 바꾼다. 게임 1픽셀이 실제 0.95픽셀보다 작으면
+export const isSmall = (scene) => screenScale(scene) < 0.95;
 
 // 색 (Game.js와 같은 값)
 export const C = {
