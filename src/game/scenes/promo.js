@@ -6,7 +6,7 @@
 import { Textures } from 'phaser';
 import PROMO from '../../data/promo.json';
 import { initSound } from '../audio/sfx';
-import { C } from './uiKit';
+import { C, isSmall, sceneH, tapSize } from './uiKit';
 
 export { PROMO };
 
@@ -159,22 +159,26 @@ export function openCredits (scene)
 {
     if (scene.modal) return;
 
-    const MW = 640;
-    const MH = 560;
+    // 작은 화면(폰)은 글씨·버튼이 커지므로 창을 넓고 높게 (배너 그림은 남는 자리에 비율 그대로)
+    const small = isSmall(scene);
+    const MW = small ? 900 : 640;
+    const MH = small ? Math.min(sceneH(scene) - 16, 680) : 560;
     const m = scene.openModal(MW, MH);
     const c = m.c;
+    const bh = tapSize(scene, 64); // 닫기 버튼
+    const lh = tapSize(scene, 56); // 링크 버튼
 
-    scene.text(c, m.x + 32, m.y + 26, PROMO.creditsTitle, 26, C.amb, { big: true });
-    scene.text(c, m.x + MW / 2, m.y + 92, PROMO.creditLine, 24, C.ink, { shadow: 2 }).setOrigin(0.5, 0);
+    const tt = scene.text(c, m.x + 32, m.y + 26, PROMO.creditsTitle, 26, C.amb, { big: true });
+    const cl = scene.text(c, m.x + MW / 2, Math.max(m.y + 92, tt.y + tt.height + 16), PROMO.creditLine, 24, C.ink, { shadow: 2 }).setOrigin(0.5, 0);
 
-    // 배너: 이름 아래 ~ 버튼 위 사이에 비율 그대로, 가운데
-    const top = m.y + 140;
-    const btnY = m.y + MH - 32 - 64 - 16 - 56;
-    const img = bannerImage(scene, c, m.x + 40, top, MW - 80, btnY - 34 - top);
+    // 배너: 이름 아래 ~ 안내 글 위 사이에 비율 그대로, 가운데
+    const top = Math.max(m.y + 140, cl.y + cl.height + 16);
+    const btnY = m.y + MH - 32 - bh - 16 - lh;
+    const note = scene.text(c, m.x + MW / 2, btnY - 10, PROMO.creditsNote, 14, C.mut, { shadow: 0, align: 'center', wrap: MW - 80 }).setOrigin(0.5, 1);
+    const img = bannerImage(scene, c, m.x + 40, top, MW - 80, note.y - note.height - 8 - top);
 
     if (img) img.x = m.x + (MW - img.displayWidth) / 2;
 
-    scene.text(c, m.x + MW / 2, btnY - 26, PROMO.creditsNote, 14, C.mut, { shadow: 0 }).setOrigin(0.5, 0);
-    linkButtons(scene, c, m.x + 40, btnY, MW - 80, 56, { inModal: true, size: 18 });
-    scene.button(m.x + (MW - 200) / 2, m.y + MH - 32 - 64, 200, 64, '닫기', () => scene.closeModal(), { parent: c, size: 18 });
+    linkButtons(scene, c, m.x + 40, btnY, MW - 80, lh, { inModal: true, size: 18 });
+    scene.button(m.x + (MW - 200) / 2, m.y + MH - 32 - bh, 200, bh, '닫기', () => scene.closeModal(), { parent: c, size: 18 });
 }

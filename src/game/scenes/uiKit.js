@@ -224,26 +224,33 @@ export function scrollView (scene, parent, x, y, w, h)
 export function confirmBox (scene, parent, opts)
 {
     const W = scene.L.W;
-    const MW = 560;
-    const MH = 250;
-    const x = Math.round((W - MW) / 2);
-    const y = Math.round((sceneH(scene) - MH) / 2);
+    const small = isSmall(scene);
+    const MW = small ? 820 : 560; // 작은 화면은 글씨가 커서 넓게
+    const bh = tapSize(scene, 64);
     const c = scene.add.container(0, 0);
     const back = scene.add.rectangle(-2000, -2000, W + 4000, sceneH(scene) + 4000, 0x000000, 0.6).setOrigin(0).setInteractive();
     const g = scene.add.graphics();
+    const x = Math.round((W - MW) / 2);
 
-    scene.panel(g, x, y, MW, MH);
     c.add([ back, g ]);
     parent.add(c);
 
-    scene.text(c, x + 32, y + 26, opts.title || '확인', 24, C.amb, { big: true });
-    scene.text(c, x + 32, y + 72, opts.text, 18, C.ink, { shadow: 0, wrap: MW - 64 });
+    // 글을 먼저 (창 위쪽 0 기준으로) 쌓아서 높이를 잰 뒤, 화면 가운데로 옮기고 판을 그린다
+    const tt = scene.text(c, x + 32, 26, opts.title || '확인', 24, C.amb, { big: true });
+    const bt = scene.text(c, x + 32, Math.max(72, tt.y + tt.height + 12), opts.text, 18, C.ink, { shadow: 0, wrap: MW - 64 });
+    const by0 = Math.max(250 - 32 - 64, bt.y + bt.height + 20);
+    const MH = by0 + bh + 32;
+    const y = Math.round((sceneH(scene) - MH) / 2);
+
+    tt.y += y;
+    bt.y += y;
+    scene.panel(g, x, y, MW, MH);
 
     const bw = (MW - 64 - 16) / 2;
-    const by = y + MH - 32 - 64;
+    const by = y + by0;
 
-    scene.button(x + 32, by, bw, 64, '취소', () => c.destroy(), { parent: c, size: 18 });
-    scene.button(x + 32 + bw + 16, by, bw, 64, opts.yes || '확인', () =>
+    scene.button(x + 32, by, bw, bh, '취소', () => c.destroy(), { parent: c, size: 18 });
+    scene.button(x + 32 + bw + 16, by, bw, bh, opts.yes || '확인', () =>
     {
         c.destroy();
         opts.onYes();

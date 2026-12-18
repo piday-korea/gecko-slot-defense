@@ -612,31 +612,27 @@ export class Nest extends Scene
         const list = pendingRetro;
         const shown = list.slice(0, 8);
         const more = list.length - shown.length;
+        const W = isSmall(this) ? 900 : 620; // 작은 화면은 글씨가 커서 넓게
         const mh = 210 + shown.length * 26 + (more > 0 ? 26 : 0);
-        const m = this.openModal(620, mh);
+        const m = this.openModal(W, mh);
+        const below = (t, gap) => t.y + t.height + gap;
         let y = m.y + 22;
 
         clearRetro();
         sfx.lvl();
-        this.text(m.c, m.x + 28, y, '수집 보너스 획득!', 24, C.amb, { big: true });
-        y += 44;
-        this.text(m.c, m.x + 28, y, '지금까지 키운 모프가 도달한 성장 단계만큼 도장을 받았어요.', 13, C.mut, { shadow: 0, wrap: 564 });
-        y += 30;
+        // 글은 실제 높이만큼 차례로 쌓고(큰 화면은 예전 간격 그대로), 창 높이는 마지막에 맞춘다
+        y = Math.max(y + 44, below(this.text(m.c, m.x + 28, y, '수집 보너스 획득!', 24, C.amb, { big: true }), 8));
+        y = Math.max(y + 30, below(this.text(m.c, m.x + 28, y, '지금까지 키운 모프가 도달한 성장 단계만큼 도장을 받았어요.', 13, C.mut, { shadow: 0, wrap: W - 56 }), 8));
 
-        for (const g of shown)
-        {
-            this.text(m.c, m.x + 44, y, gainLine(g), 15, '#9be36b', { shadow: 0 });
-            y += 26;
-        }
+        for (const g of shown) y = Math.max(y + 26, below(this.text(m.c, m.x + 44, y, gainLine(g), 15, '#9be36b', { shadow: 0, wrap: W - 72 }), 4));
+        if (more > 0) y = Math.max(y + 26, below(this.text(m.c, m.x + 44, y, `그 밖에 ${more}개 더`, 13, C.mut, { shadow: 0 }), 4));
 
-        if (more > 0)
-        {
-            this.text(m.c, m.x + 44, y, `그 밖에 ${more}개 더`, 13, C.mut, { shadow: 0 });
-            y += 26;
-        }
+        const tt = this.text(m.c, m.x + 28, y + 6, `지금 합계: ${totalsLine()}`, 14, C.ink, { shadow: 0, wrap: W - 56 });
+        const bh = tapSize(this, 48);
+        const by = Math.max(m.y + mh - 64, below(tt, 14));
 
-        this.text(m.c, m.x + 28, y + 6, `지금 합계: ${totalsLine()}`, 14, C.ink, { shadow: 0, wrap: 564 });
-        this.button(m.x + 620 - 168, m.y + mh - 64, 140, 48, '좋아요', () => this.closeModal(), { parent: m.c, size: 16, color: '#2a1700', bg: 0xffc04a });
+        this.button(m.x + W - 168, by, 140, bh, '좋아요', () => this.closeModal(), { parent: m.c, size: 16, color: '#2a1700', bg: 0xffc04a });
+        if (by + bh + 16 > m.y + mh) this.fitModal(m, by + bh + 16 - m.y);
     }
 
     // ---------- 알림 (화면 가운데에 잠깐 떴다 사라짐) ----------
