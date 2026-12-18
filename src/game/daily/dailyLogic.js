@@ -206,7 +206,7 @@ export function todayBoss ()
     return { id, boss: id, name: ENEMIES[id].name, stage, big, swapped };
 }
 
-// 도전 시작: 횟수 1을 쓰고 미션 진행 +1. 남은 횟수가 없으면 false
+// 도전 시작(첫 웨이브가 시작될 때, battle.js commitRun): 횟수 1을 쓰고 미션 진행 +1. 남은 횟수가 없으면 false
 export function useBossTry ()
 {
     if (!bossOpen() || bossLeft() <= 0) return false;
@@ -342,7 +342,8 @@ export function toggleDeco (id)
 // ---------- 확인용 주소 ----------
 // ?test=daily → 저장된 날짜를 어제로 + 마지막 접속을 몇 시간 전으로 (하루가 지난 상태)
 // ?test=deco  → 숲을 깬 것으로 + 둥지 골드를 넉넉히
-try
+// 개발 화면(npm run dev)에서만 작동한다. 실제 사이트에서는 ?test= 주소를 무시한다.
+if (import.meta.env.DEV) try
 {
     const url = new URL(window.location.href);
     const t = url.searchParams.get('test');

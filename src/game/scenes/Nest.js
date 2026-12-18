@@ -7,6 +7,8 @@ import { openMorphSlot, openDex } from './morphScreens';
 import { pendingRetro, clearRetro, totals, totalsLine, gainLine } from '../morph/collection';
 import { openManual } from './manualScreen';
 import { openPrep } from './prepScreen';
+import { josa } from '../josa';
+import { LEFT_RUN } from '../battle/battle';
 import { openUpgrade } from './upgradeScreen';
 import { upgradeOpen, slotLv } from '../slot/upgradeLogic';
 import { openFeed, buffChipRow } from './feedScreen';
@@ -102,6 +104,15 @@ export class Nest extends Scene
         this.scale.on('resize', onResize);
         this.events.once('shutdown', () => this.scale.off('resize', onResize));
         this.input.on('pointerdown', () => initSound(this));
+
+        // 지난번에 판 도중 페이지를 떠났으면 게임을 켤 때 그 판을 정산했다(main.js settleLeftRun). 한 번만 알려 준다
+        const left = LEFT_RUN.result;
+
+        if (left)
+        {
+            LEFT_RUN.result = null;
+            this.time.delayedCall(400, () => this.toast(`지난 판을 정산했어요 · 경험치 +${left.tot.toLocaleString()} · 둥지 골드 +${left.nest.gold.toLocaleString()}`));
+        }
     }
 
     // 오프라인 보상 받기 창 (쌓인 게 있을 때만). 받으면 둥지를 다시 그려 지갑·레벨을 바꾼다
@@ -236,7 +247,7 @@ export class Nest extends Scene
         // 다음 성장 단계 안내
         const si = stageIndex(SV.lv);
         const next = BATTLE.stages[si + 1];
-        const nextNote = next ? `Lv.${BATTLE.stages[si].upTo + 1}이 되면 ${next.name}(으)로 자라요` : '다 자란 성체예요';
+        const nextNote = next ? `${josa(`Lv.${BATTLE.stages[si].upTo + 1}`, '이')} 되면 ${josa(next.name, '으로')} 자라요` : '다 자란 성체예요';
 
         this.text(this.ui, x, y, nextNote, 16, C.cream, { shadow: 0 });
         y += 30;
@@ -352,7 +363,7 @@ export class Nest extends Scene
         const db = btn(unit, '일일', () =>
         {
             if (dailyOpen()) openDaily(this, { onBoss: (boss) => this.scene.start('Game', { daily: boss }) });
-            else { sfx.no(); this.toast(`크레 Lv.${DAILY.missions.unlockLv}가 되거나 ${stageName0(BD.unlockClear)}을 클리어하면 열려요`); }
+            else { sfx.no(); this.toast(`크레 ${josa(`Lv.${DAILY.missions.unlockLv}`, '가')} 되거나 ${josa(stageName0(BD.unlockClear), '을')} 클리어하면 열려요`); }
         }, dOpen ? { bg: 0x2e6a5a, color: '#ffffff' } : dim, dSub, 'nb-daily', !dOpen);
 
         if (dOpen && hasDailyAlert()) this.redDot(db.c, unit);

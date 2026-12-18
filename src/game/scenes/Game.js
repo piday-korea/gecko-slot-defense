@@ -14,10 +14,10 @@ import { totalsLine, gainLine } from '../morph/collection';
 import { openManual } from './manualScreen';
 import { startEggBonus, openEggSummary } from './eggScreen';
 import { EGG, retriggerSpins } from '../slot/eggLogic';
-import { openPrep } from './prepScreen';
+import { openPrep, prepCost } from './prepScreen';
 import { blockedTap } from './uiKit';
 import { buffChip } from './feedScreen';
-import { takeBuffs, groupBuffs, buffDesc, BUFF } from '../feed/feedLogic';
+import { buffList, groupBuffs, buffDesc, BUFF } from '../feed/feedLogic';
 import { maxSkillSlots } from '../slot/upgradeLogic';
 import { tryFullscreen, showA2hsGuide, isIOS, isStandalone } from '../screen';
 import DEALERS from '../../data/dealers.json';
@@ -27,6 +27,7 @@ import BATTLE from '../../data/battle.json';
 import NEST from '../../data/nest.json';
 import DAILY from '../../data/daily.json';
 import { stageById, waveRecord } from '../battle/stageLogic';
+import { josa } from '../josa';
 
 // 게임 씬: v4 프로토타입의 슬롯(5릴 20라인 파충류 슬롯)과 디펜스 전투를 옮겼다.
 // 화면 배치: 위 상단 바, 왼쪽 슬롯 캐비닛(v4 폭의 3/4), 오른쪽 전장 + 아래 스킬 막대.
@@ -264,6 +265,19 @@ export class Game extends Scene
         this.events.once('shutdown', () => this.scale.off('resize', onResize));
         if (this.scale.width !== this.L.W) this.relayout(this.scale.width);
 
+        // 판 도중 페이지를 떠나면(새로고침·창 닫기·다른 앱으로 전환) 지금까지의 판 기록을 저장해 둔다.
+        // 다음에 켜면 그 기록으로 정산한다(battle.js saveLeftRun·settleLeftRun). 첫 웨이브 전이면 아무것도 쓰지 않은 채로 남는다
+        const onVis = () => { if (document.visibilityState === 'hidden') this.battle.saveLeftRun(); };
+        const onPageHide = () => this.battle.saveLeftRun();
+
+        document.addEventListener('visibilitychange', onVis);
+        window.addEventListener('pagehide', onPageHide);
+        this.events.once('shutdown', () =>
+        {
+            document.removeEventListener('visibilitychange', onVis);
+            window.removeEventListener('pagehide', onPageHide);
+        });
+
         this.input.on('pointerdown', (pointer, over) =>
         {
             initSound(this);
@@ -286,6 +300,7 @@ export class Game extends Scene
                 ev.preventDefault();
                 if (ev.repeat) return;
                 initSound(this);
+                if (this.S.paused) return; // 멈춤(일시정지) 중에는 스페이스바도 막음
                 if (this.eggUi) { this.eggUi.key(); return; }
                 if (this.modal) return;
                 if (this.autoSpin) { this.autoSpinBtn.press(); return; } // 자동 돌리기 중이면 "멈춤"
@@ -305,12 +320,14 @@ export class Game extends Scene
     startRun (prep = {})
     {
         // 일일 보스 사냥에서는 먹이 버프·출발 준비를 쓰지 않는다(버프는 다음 일반 판에 남음)
-        const buffs = this.daily ? [] : takeBuffs();
+        // 버프는 여기서 효과만 읽고, 저장에서 지우는 것은 첫 웨이브가 시작될 때(battle.js commitRun)
+        const buffs = this.daily ? [] : buffList();
 
         const stage = stageById(this.stageId);
 
         this.battle.rewardMult = stage.rewardMult;
         this.S = this.battle.newRun(this.daily ? {} : prep, buffs, stage.id, this.daily);
+        this.S.prepCost = this.daily ? 0 : prepCost(prep); // 출발 준비 둥지 골드도 첫 웨이브가 시작될 때 낸다
         this.time.delayedCall(150, () => this.showBanner(this.daily ? `일일 보스 · ${this.daily.name}` : `${stage.name} 출격!`));
 
         // 확인용 ?test=endless: 무한 모드 직전 웨이브에서 시작 (한 번만, waves.json endless)
@@ -351,7 +368,10 @@ export class Game extends Scene
         this.clearHits();
         this.infoSig = null;
         this.skSig = null;
+        this.userPaused = false;
+        this.drawPauseUi();
         this.pauseBtn.setLabel('멈춤');
+        this.disarm();
         this.spdBtn.setLabel('×' + this.S.speed);
         this.refreshHud();
     }
@@ -549,14 +569,25 @@ export class Game extends Scene
         {
             this.endArm = true;
             this.endBtn.setLabel('정말?');
-            this.time.delayedCall(3000, () => { this.endArm = false; this.endBtn.setLabel('판 끝내기'); });
+            this.endArmT = this.time.delayedCall(3000, () => { this.endArmT = null; this.endArm = false; this.endBtn.setLabel('판 끝내기'); });
 
             return;
         }
 
-        this.endArm = false;
-        this.endBtn.setLabel('판 끝내기');
+        this.disarm();
         this.battle.endRun(false);
+    }
+
+    // "정말?" 확인 상태(판 끝내기·무한 모드 그만하기)를 풀고, 3초 뒤 되돌리는 타이머도 지운다.
+    // 확인하거나 새 판이 시작될 때 부른다 (예전에는 타이머가 남아 있다가 다음 판의 확인을 엉뚱하게 풀었음)
+    disarm ()
+    {
+        if (this.endArmT) { this.endArmT.remove(); this.endArmT = null; }
+        if (this.quitArmT) { this.quitArmT.remove(); this.quitArmT = null; }
+        this.endArm = false;
+        this.quitArm = false;
+        if (this.endBtn) this.endBtn.setLabel('판 끝내기');
+        if (this.quitBtn) this.quitBtn.setLabel('그만하기 · 정산');
     }
 
     toggleFull ()
@@ -859,7 +890,7 @@ export class Game extends Scene
             const shine = this.add.rectangle(3, 3, size - 6, size - 6, 0xffffff).setOrigin(0).setAlpha(0); // 자동으로 썼을 때 반짝
             const hit = this.add.zone(0, 0, size, size).setOrigin(0).setInteractive();
 
-            hit.on('pointerdown', () => this.battle.cast(i));
+            hit.on('pointerdown', () => { if (!this.S.paused) this.battle.cast(i); }); // 멈춤 중에는 스킬을 못 씀
             c.add([ bg, icon, lv, nm, mask, shine, hit ]);
             this.ui.add(c);
             this.skSlots.push({ bg, icon, lv, nm, mask, shine, size, ready: null });
@@ -872,14 +903,7 @@ export class Game extends Scene
         this.ui.add(this.autoGlow);
         this.showAuto();
 
-        this.pauseBtn = this.button(0, y, 70, size, '멈춤', () =>
-        {
-            const S = this.S;
-
-            S.paused = !S.paused;
-            this.pauseBtn.setLabel(S.paused ? '계속' : '멈춤');
-            if (!S.paused) this.autoNext();
-        }, { size: 13 });
+        this.pauseBtn = this.button(0, y, 70, size, '멈춤', () => this.setPause(!this.userPaused), { size: 13 });
         this.spdBtn = this.button(0, y, 56, size, '×1', () =>
         {
             const sp = BATTLE.speeds;
@@ -893,6 +917,42 @@ export class Game extends Scene
         });
         this.cardBtn = this.button(0, y, 120, size, '스킬 카드', () => this.openCards(false), { size: 13, bg: 0x7a2e5a });
         this.placeBarButtons();
+    }
+
+    // [멈춤] 일시정지 켜기/끄기. 멈춘 동안: 전투·스킬·슬롯 돌리기·자동 돌리기·스페이스바가 모두 멈추고,
+    // 화면을 어둡게 덮은 "일시정지" + [계속하기]가 뜬다. 자동 돌리기는 그 자리에서 기다렸다가 계속하면 이어서 돈다.
+    // (S.paused는 설명서·스킬 카드 같은 창이 열려도 켜진다. userPaused는 [멈춤]으로 직접 멈춘 것만)
+    setPause (on)
+    {
+        const S = this.S;
+
+        if (S.over && on) return;
+        initSound(this);
+        this.userPaused = on;
+        S.paused = on;
+        this.pauseBtn.setLabel(on ? '계속' : '멈춤');
+        this.drawPauseUi();
+        if (!on) this.autoNext();
+    }
+
+    // 일시정지 덮개 (직접 멈췄을 때만). 팝업 창과 같은 겹에 두어, 그 위로 뜨는 창은 덮개보다 위에 보인다
+    drawPauseUi ()
+    {
+        if (this.pauseUi) { this.pauseUi.destroy(); this.pauseUi = null; }
+        if (!this.userPaused) return;
+
+        const W = this.L.W;
+        const c = this.add.container(0, 0);
+        // 덮개는 화면보다 넉넉히: 멈춘 채 화면 가로가 바뀌어도 빈틈이 안 생기게 (뒤 화면 터치도 막음)
+        const back = this.add.rectangle(-2000, 0, W + 4000, H, 0x000000, 0.65).setOrigin(0).setInteractive();
+
+        c.add(back);
+        this.text(c, W / 2, H / 2 - 70, '일시정지', 56, C.amb, { big: true, shadow: 4 }).setOrigin(0.5);
+        this.button(Math.round(W / 2 - 130), H / 2 + 10, 260, 76, '계속하기', () => this.setPause(false), {
+            parent: c, size: 24, color: '#3a1d00', grad: SPIN_GRAD
+        });
+        this.modalLayer.add(c);
+        this.pauseUi = c;
     }
 
     // 스킬 자동 사용 켜기/끄기
@@ -1006,7 +1066,7 @@ export class Game extends Scene
         this.placeEndless();
         this.synRow.setPosition(L.SX, L.SY + L.SH + 6);
         this.synSig = null;
-        this.banner.setPosition(L.SX + L.SW / 2, L.SY + L.SH * 0.4);
+        this.placeBanner();
         this.placeBugNote();
         this.placeBuffs();
         this.infoSig = null; // 정보 카드는 다음 갱신 때 새 자리에 다시 만든다
@@ -1018,8 +1078,9 @@ export class Game extends Scene
         this.flashRect.setSize(W, H);
         this.jkText.x = W / 2;
 
-        // 떠 있는 팝업은 가운데로 (가로 변화의 절반만큼)
+        // 떠 있는 팝업·일시정지 덮개는 가운데로 (가로 변화의 절반만큼)
         if (this.modal) this.modal.x += Math.round(dx / 2);
+        if (this.pauseUi) this.pauseUi.x += Math.round(dx / 2);
     }
 
     // ---------- 릴 ----------
@@ -1279,7 +1340,7 @@ export class Game extends Scene
 
         const S = this.S;
 
-        if (S.over || this.busy || this.eggBusy() || this.modal) return;
+        if (S.over || S.paused || this.busy || this.eggBusy() || this.modal) return; // 멈춤 중에는 돌리지 않음
 
         if (S.pending)
         {
@@ -1434,7 +1495,7 @@ export class Game extends Scene
     {
         const S = this.S;
 
-        if (S.over || this.modal) return;
+        if (S.over || S.paused || this.modal) return;
 
         const A = SLOT.autoSpin;
         const last = SV.autoSpinN || A.default;
@@ -1688,9 +1749,9 @@ export class Game extends Scene
     showBanner (str)
     {
         const b = this.banner;
-        const y0 = this.stage.y + this.stage.h * 0.4;
 
         b.setText(str);
+        this.placeBanner();
         this.over.bringToTop(b); // 정보창(딜러 설명)이 나중에 그려져도 안내 글자가 가려지지 않게
         this.tweens.killTweensOf(b);
         this.tweens.addCounter({
@@ -1702,9 +1763,39 @@ export class Game extends Scene
                 const p = Math.floor(tw.getValue() * 12) / 12;
 
                 b.setAlpha(along(p, [ [ 0, 0 ], [ 0.15, 1 ], [ 0.75, 1 ], [ 1, 0 ] ]));
-                b.y = y0 + along(p, [ [ 0, 0.2 ], [ 0.15, 0 ], [ 0.75, 0 ], [ 1, -0.2 ] ]) * b.height;
+                b.y = this.bannerY + along(p, [ [ 0, 0.2 ], [ 0.15, 0 ], [ 0.75, 0 ], [ 1, -0.2 ] ]) * b.height;
             }
         });
+    }
+
+    // 가운데 알림 글자 자리: 정보 패널(전장 오른쪽 위)이 떠 있으면 겹치지 않게 그 왼쪽 빈 곳 가운데로,
+    // 왼쪽이 너무 좁으면 정보 패널 아래로. 글이 길면 그 폭에서 줄을 바꾼다. 알림을 띄울 때·정보 패널이 바뀔 때·화면 가로가 바뀔 때 부름
+    placeBanner ()
+    {
+        const b = this.banner;
+        const L = this.L;
+        const PAD = 10;
+        const box = this.info ? this.infoBox : null;
+        let x0 = L.SX + PAD;
+        let x1 = L.SX + L.SW - PAD;
+        let y = L.SY + L.SH * 0.4;
+
+        if (box && box.x - PAD - x0 >= 240) x1 = box.x - PAD;
+
+        b.setWordWrapWidth(Math.max(120, x1 - x0), true);
+
+        if (box && x1 > box.x)
+        {
+            // 왼쪽이 좁아 패널 아래로: 패널 아래 빈 곳 가운데 (전장 아래로 넘치지 않게)
+            const top = box.y + box.h + PAD;
+            const bottom = L.SY + L.SH - PAD;
+
+            y = Math.min(bottom - b.height / 2, Math.max(top + b.height / 2, (top + bottom) / 2));
+        }
+
+        b.x = Math.round((x0 + x1) / 2);
+        this.bannerY = Math.round(y);
+        if (b.alpha === 0) b.y = this.bannerY;
     }
 
     // 매 프레임: 전투 진행 → 전장 그리기 → 숫자 갱신, 그리고 전구 깜빡임·리치 테두리·당첨 칸 깜빡임
@@ -1897,8 +1988,8 @@ export class Game extends Scene
 
         this.drawMerge(t, a2);
 
-        // 곤충
-        for (const e of S.en)
+        // 곤충 (그리는 동안 목록이 바뀌어도 건너뛰지 않게 복사본을 돈다)
+        for (const e of [ ...S.en ])
         {
             const T = EN[e.t];
             const held = e.stunT > 0 || e.grabT > 0;
@@ -2669,7 +2760,7 @@ export class Game extends Scene
         this.infoSig = sig;
 
         if (this.info) { this.info.destroy(); this.info = null; }
-        if (!sig) return;
+        if (!sig) { this.placeBanner(); return; }
 
         // 전장 안 오른쪽 위. 좁은 화면에서도 전장 밖으로 넘치지 않게 폭·높이를 전장에 맞춘다
         const w = Math.min(400, this.L.SW - 12);
@@ -2724,6 +2815,8 @@ export class Game extends Scene
         }
 
         this.info = c;
+        this.infoBox = { x: c.x, y: c.y, w, h };
+        this.placeBanner(); // 알림 글자가 정보 패널과 겹치지 않게 자리 다시 잡기
     }
 
     // ---------- 전장 터치 (v4 boardTap) ----------
@@ -2757,7 +2850,7 @@ export class Game extends Scene
                 {
                     // 같은 종류인데 합체가 안 되면 이유를 알려 준다 (★이 다르거나, 아직 마릿수가 모자람)
                     const why = !same ? null
-                        : P.star >= DEALERS.maxStar ? `★${P.star}은 더 합체할 수 없어요`
+                        : P.star >= DEALERS.maxStar ? `${josa(`★${P.star}`, '은')} 더 합체할 수 없어요`
                             : o.star !== P.star ? `합체는 같은 ★끼리만 돼요 (★${P.star} ${DEALERS.mergeCount}마리)`
                                 : `합체하려면 ★${P.star} ${DEALERS.mergeCount}마리가 필요해요 (지금 ${B.sameOnBoard().length + 1}마리)`;
 
@@ -2883,6 +2976,10 @@ export class Game extends Scene
 
         S.paused = true;
         this.text(m.c, m.x + 24, m.y + 22, free ? '크레 대각성! 스킬 하나 고르기' : '스킬 카드 · 하나 고르기', 23, C.amb, { big: true });
+
+        // 닫기(X): 고르지 않고 닫음 (값은 카드를 고를 때 내므로 슈퍼푸드·무료 카드는 그대로). 손가락으로 누르기 쉽게 50×50.
+        // 대각성 무료 카드는 닫으면 사라지는 선물이라 닫기 버튼을 두지 않는다
+        if (!free) this.button(m.x + w - 50 - 12, m.y + 8, 50, 50, 'X', () => { this.closeModal(); S.paused = was; }, { parent: m.c, size: 22 });
         this.text(m.c, m.x + 24, m.y + 58, `${free ? '무료로 하나 골라요.' : buffFree ? '먹이 버프로 무료예요!' : `슈퍼푸드 ${SKILLS.cardCost}개를 써요.`} 같은 스킬을 고르면 레벨이 올라요.`, 12, C.mut, { shadow: 0 });
 
         const pay = () =>
@@ -3005,7 +3102,7 @@ export class Game extends Scene
 
         S.paused = true;
         this.text(m.c, m.x + 24, m.y + 22, '딜러 교체', 23, C.amb, { big: true });
-        this.text(m.c, m.x + 24, m.y + 62, `${oldName}을(를) 먹이(+${B.foodOf(old)})로 바꾸고 교체할까요?\n그 자리에 ${newName}이(가) 들어가요.`, 14, C.ink, { shadow: 0, wrap: 470 });
+        this.text(m.c, m.x + 24, m.y + 62, `${josa(oldName, '을')} 먹이(+${B.foodOf(old)})로 바꾸고 교체할까요?\n그 자리에 ${josa(newName, '이')} 들어가요.`, 14, C.ink, { shadow: 0, wrap: 470 });
         if (note) this.text(m.c, m.x + 24, m.y + 112, note, 14, C.amb, { shadow: 0, wrap: 470 });
         this.button(m.x + 24, m.y + 152, 220, 52, '교체', () =>
         {
@@ -3029,7 +3126,7 @@ export class Game extends Scene
 
         S.paused = true;
         this.text(m.c, m.x + 24, m.y + 22, '스킬 칸이 가득 찼어요', 23, C.amb, { big: true });
-        this.text(m.c, m.x + 24, m.y + 58, `새 스킬 ${K.name}을(를) 어느 칸과 바꿀까요? 버린 스킬은 먹이가 돼요.`, 13, C.ink, { shadow: 0, wrap: 470 });
+        this.text(m.c, m.x + 24, m.y + 58, `새 스킬 ${josa(K.name, '을')} 어느 칸과 바꿀까요? 버린 스킬은 먹이가 돼요.`, 13, C.ink, { shadow: 0, wrap: 470 });
 
         const pick = (i) =>
         {
@@ -3091,13 +3188,12 @@ export class Game extends Scene
         {
             this.quitArm = true;
             this.quitBtn.setLabel('정말 정산할까요?');
-            this.time.delayedCall(3000, () => { this.quitArm = false; this.quitBtn.setLabel('그만하기 · 정산'); });
+            this.quitArmT = this.time.delayedCall(3000, () => { this.quitArmT = null; this.quitArm = false; this.quitBtn.setLabel('그만하기 · 정산'); });
 
             return;
         }
 
-        this.quitArm = false;
-        this.quitBtn.setLabel('그만하기 · 정산');
+        this.disarm();
         this.battle.endRun(true);
     }
 
@@ -3165,7 +3261,7 @@ export class Game extends Scene
 
         if (r.grew)
         {
-            this.text(m.c, x0, y, `${stageName(r.after)}(으)로 성장했어요!`, 15, C.amb, { shadow: 0 });
+            this.text(m.c, x0, y, `${josa(stageName(r.after), '으로')} 성장했어요!`, 15, C.amb, { shadow: 0 });
             y += 26;
         }
 

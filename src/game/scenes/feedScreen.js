@@ -8,6 +8,7 @@ import { heroKey } from '../art/morphArt';
 import { gainLine } from '../morph/collection';
 import { FONT } from '../fonts';
 import { C } from './uiKit';
+import { josa } from '../josa';
 import BATTLE from '../../data/battle.json';
 import { KINDS, MAX_BUFFS, BUFF, GRADE, buffList, buffDesc, groupBuffs, canFeed, feedOdds, feed } from '../feed/feedLogic';
 
@@ -301,7 +302,7 @@ export function openFeed (scene, anim = null)
         // 먹이로 성장했으면 함께 알림 (수집 보너스 도장·성체 선물)
         const extra = [];
 
-        if (anim.grew) extra.push(`${stageName(anim.after)}(으)로 성장!`);
+        if (anim.grew) extra.push(`${josa(stageName(anim.after), '으로')} 성장!`);
         for (const gg of anim.col || []) extra.push(gainLine(gg));
         if (anim.gift) extra.push(`성체 달성! 모프 슬롯이 열렸어요 · 둥지 슈퍼푸드 +${anim.gift}`);
         if (extra.length) scene.text(c, lx, ly + LH + 10, extra.join('\n'), 13, '#9be36b', { shadow: 0, wrap: LW });

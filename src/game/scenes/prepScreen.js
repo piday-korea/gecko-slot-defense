@@ -3,11 +3,17 @@
 // 두 씬 모두 text·button·openModal·closeModal 도구를 가지고 있어서 그대로 쓴다.
 // opts.onStart(prep) = 출발할 때 (prep = { 항목id: 더하는 양 }, 준비 없이면 null), opts.onBack() = [뒤로]
 import { initSound } from '../audio/sfx';
-import { SV, saveSV } from '../save';
+import { SV } from '../save';
 import { C } from './uiKit';
 import NEST from '../../data/nest.json';
 import { buffChipRow } from './feedScreen';
 import { feedOpen } from '../feed/feedLogic';
+
+// 출발 준비로 담은 것(prep = { 항목id: 더하는 양 })의 둥지 골드 합계
+export function prepCost (prep)
+{
+    return prep ? NEST.prep.items.reduce((a, it) => a + (prep[it.id] ? it.cost : 0), 0) : 0;
+}
 
 // 이번 판에만 쓰이는 준비물을 둥지 골드로 산다. 항목마다 판당 1번. pick = { 항목id: true } 담은 것
 export function openPrep (scene, st, pick, opts)
@@ -68,8 +74,8 @@ export function openPrep (scene, st, pick, opts)
 
         for (const it of items) if (pick[it.id]) prep[it.id] = it.add;
 
-        SV.nestGold -= total;
-        saveSV();
+        // 둥지 골드는 여기서 빼지 않고, 첫 웨이브가 실제로 시작될 때 뺀다(battle.js commitRun).
+        // 그 전에 새로고침하거나 창을 닫으면 둥지 골드가 그대로 남는다
         scene.scene.start('Game', { stage: st.id, prep });
     }, { parent: c, size: 17, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] });
 
