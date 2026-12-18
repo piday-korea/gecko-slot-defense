@@ -1,6 +1,6 @@
 // 부위 지도(geckoShape)에 모프 색·무늬를 칠하고, 왼쪽 위 빛 명암(밝음·기본·어둠 3단계)과 1픽셀 외곽선을 넣는다.
 import { CELL, PART, rasterize } from './geckoShape.mjs';
-import { Bitmap } from './png.mjs';
+import { Bitmap } from './bitmap.mjs';
 
 // ---- 색 계산 (HSL) ----
 const hex2rgb = (h) => [ 1, 3, 5 ].map((i) => parseInt(h.slice(i, i + 2), 16));

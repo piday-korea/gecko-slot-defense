@@ -30,11 +30,15 @@ const oldNeed = (l) => BATTLE.oldLevels.base + l * BATTLE.oldLevels.perLevel;
 // seenBug = 벌레 도감: { 벌레id: 잡은 수 } (키가 있으면 만난 벌레, 처음 만나면 화면 위에 안내를 한 번 띄움)
 // daily = 일일 콘텐츠 { day 날짜, missions [{ id, n 진행, got 받음 }], allGot 다 함 보너스 받음, bossUsed 오늘 일일 보스 도전 수 } (daily/dailyLogic.js)
 // lastSeen = 마지막으로 게임이 켜져 있던 시간(ms), offMin = 쌓인 오프라인 보상 시간(분), deco = 둥지 꾸미기 { own 산 것, on 켠 것 }
+// 메이팅(기획서 10.20, mating/creLogic.js): cres = 부화한 크레 목록 [{ id, seed, g 유전자, pat 무늬, par 부모 id 2개, parName 부모 이름 2개, born 부화 시각(ms), lv·exp 둥지에서 키운 레벨 }],
+//   eggs = 인큐베이터 알 [{ id, laid·hatch 낳은·부화 시각(ms), child { seed, g, pat, lethal }, par, parName }], founders = 도감 크레의 시드·숨은 무늬 { 모프id: { seed, pat } },
+//   nestCre = 지금 둥지 크레가 부화한 크레면 그 id(도감 크레면 null), nextCre = 다음 개체 번호, mateOpen = 메이팅이 열렸는지(한 번 열리면 계속)
 // leftRun = 판 도중에 페이지를 떠났을 때 정산할 판 기록 (없으면 칸 자체가 없음, battle.js saveLeftRun·settleLeftRun). 예전 저장에는 없어도 된다
 export const SV = {
     lv: 1, exp: 0, runs: 0, best: 0, morph: MORPHS.startMorph, dex: {}, stamps: {}, bonus: 0, unlocked: false, seenDl: {}, seenBug: undefined, autoSkill: false,
     nestGold: 0, nestSf: 0, prepOpen: false, feedOpen: false, buffs: [], slotLv: { dealer: 1, skill: 1 }, cleared: {}, endless: {}, bestBy: {},
-    daily: {}, lastSeen: 0, offMin: 0, deco: { own: {}, on: {} }, v: VERSION
+    daily: {}, lastSeen: 0, offMin: 0, deco: { own: {}, on: {} },
+    cres: [], eggs: [], founders: {}, nestCre: null, nextCre: 1, mateOpen: false, v: VERSION
 };
 
 try
@@ -105,6 +109,12 @@ if (!SV.endless || typeof SV.endless !== 'object') SV.endless = {};
 // 무한 모드가 생기기 전 저장: 그때는 숲뿐이었으니 최고 기록이 마지막 웨이브면 숲을 깬 것으로 본다
 if (SV.best >= WAVES.totalWaves) SV.cleared.forest = true;
 if (!SV.bestBy || typeof SV.bestBy !== 'object') SV.bestBy = {};
+// 메이팅이 생기기 전 저장: 빈 목록으로 (mating/creLogic.js)
+if (!Array.isArray(SV.cres)) SV.cres = [];
+if (!Array.isArray(SV.eggs)) SV.eggs = [];
+if (!SV.founders || typeof SV.founders !== 'object') SV.founders = {};
+if (SV.nestCre && !SV.cres.some((c) => c.id === SV.nestCre)) SV.nestCre = null;
+if (!(SV.nextCre >= 1)) SV.nextCre = 1;
 
 // 크레 경험치를 더하고 레벨업 (최고 레벨이면 경험치 0). 저장은 부른 쪽이 한다
 export function addExp (n)
@@ -145,6 +155,7 @@ export const TEST = { endless: false, egg: false, eggAlbino: false, skills: 0, d
 //         ?test=albino → ?test=egg와 같고, 랜덤 알을 고르면 반드시 알비노
 //         ?test=skills (&lv=1~5) → 다음 판을 알 낳기·파이어업 그 레벨(없으면 1)로 시작 + 판 안 골드·슈퍼푸드 조금 (저장은 안 바뀜)
 //         ?test=dragon (&n=6) → 다음 판을 3성 딜러 5마리(n이 있으면 n마리, 최대 6)로 시작 → 하늘의 용 합체를 바로 해 볼 수 있음 (저장은 안 바뀜)
+//         ?test=mating → 도감 크레 몇 종을 Lv100으로 + 헷을 가진 성체를 [내 크레]에 넣음 → 메이팅을 바로 해 볼 수 있고 메이팅 창에 [시간 건너뛰기] 버튼 (mating.json test, 저장이 바뀜)
 // 개발 화면(npm run dev)에서만 작동한다. 실제 사이트(npm run build로 만든 것)에서는 ?test= 주소를 무시한다.
 if (import.meta.env.DEV) try
 {
