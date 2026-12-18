@@ -30,6 +30,7 @@ const oldNeed = (l) => BATTLE.oldLevels.base + l * BATTLE.oldLevels.perLevel;
 // seenBug = 벌레 도감: { 벌레id: 잡은 수 } (키가 있으면 만난 벌레, 처음 만나면 화면 위에 안내를 한 번 띄움)
 // daily = 일일 콘텐츠 { day 날짜, missions [{ id, n 진행, got 받음 }], allGot 다 함 보너스 받음, bossUsed 오늘 일일 보스 도전 수 } (daily/dailyLogic.js)
 // lastSeen = 마지막으로 게임이 켜져 있던 시간(ms), offMin = 쌓인 오프라인 보상 시간(분), deco = 둥지 꾸미기 { own 산 것, on 켠 것 }
+// leftRun = 판 도중에 페이지를 떠났을 때 정산할 판 기록 (없으면 칸 자체가 없음, battle.js saveLeftRun·settleLeftRun). 예전 저장에는 없어도 된다
 export const SV = {
     lv: 1, exp: 0, runs: 0, best: 0, morph: MORPHS.startMorph, dex: {}, stamps: {}, bonus: 0, unlocked: false, seenDl: {}, seenBug: undefined, autoSkill: false,
     nestGold: 0, nestSf: 0, prepOpen: false, feedOpen: false, buffs: [], slotLv: { dealer: 1, skill: 1 }, cleared: {}, endless: {}, bestBy: {},
@@ -135,7 +136,8 @@ export const TEST = { endless: false, egg: false, eggAlbino: false, skills: 0 };
 //         ?test=egg → 다음 판을 시작하자마자 알 보너스(알 고르기)가 뜸 (저장은 안 바뀜)
 //         ?test=albino → ?test=egg와 같고, 랜덤 알을 고르면 반드시 알비노
 //         ?test=skills (&lv=1~5) → 다음 판을 알 낳기·파이어업 그 레벨(없으면 1)로 시작 + 판 안 골드·슈퍼푸드 조금 (저장은 안 바뀜)
-try
+// 개발 화면(npm run dev)에서만 작동한다. 실제 사이트(npm run build로 만든 것)에서는 ?test= 주소를 무시한다.
+if (import.meta.env.DEV) try
 {
     const url = new URL(window.location.href);
 

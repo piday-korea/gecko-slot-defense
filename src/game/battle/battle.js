@@ -17,9 +17,10 @@ import { stageById, endlessBossPool } from './stageLogic';
 import { endlessOpen, endlessBest, endlessHpMult, endlessSf, recordEndless } from './endlessLogic';
 import { buildQueue, buildDailyQueue } from './waveLogic';
 import DAILY from '../../data/daily.json';
-import { addRunProgress, bossReward } from '../daily/dailyLogic';
-import { buffTotals, rollStar2Dealer, STAR2_STAR, MIN_SKILL_CD } from '../feed/feedLogic';
+import { addRunProgress, bossReward, useBossTry } from '../daily/dailyLogic';
+import { buffTotals, rollStar2Dealer, takeBuffs, STAR2_STAR, MIN_SKILL_CD } from '../feed/feedLogic';
 import { dealerOpts, skillOpts, skillOpen, maxSkillSlots, GOLD_LEVELS, RAINBOW_LEVELS } from '../slot/upgradeLogic';
+import { josa } from '../josa';
 
 // 전장 좌표 (v4와 같음): 전장 크기, 땅 높이, 줄 3개, 배치 칸 3열, 크레 위치, 둥지 앞, 곤충 나오는 곳
 export const FW = 224;
@@ -212,7 +213,9 @@ export class Battle
             daily, lastWave: daily ? DAILY.boss.waves : WAVES.totalWaves, // 일일 보스 정보, 마지막 웨이브
             rolls: 0, merges: 0, casts: 0, // 일일 미션용: 슬롯 돌린 수(무료 포함), 합체 수, 스킬 쓴 수
             miss: 0, // 꽝 보정: 딜러가 안 나온 유료 스핀이 몇 번 이어졌는지 (slot.json pity)
-            wavesDone: 0 // 곤충을 다 막아 실제로 끝낸 웨이브 수 (일일 보스 보상은 이것으로 정함)
+            wavesDone: 0, // 곤충을 다 막아 실제로 끝낸 웨이브 수 (일일 보스 보상은 이것으로 정함)
+            // 판을 "쓴 것"으로 확정했는지 (첫 웨이브 시작 또는 판 끝). 그 전에는 먹이 버프·출발 준비 둥지 골드·일일 보스 횟수를 아직 쓰지 않은 상태
+            committed: false, prepCost: 0 // prepCost = 출발 준비로 낼 둥지 골드 (Game.startRun이 채움)
         };
 
         // 먹이 버프: 판 시작 때 랜덤 ★2 딜러를 빈 칸에 놓는다
@@ -397,7 +400,45 @@ export class Battle
         S.spawnT = 0;
         S.breakT = -1;
         S.barrier = this.wallMax();
+        this.commitRun(); // 첫 웨이브: 이제 이 판을 쓴 것으로 확정
         this.h.banner((S.endless ? '무한 · ' : '') + (this.isNight() ? `밤 · 웨이브 ${S.wave}` : `웨이브 ${S.wave}`));
+    }
+
+    // 판 확정 (한 번만): 먹이 버프를 비우고, 출발 준비 둥지 골드를 내고, 일일 보스 도전 횟수를 쓴다.
+    // 첫 웨이브가 시작될 때 부른다. 그 전에 새로고침하거나 창을 닫으면 아무것도 쓰지 않은 채로 남는다(돌려받는 것과 같음).
+    // 첫 웨이브 전에 [판 끝내기]로 정산해도 여기서 확정한다(정산을 받았으니).
+    commitRun ()
+    {
+        const S = this.S;
+
+        if (!S || S.committed) return;
+        S.committed = true;
+
+        if (S.daily) useBossTry(); // 일일 보스: 도전 횟수 1 + 미션 진행 (저장 포함)
+        else if (S.buffIds.length) takeBuffs(); // 일반 판: 둥지에서 받은 먹이 버프를 이번 판에 썼음
+
+        if (S.prepCost > 0) SV.nestGold = Math.max(0, SV.nestGold - S.prepCost);
+        saveSV();
+    }
+
+    // ---------- 판 도중 떠나기 ----------
+    // 판 도중에 페이지를 떠나면(새로고침·창 닫기·앱 전환) 지금까지의 판 기록을 저장해 둔다.
+    // 다음에 게임을 켜면 settleLeftRun()이 이 기록으로 정산한다. 판이 정상으로 끝나면 endRun이 지운다.
+    // 첫 웨이브 전(아직 확정 안 됨)이나 이미 끝난 판은 남기지 않는다.
+    saveLeftRun ()
+    {
+        const S = this.S;
+
+        if (!S || !S.committed || S.over) return;
+
+        SV.leftRun = {
+            stage: S.stage, daily: S.daily, lastWave: S.lastWave, rewardMult: this.rewardMult || 1,
+            wave: S.wave, active: S.active, endless: S.endless, choosing: S.choosing, wavesDone: S.wavesDone,
+            kills: S.kills, bossKills: S.bossKills, food: S.food, nest: S.nest,
+            dl: S.dl.map((d) => ({ t: d.t, star: d.star })), sk: S.sk.map((x) => ({ k: x.k, lv: x.lv })),
+            expBonus: S.buff.expBonus || 0, rolls: S.rolls, merges: S.merges, casts: S.casts
+        };
+        saveSV();
     }
 
     waveDone ()
@@ -408,6 +449,7 @@ export class Battle
         S.active = false;
         S.wavesDone++;
         S.gold += b;
+        this.saveLeftRun(); // 웨이브마다 판 기록을 남겨 둔다 (앱이 갑자기 꺼져도 여기까지는 정산). 판이 끝나면 endRun이 지움
         // 일일 보스: 마지막 웨이브를 버티면 바로 정산
         if (S.daily && S.wave >= S.lastWave) return this.endRun(true);
 
@@ -497,7 +539,7 @@ export class Battle
             c.stopX = e.stopX + 6;
             S.fx.push({ k: 'ring', x: cx(e), y: cy(e), r: 14, c: '#ffd23f', t: 0.4, T: 0.4 });
             S.fl.push({ x: cx(e), y: e.y - e.h - 6, txt: '갈라졌다!', c: '#ffd23f', t: 1 });
-            this.h.banner(T.name + '가 둘로 갈라졌어요!');
+            this.h.banner(`${josa(T.name, '가')} 둘로 갈라졌어요!`);
         }
     }
 
@@ -561,7 +603,7 @@ export class Battle
         if (p.splash)
         {
             S.fx.push({ k: 'ring', x: cx(e), y: cy(e), r: p.splash, c: p.c || '#ffffff', t: 0.3, T: 0.3 });
-            for (const o of S.en) if (o !== e && Math.abs(cx(o) - cx(e)) < p.splash) this.hit(o, p.dmg * DEALERS.splashDamageRatio, { pierce: p.pierce });
+            for (const o of [ ...S.en ]) if (o !== e && Math.abs(cx(o) - cx(e)) < p.splash) this.hit(o, p.dmg * DEALERS.splashDamageRatio, { pierce: p.pierce });
         }
 
         this.hit(e, p.dmg, { pierce: p.pierce });
@@ -595,7 +637,7 @@ export class Battle
                 e.sumT = U.every;
                 for (let i = 0; i < U.count; i++) this.spawnAt(U.bug, e.mm, e.mm, cx(e) + 4 + i * 5, i % 3);
                 S.fx.push({ k: 'ring', x: cx(e), y: cy(e), r: 18, c: '#ffb13b', t: 0.4, T: 0.4 });
-                this.h.banner(`${T.name}가 ${EN[U.bug].name}을 불렀어요!`);
+                this.h.banner(`${josa(T.name, '가')} ${josa(EN[U.bug].name, '을')} 불렀어요!`);
             }
         }
 
@@ -668,10 +710,10 @@ export class Battle
             if (S.fire.t <= 0) S.fire = null;
         }
 
-        // 곤충 움직임·둥지 갉기
+        // 곤충 움직임·둥지 갉기 (도는 동안 벌레가 갈라지거나 불려 나와 목록이 바뀌어도 건너뛰지 않게 복사본을 돈다)
         let chewing = 0;
 
-        for (const e of S.en)
+        for (const e of [ ...S.en ])
         {
             e.wob += dt * 10;
             if (e.hurt > 0) e.hurt -= dt;
@@ -727,7 +769,7 @@ export class Battle
             else if (EN[e.t].runsAway)
             {
                 e.dead = 1;
-                this.h.banner(EN[e.t].name + '가 도망갔어요');
+                this.h.banner(`${josa(EN[e.t].name, '가')} 도망갔어요`);
             }
             else if (S.decoy <= 0)
             {
@@ -943,7 +985,7 @@ export class Battle
         const S = this.S;
         const s = S.sk[i];
 
-        if (!s || S.over || S.egg) return;
+        if (!s || S.over || S.egg || S.paused) return; // 멈춤(일시정지) 중에는 스킬을 쓰지 않음
 
         const K = SK[s.k];
 
@@ -967,7 +1009,7 @@ export class Battle
             S.jump = { x, t: K.time, T: K.time };
             S.fx.push({ k: 'ring', x, y: cy(tg), r: K.radius, c: K.color, t: K.time, T: K.time });
             this.hit(tg, K.damage * s.lv * P);
-            for (const e of S.en) if (e !== tg && Math.abs(cx(e) - x) < K.radius) this.hit(e, K.splashDamage * s.lv * P);
+            for (const e of [ ...S.en ]) if (e !== tg && Math.abs(cx(e) - x) < K.radius) this.hit(e, K.splashDamage * s.lv * P);
             sfx.thump();
             this.h.shake(true);
         }
@@ -979,7 +1021,7 @@ export class Battle
         }
         else if (s.k === 'lash')
         {
-            for (const e of S.en)
+            for (const e of [ ...S.en ])
             {
                 e.stunT = K.stun + K.stunPerLevel * s.lv;
                 this.hit(e, K.damage * s.lv * P);
@@ -1015,7 +1057,7 @@ export class Battle
         else if (s.k === 'tail')
         {
             S.decoy = K.decoy;
-            for (const e of S.en.slice())
+            for (const e of [ ...S.en ])
             {
                 e.stunT = K.stun;
                 this.hit(e, K.damage * P + e.max * K.maxHpRatio);
@@ -1444,6 +1486,7 @@ export class Battle
         const S = this.S;
 
         if (S.over) return;
+        this.commitRun(); // 첫 웨이브 전에 끝내도 정산을 받으니 이 판을 쓴 것으로
         S.over = true;
         S.pending = null;
         S.egg = null;
@@ -1551,6 +1594,7 @@ export class Battle
 
         const gift = grantAdultGift();
 
+        delete SV.leftRun; // 정상으로 정산했으니 "떠난 판" 기록은 지움
         saveSV();
 
         // 이번 판 기록 = 끝까지 버틴 마지막 웨이브(cleared). at = 끝날 때 웨이브, mid = 그 웨이브 도중에 끝났는지(그 웨이브는 세지 않음)
@@ -1559,4 +1603,44 @@ export class Battle
 
         this.h.onEnd({ win, lost: S.nest <= 0, rows, tot, before, after: SV.lv, grew: stageName(SV.lv) !== beforeStage, nest, gift, prepOpened: opened, feedOpened, col, endless, record });
     }
+}
+
+// 지난번에 판 도중 페이지를 떠났으면(SV.leftRun) 그 기록으로 정산한다. 게임을 켤 때 한 번 (main.js).
+// 정산 규칙은 [판 끝내기]와 같다(endRun). 무한 모드 중이거나 "계속 버티기"를 고르던 중이면 승리로.
+// 결과(endRun이 화면에 넘기는 것과 같은 값)는 LEFT_RUN.result에 두고, 둥지 화면이 알림을 한 번 띄운다.
+export const LEFT_RUN = { result: null };
+
+export function settleLeftRun ()
+{
+    const r = SV.leftRun;
+
+    if (!r) return null;
+    delete SV.leftRun;
+
+    let result = null;
+
+    try
+    {
+        if (typeof r !== 'object' || !(r.wave >= 1)) throw new Error('bad');
+
+        const b = new Battle({ onEnd: (x) => { result = x; } });
+
+        b.rewardMult = r.rewardMult || 1;
+        b.S = {
+            stage: r.stage || 'forest', daily: r.daily || null, lastWave: r.lastWave || WAVES.totalWaves,
+            wave: r.wave, active: !!r.active, endless: !!r.endless, choosing: !!r.choosing, wavesDone: r.wavesDone || 0,
+            kills: r.kills || 0, bossKills: r.bossKills || 0, food: r.food || 0, nest: r.nest || 0,
+            dl: Array.isArray(r.dl) ? r.dl.filter((d) => d && DL[d.t] && d.star >= 1) : [],
+            sk: Array.isArray(r.sk) ? r.sk.filter((x) => x && x.lv >= 1) : [],
+            buff: { expBonus: r.expBonus || 0 }, rolls: r.rolls || 0, merges: r.merges || 0, casts: r.casts || 0,
+            committed: true, over: false, pending: null, egg: null, fs: 0
+        };
+        b.endRun(!!r.choosing);
+    }
+    catch (e) { result = null; /* 기록이 깨졌으면 정산 없이 지우기만 */ }
+
+    saveSV();
+    LEFT_RUN.result = result;
+
+    return result;
 }

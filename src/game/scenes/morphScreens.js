@@ -4,6 +4,7 @@
 import { FONT } from '../fonts';
 import { sfx, startTick, stopTick } from '../audio/sfx';
 import { SV, stageName } from '../save';
+import { josa } from '../josa';
 import { morphKey, morphSilKey } from '../art/morphArt';
 import { DL, EN, BUG_IDS, speciesName, dealerStats } from '../battle/battle';
 import STAGES from '../../data/stages.json';
@@ -262,7 +263,7 @@ export function openMorphSlot (scene, back)
             return;
         }
 
-        out.setText(`새 모프! ${morphName(res.result)} [${G.name}] · 도감에 기록했어요. 이 모프로 ${STEPS[0].stage}가 되면 수집 보너스!`);
+        out.setText(`새 모프! ${morphName(res.result)} [${G.name}] · 도감에 기록했어요. 이 모프로 ${josa(STEPS[0].stage, '가')} 되면 수집 보너스!`);
         scene.time.delayedCall(1300, () =>
         {
             if (!c.scene) return;
@@ -291,7 +292,7 @@ function openGot (scene, id, back)
 function swapButtons (scene, m, id, back, cancel, cancelLabel)
 {
     const lv = targetLevel(id);
-    const info = `지금 ${morphName(SV.morph)} Lv.${SV.lv}은(는) 이 레벨 그대로 도감에 멈춰 두고, 다시 꺼내면 이어서 키워요.`;
+    const info = `지금 ${morphName(SV.morph)} ${josa(`Lv.${SV.lv}`, '은')} 이 레벨 그대로 도감에 멈춰 두고, 다시 꺼내면 이어서 키워요.`;
 
     scene.text(m.c, m.x + 28, m.y + 236, info, 13, AMB, { shadow: 0, wrap: 500 });
 
@@ -318,8 +319,8 @@ function openSwapConfirm (scene, id, back, cancel)
     const lv = targetLevel(id);
 
     scene.text(m.c, m.x + 228, m.y + 142, lv > 1
-        ? `${morphName(id)}은(는) 예전에 멈춰 둔 Lv.${lv} · ${stageName(lv)}부터 이어서 자라요.`
-        : `${morphName(id)}은(는) 베이비(Lv.1)부터 자라요.`, 13, MUT, { shadow: 0, wrap: 300 });
+        ? `${josa(morphName(id), '은')} 예전에 멈춰 둔 Lv.${lv} · ${stageName(lv)}부터 이어서 자라요.`
+        : `${josa(morphName(id), '은')} 베이비(Lv.1)부터 자라요.`, 13, MUT, { shadow: 0, wrap: 300 });
 
     swapButtons(scene, m, id, back, cancel, '취소');
 }

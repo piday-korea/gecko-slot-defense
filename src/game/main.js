@@ -5,6 +5,7 @@ import { Nest } from './scenes/Nest';
 import { Game as GameScene } from './scenes/Game';
 import { setupScreen, attachGame, showA2hsGuide } from './screen';
 import { startSeenClock } from './daily/dailyLogic';
+import { settleLeftRun } from './battle/battle';
 
 // 게임 설정 안내: https://docs.phaser.io/api-documentation/typedef/types-core#gameconfig
 const config = {
@@ -31,6 +32,7 @@ const config = {
 const StartGame = (parent) => {
     setupScreen();
     startSeenClock(); // 오프라인 보상용: 게임이 켜져 있는 시간을 남김 (기획서 10.8)
+    settleLeftRun(); // 지난번에 판 도중 페이지를 떠났으면 그때까지의 보상을 정산 (둥지 화면이 한 번 알려 줌)
 
     const game = new Game({ ...config, parent });
 

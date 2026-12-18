@@ -4,11 +4,12 @@
 import { initSound, sfx } from '../audio/sfx';
 import { SV } from '../save';
 import { C } from './uiKit';
+import { josa } from '../josa';
 import { stageById } from '../battle/stageLogic';
 import WAVES from '../../data/waves.json';
 import {
     DAILY, missionsOpen, bossOpen, missions, missionText, claimMission,
-    bossLeft, todayBoss, useBossTry, offlinePending, claimOffline
+    bossLeft, todayBoss, offlinePending, claimOffline
 } from '../daily/dailyLogic';
 
 const MW = 1180;
@@ -75,7 +76,7 @@ function missionCard (scene, c, x, y, w, h, opts)
 
     if (!missionsOpen())
     {
-        locked(scene, c, g, x, y, w, h, `크레 Lv.${M.unlockLv}가 되면 열려요`, `지금 Lv.${SV.lv}`);
+        locked(scene, c, g, x, y, w, h, `크레 ${josa(`Lv.${M.unlockLv}`, '가')} 되면 열려요`, `지금 Lv.${SV.lv}`);
 
         return;
     }
@@ -192,7 +193,7 @@ function bossCard (scene, c, x, y, w, h, opts)
         ry += 24;
     });
     ry += 6;
-    scene.text(c, x + 22, ry, `시작 골드 ${BD.startGold}으로 딜러를 빠르게 깔고 싸워요. 크레 경험치는 보통 판처럼 받아요. 먹이 버프·출발 준비는 쓰지 않고 다음 보통 판에 남아요.`, 13, C.mut, { shadow: 0, wrap: w - 44 });
+    scene.text(c, x + 22, ry, `시작 골드 ${josa(BD.startGold, '으로')} 딜러를 빠르게 깔고 싸워요. 크레 경험치는 보통 판처럼 받아요. 먹이 버프·출발 준비는 쓰지 않고 다음 보통 판에 남아요.`, 13, C.mut, { shadow: 0, wrap: w - 44 });
 
     // 남은 횟수 + [도전!]
     const by = y + h - 22 - 76;
@@ -204,7 +205,8 @@ function bossCard (scene, c, x, y, w, h, opts)
     const b = scene.button(x + w - 22 - bw, by, bw, 76, left ? '도전!' : '내일 다시', () =>
     {
         initSound(scene);
-        if (!useBossTry()) { sfx.no(); return; }
+        // 여기서는 남은 횟수만 본다. 횟수는 첫 웨이브가 실제로 시작될 때 쓴다(battle.js commitRun)
+        if (!bossOpen() || bossLeft() <= 0) { sfx.no(); return; }
         scene.closeModal();
         if (opts.onBoss) opts.onBoss(boss);
     }, left ? { parent: c, size: 26, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] } : { parent: c, size: 18, color: '#8a7a66', bg: 0x241b14 });
