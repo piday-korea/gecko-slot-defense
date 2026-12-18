@@ -25,6 +25,10 @@ import { openDeco } from './decoScreen';
 import { drawRoom, drawGoldBorder } from './nestRoom';
 import { promoBlock, openCredits } from './promo';
 import { openBanners } from '../bannerPopup';
+import { mateOpen, topCount, UNLOCK, nestIndividual, EGGS as MATE_EGGS } from '../mating/creLogic';
+import { nameParts } from '../mating/genetics';
+import { openMating } from './matingScreen';
+import { ensureCreArt, creTexKey } from '../art/creArt';
 import { DAILY, DECO, refreshDay, dailyOpen, missionsOpen, bossOpen, bossLeft, claimableCount, hasDailyAlert, decoOpen, decoOwned, decoOn, offlinePending } from '../daily/dailyLogic';
 
 // 둥지(로비) 씬: 판과 판 사이에 머무는 곳 (기획서 10.1).
@@ -34,6 +38,8 @@ import { DAILY, DECO, refreshDay, dailyOpen, missionsOpen, bossOpen, bossLeft, c
 // [먹이주기]는 보스를 처음 잡으면 열리고 먹이주기 창(feedScreen.js)을 띄운다. 받은 버프는 크레 정보 아래에 보인다.
 // [슬롯 강화]는 출발 준비와 같은 조건(웨이브 5 도달)에 열리고 슬롯 강화 창(upgradeScreen.js)을 띄운다.
 // [일일]은 크레 Lv5(미션) 또는 숲 첫 클리어(일일 보스)에 열리고 일일 창(dailyScreen.js)을 띄운다. 받을 게 있으면 빨간 점.
+// [메이팅]은 Lv.100 크레 2마리에 열리고 메이팅·인큐베이터·내 크레 창(matingScreen.js)을 띄운다. 잠겨 있으면 "Lv100 성체 2마리 필요 (현재 n/2)".
+// 둥지 크레가 부화한 크레면(기획서 10.20) 그 개체 무늬 그림(creArt.js)과 개체 이름을 보여 준다.
 // [꾸미기]는 숲 첫 클리어에 열리고 꾸미기 창(decoScreen.js)을 띄운다. 켜 둔 장식은 크레 판(사육장, nestRoom.js)에 보이고, 황금 테두리는 화면 둘레에(기획서 10.2-1).
 // 크레 판은 유리 사육장 안(nestRoom.js): 크레가 가끔 좌우로 걷거나 나뭇가지에 올라갔다 내려온다(heroLife).
 // 버튼·지갑·경험치 막대 옆 아이콘은 art/uiArt.js 그림(2배)이다.
@@ -216,7 +222,7 @@ export class Nest extends Scene
         // 크레 그림자 + 크레
         this.heroShadow = this.add.ellipse(hx, floorY, boxW * 0.75, 26, 0x000000, 0.25);
         this.ui.add(this.heroShadow);
-        this.heroImg = this.add.image(hx, floorY, heroKey(SV.morph, stageIndex(SV.lv), 0, HERO_FRAME.idle0)).setOrigin(0.5, 1).setScale(sc);
+        this.heroImg = this.add.image(hx, floorY, this.heroTex(stageIndex(SV.lv), HERO_FRAME.idle0)).setOrigin(0.5, 1).setScale(sc);
         this.ui.add(this.heroImg);
         this.heroLife({ hx, floorY, sc, climb: room.climb });
 
@@ -233,7 +239,8 @@ export class Nest extends Scene
             this.text(this.ui, x, y, '지금 키우는 크레', 16, C.mut, { shadow: 0 });
             y += 32;
         }
-        const nameT = this.text(this.ui, x, y, morphName(SV.morph), 52, C.ink, { big: true });
+        const ind = nestIndividual(); // 둥지 크레가 부화한 크레면 개체 이름 (큰 글씨는 그림 모프 이름, 아래 줄에 전체 이름)
+        const nameT = this.text(this.ui, x, y, ind ? nameParts(ind.g).main : morphName(SV.morph), 52, C.ink, { big: true });
 
         // 등급 딱지
         const tag = this.text(this.ui, 0, 0, G.name, 20, '#1a120c', { shadow: 0 });
@@ -245,6 +252,12 @@ export class Nest extends Scene
         g.fillStyle(num(G.color)).fillRect(tx + 3, ty + 3, tw - 6, 30);
         tag.setPosition(tx + 12, ty + 18).setOrigin(0, 0.5);
         y += nameT.height + (small ? 4 : 14);
+        if (ind && ind.name !== nameT.text)
+        {
+            const it = this.text(this.ui, x, y - (small ? 0 : 8), ind.name, 18, C.cream, { shadow: 0, wrap: barW });
+
+            y = it.y + it.height + 8;
+        }
 
         const lvT = this.text(this.ui, x, y, `Lv.${SV.lv}  ·  ${stageName(SV.lv)}`, 34, C.amb, { big: true });
 
@@ -320,24 +333,29 @@ export class Nest extends Scene
     {
         const W = this.L.W;
         // [출격]은 다른 버튼의 1.6배 폭. 넓은 화면에서는 너무 커지지 않게 한도를 두고 가운데 정렬
+        // 버튼 9개. 작은 화면(폰)은 글씨가 커서 [출격]을 다른 버튼과 같은 폭으로 줄이고 간격을 좁혀 다른 버튼의 설명이 두 줄 안에 들어가게
         const inner = W - PAD * 2 - 36;
-        const unit = Math.min(190, Math.floor((inner - GAP * 7) / 8.6));
-        const goW = Math.floor(unit * 1.6);
-        const total = goW + unit * 7 + GAP * 7;
+        const gap = this.small ? 6 : GAP;
+        const goK = this.small ? 1 : 1.6;
+        const unit = Math.min(190, Math.floor((inner - gap * 8) / (8 + goK)));
+        const goW = Math.floor(unit * goK);
+        const total = goW + unit * 8 + gap * 8;
         let x = Math.round((W - total) / 2);
         const open = slotOpen();
 
         // 버튼: 위에 아이콘(2배, 잠겨 있으면 자물쇠), 가운데 이름, 아래 작은 설명. [출격]은 아이콘을 이름 왼쪽에 3배로
         // 작은 화면(폰): 글씨가 커서 [아이콘 이름]을 한 줄로 위에, 설명은 그 아래 두 줄까지 (버튼 폭 안에서 줄바꿈)
         const small = this.small;
+        // style.stack = 큰 화면에서도 작은 화면처럼 [아이콘 이름] 한 줄 + 설명 두 줄 (설명이 긴 잠긴 [메이팅])
         const btn = (w, label, onPress, style = {}, sub, ic, locked) =>
         {
+            const small = this.small || style.stack;
             const ty = small ? (style.wide || !sub ? ROW_H / 2 : 30) : ic && !style.wide ? (sub ? 60 : 66) : sub ? ROW_H / 2 - 12 : undefined;
             const b = this.button(x, y, w, ROW_H, label, () => { initSound(this); if (!this.modal) onPress(); }, { size: 20, ty, ...style });
 
             if (ic && small && !style.wide)
             {
-                const im = this.add.image(0, ty, locked ? 'lock' : ic).setScale(2).setOrigin(0.5);
+                const im = this.add.image(0, ty, locked ? 'lock' : ic).setScale(locked ? 2 : style.icScale || 2).setOrigin(0.5);
                 const span = im.displayWidth + 8 + b.t.width;
 
                 if (span <= w - 8)
@@ -359,19 +377,19 @@ export class Nest extends Scene
             }
             else if (ic && !small)
             {
-                b.c.addAt(this.add.image(w / 2, 26, locked ? 'lock' : ic).setScale(2), 1);
+                b.c.addAt(this.add.image(w / 2, 26, locked ? 'lock' : ic).setScale(locked ? 2 : style.icScale || 2), 1);
             }
 
             if (sub && small)
             {
                 b.c.add(this.add.text(w / 2, 30 + fs(this, 20) / 2 + 6, sub, {
                     fontFamily: b.t.style.fontFamily, fontSize: `${fs(this, 13)}px`, color: C.mut, align: 'center', lineSpacing: 0,
-                    wordWrap: { width: w - 10, useAdvancedWrap: true }
+                    wordWrap: { width: w - 6, useAdvancedWrap: true }
                 }).setOrigin(0.5, 0));
             }
             else if (sub) b.c.add(this.add.text(w / 2, ic ? 82 : ROW_H / 2 + 18, sub, { fontFamily: b.t.style.fontFamily, fontSize: `${fs(this, 13)}px`, color: C.mut }).setOrigin(0.5));
 
-            x += w + GAP;
+            x += w + gap;
 
             return b;
         };
@@ -412,6 +430,18 @@ export class Nest extends Scene
 
         if (dOpen && hasDailyAlert()) this.redDot(db.c, unit);
 
+        // 메이팅: Lv.100 크레 2마리에 열림 (기획서 10.20). 잠겨 있으면 몇 마리 모았는지
+        const mOpen = mateOpen();
+        const mLock = `Lv${UNLOCK.level} 성체 ${UNLOCK.count}마리 필요 (현재 ${Math.min(topCount(), UNLOCK.count)}/${UNLOCK.count})`;
+        const eggsReady = SV.eggs.filter((e) => e.hatch <= Date.now()).length;
+        const mb = btn(unit, '메이팅', () =>
+        {
+            if (mateOpen()) openMating(this);
+            else { sfx.no(); this.toast(`${mLock} — Lv.${UNLOCK.level} 크레가 ${UNLOCK.count}마리 있으면 열려요`); }
+        }, mOpen ? { bg: 0x7a3a3a, color: '#ffffff', icScale: 1.5 } : { ...dim, stack: true }, mOpen ? (SV.eggs.length ? `알 ${SV.eggs.length}/${MATE_EGGS.incubatorMax}` : `내 크레 ${SV.cres.length}`) : (this.small ? `Lv${UNLOCK.level}\n현재 ${Math.min(topCount(), UNLOCK.count)}/${UNLOCK.count}` : mLock.replace(' (', '\n(')), 'egg-lilly', !mOpen);
+
+        if (mOpen && eggsReady) this.redDot(mb.c, unit);
+
         // 꾸미기: 숲 첫 클리어에 열림 (기획서 10.2-1)
         const kOpen = decoOpen();
 
@@ -419,7 +449,7 @@ export class Nest extends Scene
         {
             if (decoOpen()) openDeco(this);
             else { sfx.no(); this.toast(`${stageName0(DAILY.deco.unlockClear)} ${WAVES.totalWaves}웨이브를 클리어하면 열려요`); }
-        }, kOpen ? { bg: 0x5a3a7a, color: '#ffffff' } : dim, kOpen ? `장식 ${DECO.filter((d) => decoOwned(d.id)).length}/${DECO.length}` : '숲 클리어에 열림', 'nb-deco', !kOpen);
+        }, kOpen ? { bg: 0x5a3a7a, color: '#ffffff' } : dim, kOpen ? `장식 ${DECO.filter((d) => decoOwned(d.id)).length}/${DECO.length}` : (this.small ? '숲 클리어\n에 열림' : '숲 클리어에 열림'), 'nb-deco', !kOpen);
     }
 
     // 버튼 오른쪽 위 빨간 점 (받을 게 있음). 살짝 커졌다 작아짐
@@ -536,6 +566,17 @@ export class Nest extends Scene
         return im;
     }
 
+    // 둥지 크레 그림 키: 부화한 크레면 개체 무늬 그림(만들어 두고), 아니면 도감 모프 그림
+    heroTex (st, f)
+    {
+        const ind = nestIndividual();
+
+        if (!ind) return heroKey(SV.morph, st, 0, f);
+        ensureCreArt(this, ind, st);
+
+        return creTexKey(ind.id, st, f);
+    }
+
     // ---------- 크레 움직임 (사육장 안) ----------
     // 가만히 숨쉬다가(통통 튀기) 가끔 좌우로 몇 걸음 걷거나, 나뭇가지에 올라가 잠깐 쉬고 내려온다.
     // 걸을 때는 대기0·대기1 그림을 번갈아 보여 주고 가는 쪽을 본다. 자리는 크레 그림 상자 안(글자 줄을 가리지 않음)
@@ -544,7 +585,7 @@ export class Nest extends Scene
         const img = this.heroImg;
         const sh = this.heroShadow;
         const st = stageIndex(SV.lv);
-        const key = (f) => heroKey(SV.morph, st, 0, f);
+        const key = (f) => this.heroTex(st, f);
         const life = { timers: [], stepT: null };
         const later = (ms, fn) =>
         {

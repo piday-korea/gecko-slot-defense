@@ -124,16 +124,17 @@ export function targetLevel (id)
 
 // 모프 교체: 지금 모프의 레벨·경험치를 도감에 멈춰 두고, 고른 모프가 멈춰 있던 레벨·경험치로 이어서 키운다.
 // 예전 규칙의 공격력 누적 보너스(SV.bonus)는 더 늘지 않는다(모프 수집 보너스로 대체, 기획서 10.3). 이전 모프는 도감에 그대로 남는다.
+// 둥지 크레가 부화한 크레(SV.nestCre, 기획서 10.20)였으면: 그 개체에 레벨·경험치를 멈춰 두고 목록으로 돌려보낸다(같은 모프의 도감 크레로도 바꿀 수 있음)
 export function swapMorph (id)
 {
-    if (!SV.dex[id] || id === SV.morph) return false;
+    if (!SV.dex[id] || (id === SV.morph && !SV.nestCre)) return false;
 
     recordBest();
 
-    const cur = SV.dex[SV.morph];
+    const cur = SV.nestCre ? (SV.cres || []).find((c) => c.id === SV.nestCre) : SV.dex[SV.morph];
 
-    cur.lv = SV.lv;
-    cur.exp = SV.exp;
+    if (cur) { cur.lv = SV.lv; cur.exp = SV.exp; }
+    SV.nestCre = null;
 
     const d = SV.dex[id];
     const lv = targetLevel(id);

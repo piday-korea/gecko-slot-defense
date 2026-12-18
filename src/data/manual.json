@@ -119,7 +119,8 @@
       "둥지 지갑: 판이 끝나면 둥지 골드((버틴 웨이브×{nest.reward.goldPerWave} + 보스×{nest.reward.goldPerBoss} + 승리 {nest.reward.goldWin}) × 스테이지 보상 배수)와 둥지 슈퍼푸드(보스마다 {nest.reward.sfPerBoss}개, 승리 {nest.reward.sfWin}개)가 쌓여요. 판 안에서 남긴 골드·슈퍼푸드는 옮겨지지 않아요.",
       "둥지 슈퍼푸드: 성체 첫 달성 선물 {morphs.superfood.unlockGift}개, 이미 있는 모프가 나오면 {morphs.superfood.dupRefund}개 돌려받음. 웨이브 {nest.prep.unlockWave}에 도달하면 출격 전 \"출발 준비\"에서 둥지 골드로 준비물을 살 수 있어요.",
       "모프 수집 보너스: 모프마다 {collection.steps.0.stage}·{collection.steps.1.stage}·{collection.steps.2.stage}에 처음 도달하면 도장 1칸 = 영구 보너스(크레 공격 +{per:collection.steps.0.value}% · 딜러 피해 +{per:collection.steps.1.value}% · 크레 경험치 +{per:collection.steps.2.value}%). 등급이 높을수록 커져요(레어 ×{collection.gradeMult.rare} · 에픽 ×{collection.gradeMult.epic} · 유니크 ×{collection.gradeMult.unique} · 전설 ×{collection.gradeMult.legendary} · 신화 ×{collection.gradeMult.mythic}). 모프를 바꿔도 사라지지 않아요.",
-      "얻은 모프는 도감에 남고, 둥지의 도감에서 언제든 다시 고를 수 있어요. 처음 얻은 모프는 베이비(Lv.1)부터, 예전에 키우던 모프는 멈춰 둔 레벨부터 이어서 자라요."
+      "얻은 모프는 도감에 남고, 둥지의 도감에서 언제든 다시 고를 수 있어요. 처음 얻은 모프는 베이비(Lv.1)부터, 예전에 키우던 모프는 멈춰 둔 레벨부터 이어서 자라요.",
+      "메이팅: Lv{mating.unlock.level} 크레가 {mating.unlock.count}마리 생기면 둥지의 [메이팅]이 열려요. 성체 2마리 → 알 {mating.eggs.perMating}개, {mating.eggs.hatchHours}시간 뒤 부화(게임을 꺼도 시간이 흘러요). 우성·열성·헷 유전 규칙으로 모프가 정해지고 개체마다 무늬가 달라요. 아기는 [내 크레](최대 {mating.storageMax}마리)에서 자라고, 성체가 되면 둥지로 데려올 수 있어요."
     ]
   },
 

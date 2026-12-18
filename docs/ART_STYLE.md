@@ -71,6 +71,8 @@
   - `public/sprites/ui/ui.png` + `ui.json` (모든 조각을 한 장에 모은 그림, 조각 이름 목록은 `src/game/art/uiArt.js`)
   - `docs/art/icons-preview.png` (아이콘·카드 테두리·꾸미기 미리보기 모음), `docs/art/eggs-preview.png` (알 보너스 알)
   를 다시 만든다.
+- 개체 무늬·슈퍼 2종(17장): `npm run art:mating` 을 실행하면 `docs/art/mating-supers-preview.png`·`docs/art/mating-individuals-preview.png` (미리보기)를 다시 만든다. 게임 안의 개체 그림은 PNG가 아니라 게임이 그때그때 같은 코드로 그린다.
+- 크레 붓의 그림판(`tools/hero-art/bitmap.mjs`)은 PNG 저장(`png.mjs`)과 나뉘어 있어서 브라우저(게임)에서도 그대로 쓴다.
 - 새 그림을 넣으면 `assets/CREDITS.md`에 출처와 라이선스를 적는다.
 
 ## 9. 보조 딜러 16종
@@ -158,3 +160,14 @@
 - 동작 3칸: 대기0(날개 위) · 대기1(날개를 반쯤 내리고 1칸 떠오름) · 브레스(입을 벌리고 아래턱이 내려감, 송곳니 2칸). 게임은 대기 0·1을 번갈아 보여 주며 위아래로 1칸 떠다니고, 브레스를 쏜 뒤 0.5초 동안 브레스 칸.
 - 합체 빛·불줄기·불바다는 그림이 아니라 게임 코드(`src/game/scenes/dragonUi.js`)가 픽셀로 찍는다(노랑·주황·빨강·진빨강 4색).
 - 만드는 방법: `tools/dragon-art/` → `npm run art:dragon` 을 실행하면 `public/sprites/dragon/dragon.png`(가로 3칸)와 `docs/art/dragon-preview.png`(4배 + 게임 크기 하늘 맛보기)를 다시 만든다.
+
+
+## 17. 개체 무늬 · 슈퍼 카푸치노 · 슈퍼 세이블 (기획서 10.20)
+- 메이팅으로 태어난 크레는 **모프 그림 + 개체 무늬**로 그린다(`tools/hero-art/individual.mjs`). 붓·칸·동작은 크레 그림(`paint.mjs` `drawCell`)과 똑같다.
+- 개체 번호(시드)로 바탕 얼룩 자리를 옮겨, 같은 모프라도 얼룩 자리가 다르다.
+- 덧무늬 6가지(세기 0~1, 셀수록 진하고 넓게): 핀스트라이프(등 양옆 밝은 점 줄) · 할리퀸(옆구리·다리 밝은 얼룩) · 화이트월(옆구리 아래 밝은 띠) · 달마시안(온몸 진한 점) · 타이거(몸통 세로 진한 줄) · 플레임(등 가운데 밝은 불꽃 줄). 색은 그 모프의 밝은·어두운 무늬 색(없으면 크림 `#F3E9CF`·진갈 `#3A2A20`).
+- **슈퍼 세이블**: 무늬가 거의 없는 깔끔한 검정. 몸 `#1E1C1C`, 그림자 `#121010`, 볏·눈 주변만 살짝 밝게 `#3A3634`. 덧무늬는 0.2배.
+- **슈퍼 카푸치노**: 투명한 느낌의 검정. 몸 `#2A2624`, 가장자리·배 쪽이 비쳐 보이듯 밝은 `#5A524C`, 은은한 광택 하이라이트. 덧무늬는 0.5배.
+- 두 슈퍼는 도감 칸이 아니라서 `morphLooks.mjs`의 `EXTRA_LOOKS`에 있고, 스프라이트 시트(`npm run art:hero`)는 만들지 않는다.
+- 게임에서는 `src/game/art/creArt.js`가 개체마다 대기 2칸 + 아이콘을 캔버스에 그려 둥지와 [내 크레]에서 쓴다. 전투는 모프 표준 그림 그대로.
+- 미리보기: `docs/art/mating-supers-preview.png`(카푸치노 · 슈퍼 카푸치노 · 세이블 · 슈퍼 세이블, 아래 줄 베이비·아성체), `docs/art/mating-individuals-preview.png`(같은 모프 6마리씩 무늬 비교).

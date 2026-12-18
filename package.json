@@ -11,7 +11,9 @@
     "art:dealers": "node tools/dealer-art/build.mjs",
     "art:bugs": "node tools/bug-art/build.mjs",
     "art:ui": "node tools/ui-art/build.mjs",
-    "art:dragon": "node tools/dragon-art/build.mjs"
+    "art:dragon": "node tools/dragon-art/build.mjs",
+    "art:mating": "node tools/hero-art/individual-preview.mjs",
+    "sim:mating": "node tools/mating-sim/run.mjs"
   },
   "dependencies": {
     "galmuri": "^2.40.3",

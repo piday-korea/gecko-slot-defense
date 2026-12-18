@@ -227,3 +227,39 @@ export const LOOKS = {
         }
     }
 };
+
+// 도감 14종에는 없는 "슈퍼" 그림 2종 (메이팅으로만 나옴, 기획서 10.20). 도감에는 카푸치노·세이블로 기록된다.
+// build.mjs의 시트에는 넣지 않고, 게임 안에서 개체 그림을 그릴 때(src/game/art/creArt.js)와 미리보기(individual-preview.mjs)에서만 쓴다.
+export const EXTRA_LOOKS = {
+    // 슈퍼 카푸치노: 투명한 느낌의 검정. 가장자리·배 쪽이 비쳐 보이듯 밝고, 등에 은은한 광택 점
+    supercap: {
+        c: { base: '#2A2624', dark: '#1E1A18', light: '#5A524C', gloss: '#8A807A', head: '#302B28', eye: '#C8923A', lash: '#5A524C' },
+        patScale: 0.5,
+        pat (g)
+        {
+            if (g.toe) return 'light';
+            if (g.head) return g.bot <= 1 ? 'light' : 'head';
+            if ((g.body || g.tail) && g.band >= 0.72) return 'light';
+            if ((g.body || g.tail) && (g.top <= 1 || g.bot <= 1)) return 'light';
+            if (g.tail && g.tailFar && noise(g.u / 2, g.v, 151) > 0.5) return 'light';
+            if (g.body && g.band > 0.18 && g.band < 0.34 && hash(Math.floor(g.px / 3), g.py, 152) < 0.2 && g.px % 3 === 0) return 'gloss';
+            if (g.leg && g.v < 2.4) return 'light';
+
+            return 'base';
+        }
+    },
+    // 슈퍼 세이블: 무늬가 거의 없는 깔끔한 검정. 볏·눈 주변만 살짝 밝게
+    supersable: {
+        c: { base: '#1E1C1C', dark: '#121010', light: '#3A3634', head: '#1E1C1C', eye: '#3A3634', lash: '#3A3634' },
+        patScale: 0.2,
+        pat (g)
+        {
+            if (g.toe || g.far) return 'dark';
+            if (g.head) return g.top <= 2 ? 'light' : 'head';
+            if ((g.body || g.tail) && g.top <= 1) return 'light';
+            if ((g.body || g.tail) && g.band >= 0.85) return 'dark';
+
+            return 'base';
+        }
+    }
+};

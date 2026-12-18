@@ -1,0 +1,99 @@
+{
+  "_설명": "크레 메이팅·알·헷·개체 무늬 숫자 (기획서 10.20). 모든 확률·시간은 여기 한곳에 있다. 숫자만 바꾸면 게임이 그대로 따라간다.",
+
+  "_unlock": "둥지 [메이팅] 해금: 레벨 level 이상인 크레가 count마리 이상 (도감 크레 + 부화한 크레). 한 번 열리면 계속 열림",
+  "unlock": { "level": 100, "count": 2 },
+
+  "_eggs": "메이팅 1회에 낳는 알 수, 인큐베이터 칸 수(빈칸이 perMating개 이상이어야 메이팅 가능), 부화까지 걸리는 실제 시간(시간 단위, 소수 가능)",
+  "eggs": { "perMating": 2, "incubatorMax": 6, "hatchHours": 12 },
+
+  "_storageMax": "[내 크레]에 보관할 수 있는 부화한 크레 수 (도감 크레는 세지 않음). 꽉 차면 다 된 알은 자리가 날 때까지 기다림",
+  "storageMax": 100,
+
+  "_growHours": "부화한 크레가 자라는 실제 시간: 부화 뒤 이 시간이 지나면 그 단계 (battle.json stages 이름). 성체가 되면 둥지 크레로 데려올 수 있고 Lv은 성체 시작 레벨부터",
+  "growHours": { "아성체": 24, "성체": 72 },
+
+  "_alleleChance": "멘델 유전: 형질을 하나 가진 부모(헷·릴리·파이드·카푸치노·세이블)가 그 형질을 아기에게 넘겨줄 확률. 두 개 가진 부모(열성이 보이는 것, 슈퍼)는 늘 넘겨줌",
+  "alleleChance": 0.5,
+
+  "_genes": "유전자. type: dom = 우성(하나만 있어도 보임, lethalSuper면 두 개는 알이 부화 못 함), inc = 불완전 우성(하나 = 보통, 두 개 = 슈퍼), rec = 열성(두 개라야 보임, 하나는 헷), poly = 패턴(여러 유전자, 확률로 섞임: polyChance)",
+  "genes": [
+    { "id": "dal",    "type": "poly", "name": "슈퍼달마시안" },
+    { "id": "cap",    "type": "inc",  "name": "카푸치노", "superName": "슈퍼 카푸치노", "superLook": "supercap" },
+    { "id": "sable",  "type": "inc",  "name": "세이블",   "superName": "슈퍼 세이블",   "superLook": "supersable" },
+    { "id": "lilly",  "type": "dom",  "name": "릴리화이트", "lethalSuper": true },
+    { "id": "ax",     "type": "rec",  "name": "아잔틱" },
+    { "id": "choco",  "type": "rec",  "name": "초초" },
+    { "id": "pixel",  "type": "rec",  "name": "픽셀" },
+    { "id": "pied",   "type": "dom",  "name": "파이드" },
+    { "id": "albino", "type": "rec",  "name": "알비노" }
+  ],
+
+  "_polyChance": "패턴 형질(슈퍼달마시안)이 아기에게 나타날 확률: 부모 둘 다 가짐 both, 한쪽만 one, 둘 다 없음 none",
+  "polyChance": { "both": 0.7, "one": 0.35, "none": 0 },
+
+  "_morphs": "보이는 형질 → 도감 모프. 위에서부터 먼저 맞는 것으로 그린다(귀한 순서). needs = 보여야 하는 형질 id. 슈퍼(두 개)인 inc 형질만 가진 모프(카푸치노·세이블)는 genes의 superLook 그림으로 그리고, 도감에는 그 모프로 기록한다",
+  "morphs": [
+    { "id": "albino",        "needs": ["albino"] },
+    { "id": "pixel",         "needs": ["pixel"] },
+    { "id": "pied",          "needs": ["pied"] },
+    { "id": "lillyaxanthic", "needs": ["lilly", "ax"] },
+    { "id": "lillychoco",    "needs": ["lilly", "choco"] },
+    { "id": "lillysable",    "needs": ["lilly", "sable"] },
+    { "id": "frappuccino",   "needs": ["lilly", "cap"] },
+    { "id": "axanthic",      "needs": ["ax"] },
+    { "id": "choco",         "needs": ["choco"] },
+    { "id": "lilly",         "needs": ["lilly"] },
+    { "id": "sable",         "needs": ["sable"] },
+    { "id": "cappuccino",    "needs": ["cap"] },
+    { "id": "superdal",      "needs": ["dal"] },
+    { "id": "normal",        "needs": [] }
+  ],
+
+  "_founders": "도감 크레(모프마다 처음부터 한 마리)의 유전자. 숫자 = 그 형질을 몇 개 가졌나(rec는 2 = 보임, inc는 1 = 보통). 헷은 없음",
+  "founders": {
+    "normal": {},
+    "superdal": { "dal": 1 },
+    "cappuccino": { "cap": 1 },
+    "sable": { "sable": 1 },
+    "lilly": { "lilly": 1 },
+    "axanthic": { "ax": 2 },
+    "choco": { "choco": 2 },
+    "lillysable": { "lilly": 1, "sable": 1 },
+    "frappuccino": { "lilly": 1, "cap": 1 },
+    "lillyaxanthic": { "lilly": 1, "ax": 2 },
+    "lillychoco": { "lilly": 1, "choco": 2 },
+    "pied": { "pied": 1 },
+    "pixel": { "pixel": 2 },
+    "albino": { "albino": 2 }
+  },
+
+  "_patterns": "개체 무늬(모프가 아니라 그림·이름 앞말만). 세기 0~1. 아기 = 부모 평균 ± spread 안 랜덤. 도감 크레는 founderMax 안에서 랜덤(그림은 도감 그대로, 아기에게만 물려줌). at 이상이면 이름 앞에 name, strongAt 이상이면 strongName. 이름 앞말은 센 것부터 maxPrefix개",
+  "patterns": {
+    "spread": 0.3,
+    "founderMax": 0.8,
+    "maxPrefix": 2,
+    "list": [
+      { "id": "pin",   "name": "핀스트라이프", "at": 0.55, "strongAt": 0.85, "strongName": "풀핀" },
+      { "id": "harl",  "name": "할리퀸",     "at": 0.55, "strongAt": 0.88, "strongName": "익스트림 할리퀸" },
+      { "id": "wall",  "name": "화이트월",   "at": 0.6 },
+      { "id": "dot",   "name": "달마시안",   "at": 0.6 },
+      { "id": "tiger", "name": "타이거",     "at": 0.6 },
+      { "id": "flame", "name": "플레임",     "at": 0.6 }
+    ]
+  },
+
+  "_test": "개발 화면 ?test=mating: 이 모프들을 Lv.level 도감 크레로 + 이 유전자를 가진 부화한 성체 크레를 넣는다. 메이팅 창에 [시간 건너뛰기] 버튼이 생긴다",
+  "test": {
+    "level": 100,
+    "morphs": ["normal", "lilly", "axanthic", "choco", "cappuccino", "sable", "pied"],
+    "adults": [
+      { "ax": 1 },
+      { "ax": 1, "choco": 1 },
+      { "ax": 1 },
+      { "cap": 1, "lilly": 1, "ax": 1 },
+      { "sable": 1 },
+      { "cap": 1 }
+    ]
+  }
+}

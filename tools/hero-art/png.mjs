@@ -1,5 +1,6 @@
 // 아주 작은 PNG 저장기: 외부 패키지 없이 Node 기본 기능(zlib)만으로 RGBA 그림을 PNG 파일로 만든다.
 import { deflateSync } from 'node:zlib';
+import { Bitmap as PlainBitmap } from './bitmap.mjs';
 
 const CRC = new Uint32Array(256).map((_, n) =>
 {
@@ -31,43 +32,9 @@ function chunk (type, data)
     return Buffer.concat([ len, body, crc ]);
 }
 
-// 그림 한 장: w×h, 칸마다 [r,g,b,a]
-export class Bitmap
+// 그림 한 장: w×h, 칸마다 [r,g,b,a] (픽셀 다루기는 bitmap.mjs, 여기서는 PNG 저장만 더함)
+export class Bitmap extends PlainBitmap
 {
-    constructor (w, h)
-    {
-        this.w = w;
-        this.h = h;
-        this.data = new Uint8Array(w * h * 4);
-    }
-
-    set (x, y, rgba)
-    {
-        if (x < 0 || y < 0 || x >= this.w || y >= this.h || !rgba) return;
-        const i = (y * this.w + x) * 4;
-
-        this.data.set(rgba.length === 4 ? rgba : [ ...rgba, 255 ], i);
-    }
-
-    fill (x, y, w, h, rgba)
-    {
-        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, rgba);
-    }
-
-    // 다른 그림을 (x, y)에 sc배로 붙이기 (빈칸은 건너뜀)
-    blit (src, x, y, sc = 1)
-    {
-        for (let j = 0; j < src.h; j++)
-        {
-            for (let i = 0; i < src.w; i++)
-            {
-                const k = (j * src.w + i) * 4;
-
-                if (src.data[k + 3]) this.fill(x + i * sc, y + j * sc, sc, sc, [ ...src.data.subarray(k, k + 4) ]);
-            }
-        }
-    }
-
     toPNG ()
     {
         const raw = Buffer.alloc((this.w * 4 + 1) * this.h);
