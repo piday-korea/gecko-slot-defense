@@ -1,7 +1,7 @@
 import { Scene } from 'phaser';
 import { tryFullscreen } from '../screen';
 import { SV } from '../save';
-import { UI_KIT, C, clearLayer, fs } from './uiKit';
+import { UI_KIT, C, clearLayer, fs, tapSize } from './uiKit';
 import { FONT, FONT_BIG } from '../fonts';
 import { heroKey, HERO_FRAME } from '../art/morphArt';
 import { PROMO, linkButtons } from './promo';
@@ -113,15 +113,16 @@ export class Title extends Scene
     {
         clearLayer(this.ui);
 
-        const BW = 320; // 버튼 줄 폭
-        const BH = 48; // 버튼 높이 (손가락으로 누르기 쉽게)
-        const by = height - 34 - BH;
+        // 버튼 높이·폭은 손가락 크기와 글자 폭에 맞춘다 (폰에서 글씨가 커져도 넘치지 않게)
+        const BH = tapSize(this, 48); // 버튼 높이 (손가락으로 누르기 쉽게)
+        const BW = Math.max(320, (this.textW('인스타그램', 17) + 32) * 2 + 8); // 버튼 줄 폭
+        const by = height - 10 - fs(this, 14) - 10 - BH; // 맨 아래 개발자 글씨 위
 
         linkButtons(this, this.ui, Math.round((width - BW) / 2), by, BW, BH, { size: 17 });
 
         // 오른쪽 위: 저장 옮기기 (손가락으로 누르기 쉬운 크기)
-        const SW = 196;
-        const SH = 60;
+        const SW = Math.max(196, this.textW('저장 불러오기', 19) + 28);
+        const SH = tapSize(this, 60);
         const sx = width - 16 - SW * 2 - 10;
 
         this.button(sx, 16, SW, SH, '저장 내보내기', () => openExport(), { size: 19, up: true });

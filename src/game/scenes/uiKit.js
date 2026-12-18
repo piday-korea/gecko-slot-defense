@@ -159,6 +159,17 @@ export const UI_KIT = {
         return t;
     },
 
+    // 글자 폭 재기 (버튼 폭을 글자에 맞출 때). size는 text()와 같은 기준 크기
+    textW (str, size, big = false)
+    {
+        const t = this.add.text(0, 0, str, { fontFamily: big ? FONT_BIG : FONT, fontSize: `${fs(this, size)}px` });
+        const w = Math.ceil(t.width);
+
+        t.destroy();
+
+        return w;
+    },
+
     // 검은 테두리 + 나무 테두리 두 겹 + 모서리 깎기
     panel (g, x, y, w, h, fill)
     {
@@ -253,7 +264,24 @@ export const UI_KIT = {
         this.modalLayer.add(c);
         this.modal = c;
 
-        return { c, x, y };
+        return { c, x, y, w, h };
+    },
+
+    // 다 그린 팝업을 실제 내용 높이(h)에 맞춘다: 판을 다시 그리고 화면 가운데로 옮긴다 (안의 것도 같이)
+    // 글씨 크기가 화면마다 달라서, 글을 차례로 쌓은 뒤 높이를 정할 때 쓴다. m = openModal이 돌려준 것
+    fitModal (m, h)
+    {
+        const g = m.c.list[1];
+        const ny = Math.max(0, Math.round((sceneH(this) - h) / 2));
+        const dy = ny - m.y;
+
+        g.clear();
+        this.panel(g, m.x, ny, m.w, h);
+        for (const o of m.c.list.slice(2)) o.y += dy;
+        m.y = ny;
+        m.h = h;
+
+        return m;
     },
 
     closeModal ()

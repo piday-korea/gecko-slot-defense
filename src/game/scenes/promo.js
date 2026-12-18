@@ -102,9 +102,37 @@ function iconLeft (scene, b, w, h, key)
 // 오른쪽 아래 홍보 칸: 아래에 [블로그] [인스타그램] [만든 사람] 한 줄, 그 위 오른쪽에 작은 [배너] 버튼(opts.banners).
 // 영역 { x, y, w, h } 안에 그린다. 위에 자리가 모자라면 [배너]도 아래 줄에 함께 넣는다.
 // (예전에 여기 있던 배너 그림은 배너 팝업으로 옮겼다: bannerPopup.js)
+// opts.column = 네 버튼([배너] [블로그] [인스타그램] [만든 사람])을 세로로 쌓기 (작은 화면, 버튼 높이 btnH)
 export function promoBlock (scene, layer, area, opts = {})
 {
     const BH = opts.btnH || 44;
+
+    if (opts.column)
+    {
+        const items = [];
+
+        if (opts.banners) items.push({ label: PROMO.bannerButton, run: opts.banners, bg: 0x2f4a3a, icon: 'pb-banner' });
+        for (const l of PROMO.links) items.push({ label: l.label, run: () => openLink(l.url) });
+        if (opts.credits) items.push({ label: PROMO.creditsButton, run: opts.credits, bg: 0x2f4a3a, icon: 'pb-credits' });
+
+        const gap = 8;
+        const bh = Math.min(BH * 1.5, Math.floor((area.h - gap * (items.length - 1)) / items.length));
+
+        items.forEach((it, i) =>
+        {
+            const b = scene.button(area.x, area.y + i * (bh + gap), area.w, Math.max(BH, bh), it.label, () =>
+            {
+                initSound(scene);
+                if (scene.modal) return; // 다른 창이 떠 있으면 무시
+                it.run();
+            }, { parent: layer, size: opts.size || 15, up: true, bg: it.bg ?? 0x3b2c20 });
+
+            if (it.icon) iconLeft(scene, b, area.w, Math.max(BH, bh), it.icon);
+        });
+
+        return;
+    }
+
     const by = area.y + area.h - BH;
     const SB_W = 110; // [배너] 버튼 크기
     const SB_H = 40;

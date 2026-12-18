@@ -7,7 +7,7 @@ import { SV, need, stageName, stageIndex } from '../save';
 import { heroKey } from '../art/morphArt';
 import { gainLine } from '../morph/collection';
 import { FONT } from '../fonts';
-import { C, fs } from './uiKit';
+import { C, fs, isSmall, sceneH, tapSize } from './uiKit';
 import { josa } from '../josa';
 import BATTLE from '../../data/battle.json';
 import { KINDS, MAX_BUFFS, BUFF, GRADE, buffList, buffDesc, groupBuffs, canFeed, feedOdds, feed } from '../feed/feedLogic';
@@ -92,24 +92,28 @@ export function openFeed (scene, anim = null)
 {
     if (scene.modal) { scene.modal.destroy(); scene.modal = null; } // 창만 갈아 끼움
 
-    const W = Math.min(MW, scene.L.W - 24);
-    const m = scene.openModal(W, MH);
+    // 작은 화면(폰)은 글씨가 커서 창을 화면에 맞춰 크게, 칸·버튼도 글씨에 맞춰 높게
+    const small = isSmall(scene);
+    const W = small ? Math.min(1500, scene.L.W - 40) : Math.min(MW, scene.L.W - 24);
+    const H = small ? Math.min(sceneH(scene) - 16, 704) : MH;
+    const m = scene.openModal(W, H);
     const c = m.c;
     const list = buffList();
+    const xb = tapSize(scene, 64); // 닫기 버튼 높이
 
     scene.text(c, m.x + 32, m.y + 24, '먹이주기', 28, C.amb, { big: true });
-    scene.text(c, m.x + 32, m.y + 66, '먹이를 주면 다음 판에만 쓰이는 버프 1개를 받아요. 판이 시작되면 모두 쓰여요.', 14, C.mut, { shadow: 0 });
+    const sub = scene.text(c, m.x + 32, m.y + (small ? 24 + 40 : 66), '먹이를 주면 다음 판에만 쓰이는 버프 1개를 받아요. 판이 시작되면 모두 쓰여요.', 14, C.mut, { shadow: 0, wrap: W - 64 - (small ? 180 : 0) });
 
     // 지갑 (오른쪽 위)
     const wt = scene.text(c, m.x + W - 200, m.y + 30, `둥지 골드 ${SV.nestGold.toLocaleString()}`, 18, C.amb, { shadow: 0 }).setOrigin(1, 0);
 
     scene.text(c, wt.x - wt.width - 24, m.y + 30, `둥지 슈퍼푸드 ${SV.nestSf.toLocaleString()}`, 18, '#ff8fc0', { shadow: 0 }).setOrigin(1, 0);
-    scene.button(m.x + W - 32 - 150, m.y + 18, 150, 64, '닫기', () => scene.closeModal(), { parent: c, size: 18 });
+    scene.button(m.x + W - 32 - 150, m.y + 18, 150, xb, '닫기', () => scene.closeModal(), { parent: c, size: 18 });
 
     // ----- 왼쪽: 크레 -----
     const LW = 340;
     const lx = m.x + 32;
-    const ly = m.y + 100;
+    const ly = Math.max(m.y + 100, sub.y + sub.height + 12, m.y + 18 + xb + 10);
     const LH = 360;
     const g = scene.add.graphics();
 
@@ -143,12 +147,13 @@ export function openFeed (scene, anim = null)
     // ----- 오른쪽: 버프 칸 3개 -----
     const rx = lx + LW + 24;
     const RW = m.x + W - 32 - rx;
-    const SH = 76;
+    const SH = small ? Math.max(76, fs(scene, 18) + fs(scene, 15) + 30) : 76; // 버프 칸 높이 (이름 줄 + 설명 줄)
     let y = ly;
 
-    scene.text(c, rx, y, `다음 판 버프  ${list.length} / ${MAX_BUFFS}`, 18, C.amb, { shadow: 0 });
+    const ht = scene.text(c, rx, y, `다음 판 버프  ${list.length} / ${MAX_BUFFS}`, 18, C.amb, { shadow: 0 });
+
     scene.text(c, rx + RW, y + 2, '같은 버프는 효과가 더해져요', 13, C.mut, { shadow: 0 }).setOrigin(1, 0);
-    y += 32;
+    y += Math.max(32, ht.height + 8);
 
     const reveal = anim ? list.length - 1 : -1;
     let revealCard = null;
@@ -180,14 +185,16 @@ export function openFeed (scene, anim = null)
         const ic = scene.add.image(-RW / 2 + 22, 0, 'buff-' + id).setOrigin(0, 0.5).setScale(3);
         const tagT = scene.add.text(0, 0, G.name, { fontFamily: FONT, fontSize: `${fs(scene, 13)}px`, color: '#1a120c' }).setOrigin(0.5);
         const tagW = tagT.width + 16;
+        const tagH = Math.max(24, tagT.height + 4);
         const tx = -RW / 2 + 22 + ic.displayWidth + 16;
+        const ny = -SH / 2 + 10 + tagH / 2; // 이름 줄 가운데
 
-        cg.fillStyle(C.edge).fillRect(tx, -SH / 2 + 10, tagW, 24);
-        cg.fillStyle(num(G.color)).fillRect(tx + 2, -SH / 2 + 12, tagW - 4, 20);
-        tagT.setPosition(tx + tagW / 2, -SH / 2 + 22);
+        cg.fillStyle(C.edge).fillRect(tx, -SH / 2 + 10, tagW, tagH);
+        cg.fillStyle(num(G.color)).fillRect(tx + 2, -SH / 2 + 12, tagW - 4, tagH - 4);
+        tagT.setPosition(tx + tagW / 2, ny);
         card.add([ ic, tagT,
-            scene.add.text(tx + tagW + 10, -SH / 2 + 22, B.name, { fontFamily: FONT, fontSize: `${fs(scene, 18)}px`, color: C.ink }).setOrigin(0, 0.5),
-            scene.add.text(tx, SH / 2 - 20, buffDesc(id), { fontFamily: FONT, fontSize: `${fs(scene, 15)}px`, color: C.cream }).setOrigin(0, 0.5)
+            scene.add.text(tx + tagW + 10, ny, B.name, { fontFamily: FONT, fontSize: `${fs(scene, 18)}px`, color: C.ink }).setOrigin(0, 0.5),
+            scene.add.text(tx, SH / 2 - 8, buffDesc(id), { fontFamily: FONT, fontSize: `${fs(scene, 15)}px`, color: C.cream }).setOrigin(0, 1)
         ]);
 
         if (i === reveal) revealCard = card;
@@ -197,7 +204,7 @@ export function openFeed (scene, anim = null)
 
     // ----- 먹이 버튼 2개 -----
     const BW = Math.floor((RW - 16) / 2);
-    const BH = 80;
+    const BH = small ? Math.max(80, fs(scene, 20) + 2 * fs(scene, 12) + 24) : 80; // 이름 + 설명 두 줄
     const btns = [];
 
     [ 'sf', 'gold' ].forEach((kind, i) =>
@@ -212,8 +219,18 @@ export function openFeed (scene, anim = null)
             parent: c, size: 20, ...(kind === 'sf' ? { color: '#ffffff', bg: 0x7a2e5a } : { color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] })
         });
 
-        b.t.y -= 12;
-        b.c.add(scene.add.text(BW / 2, BH / 2 + 18, sub, { fontFamily: FONT, fontSize: `${fs(scene, 12)}px`, color: kind === 'sf' ? '#ffd6ea' : '#5a3300' }).setOrigin(0.5));
+        const subStyle = { fontFamily: FONT, fontSize: `${fs(scene, 12)}px`, color: kind === 'sf' ? '#ffd6ea' : '#5a3300', align: 'center' };
+
+        if (small)
+        {
+            b.t.y = 10 + b.t.height / 2;
+            b.c.add(scene.add.text(BW / 2, b.t.y + b.t.height / 2 + 4, sub, { ...subStyle, wordWrap: { width: BW - 16, useAdvancedWrap: true } }).setOrigin(0.5, 0));
+        }
+        else
+        {
+            b.t.y -= 12;
+            b.c.add(scene.add.text(BW / 2, BH / 2 + 18, sub, subStyle).setOrigin(0.5));
+        }
         b.setEnabled(chk.ok, chk.why);
         btns.push({ b, ok: chk.ok, why: chk.why });
 
@@ -230,7 +247,7 @@ export function openFeed (scene, anim = null)
         return [ ...seen ].map(([ n, v ]) => `${n} ${+v.toFixed(1)}%`).join(' · ');
     };
 
-    scene.text(c, m.x + 32, m.y + MH - 44, `확률 · 슈퍼푸드: ${oddsLine('sf')}  /  골드: ${oddsLine('gold')}  ·  같은 등급 안에서는 똑같이 나눠요. 버프별 확률은 설명서 > 확률 정보 > 먹이주기`, 12, C.mut, { shadow: 0, wrap: W - 64 });
+    scene.text(c, m.x + 32, m.y + H - (small ? 14 : 44), `확률 · 슈퍼푸드: ${oddsLine('sf')}  /  골드: ${oddsLine('gold')}  ·  같은 등급 안에서는 똑같이 나눠요. 버프별 확률은 설명서 > 확률 정보 > 먹이주기`, 12, C.mut, { shadow: 0, wrap: W - 64 }).setOrigin(0, small ? 1 : 0);
 
     // ----- 연출 -----
     let busy = false;
@@ -294,7 +311,7 @@ export function openFeed (scene, anim = null)
         else sfx.win();
 
         // 받은 버프 큰 글자
-        const big = scene.text(c, m.x + W / 2, m.y + MH / 2, `${G.name}! ${B.name}`, 44, G.color, { big: true, shadow: 4 }).setOrigin(0.5).setScale(0.3);
+        const big = scene.text(c, m.x + W / 2, m.y + H / 2, `${G.name}! ${B.name}`, 44, G.color, { big: true, shadow: 4 }).setOrigin(0.5).setScale(0.3);
 
         scene.tweens.add({ targets: big, scale: 1, duration: 260, ease: 'Back.easeOut' });
         scene.tweens.add({ targets: big, alpha: 0, y: big.y - 30, delay: 1100, duration: 400, onComplete: () => big.destroy() });
