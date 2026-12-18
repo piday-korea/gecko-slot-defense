@@ -109,6 +109,116 @@ export function blockedTap (scene, c, w, why)
     });
 }
 
+// 위아래로 끌어서(또는 마우스 휠로) 보는 칸. 작은 화면에서 글씨가 커져 창 안에 다 안 들어갈 때 쓴다.
+// 쓰는 법: const sv = scrollView(scene, 창컨테이너, x, y, w, h) → sv.c에 평소처럼 (화면 좌표로) 그린 뒤 sv.done()
+// 칸 밖은 가림막(Mask 필터)으로 안 보이고, 칸 밖으로 나간 버튼은 눌리지 않는다. 내용이 칸보다 작으면 그냥 그대로.
+// 칸 안 버튼은 손가락을 떼는 순간 눌리게(style.up) 만들면 끌기와 헷갈리지 않는다.
+export function scrollView (scene, parent, x, y, w, h)
+{
+    const c = scene.add.container(0, 0);
+    const bar = scene.add.graphics();
+    let off = 0;
+    let max = 0;
+    let drag = null; // { py: 누른 곳 y, off0: 그때 off }
+
+    parent.add([ c, bar ]);
+
+    const inView = (p) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
+
+    // 칸 밖으로 나간 버튼은 못 누르게 (뒤의 검은 막 위로 나와도 안 눌리게)
+    const clip = () =>
+    {
+        const walk = (list) =>
+        {
+            for (const o of list)
+            {
+                if (o.input && o.getBounds)
+                {
+                    const b = o.getBounds();
+
+                    o.input.enabled = b.bottom > y + 4 && b.top < y + h - 4;
+                }
+                if (o.list) walk(o.list);
+            }
+        };
+
+        walk(c.list);
+    };
+
+    const set = (v) =>
+    {
+        off = Math.max(0, Math.min(max, Math.round(v)));
+        c.y = -off;
+        clip();
+        bar.clear();
+        if (max <= 0) return;
+
+        // 오른쪽 스크롤 막대 (어디쯤 보고 있는지)
+        const bh = Math.max(30, Math.round(h * h / (h + max)));
+        const by = y + Math.round((h - bh) * off / max);
+
+        bar.fillStyle(0x000000, 0.35).fillRect(x + w - 6, y, 6, h);
+        bar.fillStyle(0xffc04a, 0.8).fillRect(x + w - 6, by, 6, bh);
+    };
+
+    const onDown = (p) => { if (max > 0 && inView(p)) drag = { py: p.y, off0: off }; };
+    const onMove = (p) => { if (drag && p.isDown) set(drag.off0 - (p.y - drag.py)); };
+    const onUp = () => { drag = null; };
+    const onWheel = (p, objs, dx, dy) => { if (max > 0 && inView(p)) set(off + dy * 0.6); };
+
+    scene.input.on('pointerdown', onDown);
+    scene.input.on('pointermove', onMove);
+    scene.input.on('pointerup', onUp);
+    scene.input.on('wheel', onWheel);
+    c.once('destroy', () =>
+    {
+        scene.input.off('pointerdown', onDown);
+        scene.input.off('pointermove', onMove);
+        scene.input.off('pointerup', onUp);
+        scene.input.off('wheel', onWheel);
+    });
+
+    return {
+        c,
+        // 다 그린 뒤: 내용 맨 아래(bottom, 화면 좌표)를 주면 끌 수 있는 길이를 정한다
+        done (bottom)
+        {
+            max = Math.max(0, Math.ceil(bottom - (y + h)));
+
+            if (max > 0 && c.enableFilters)
+            {
+                const mg = scene.make.graphics({ add: false });
+
+                mg.fillStyle(0xffffff).fillRect(x, y, w, h);
+                c.enableFilters();
+                c.filters.external.addMask(mg);
+                c.once('destroy', () => mg.destroy());
+            }
+            set(0);
+
+            return max;
+        },
+        // 내용 맨 아래 y: 칸 안 글·그림 중 가장 아래 (그래픽은 크기를 몰라 빼고 잰다)
+        bottom ()
+        {
+            let b = y;
+            const walk = (list, dy) =>
+            {
+                for (const o of list)
+                {
+                    if (o.list) { walk(o.list, dy + o.y); continue; }
+                    if (o.type === 'Graphics' || !o.getBounds) continue;
+                    b = Math.max(b, o.getBounds().bottom);
+                }
+            };
+
+            walk(c.list, 0);
+
+            return b;
+        }
+    };
+}
+
 // 확인 창: 지금 떠 있는 창(parent 컨테이너) 위에 작은 확인 판을 덮는다. [취소]는 확인 판만 닫는다.
 // opts = { title, text, yes: 확인 버튼 글자, onYes }. 씬에 text·panel·button 도구가 있어야 한다(둥지·게임 씬)
 export function confirmBox (scene, parent, opts)
