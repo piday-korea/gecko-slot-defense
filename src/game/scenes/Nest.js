@@ -267,7 +267,8 @@ export class Nest extends Scene
         const next = BATTLE.stages[si + 1];
         const nextNote = next ? `${josa(`Lv.${BATTLE.stages[si].upTo + 1}`, '이')} 되면 ${josa(next.name, '으로')} 자라요` : '다 자란 성체예요';
 
-        y += Math.max(30, this.text(this.ui, x, y, nextNote, 16, C.cream, { shadow: 0, wrap: barW }).height + 6);
+        // 작은 화면은 글씨가 커서 줄이 모자라므로 "몇 판째"를 이 줄 끝에 붙인다
+        y += Math.max(30, this.text(this.ui, x, y, small ? `${nextNote}  ·  ${SV.runs}판째` : nextNote, 16, C.cream, { shadow: 0, wrap: barW }).height + 6);
 
         const t = totals();
         const has = Object.values(t).some((v) => v > 0);
@@ -281,8 +282,8 @@ export class Nest extends Scene
             y += t.height + 6;
         };
 
-        if (bonus) line(`${bonus}${SV.runs}판째`, 15, C.mut);
-        else line(`${SV.runs}판째`, 15, C.mut);
+        if (bonus) line(small ? bonus.replace(/ {2}· {2}$/, '') : `${bonus}${SV.runs}판째`, 15, C.mut);
+        else if (!small) line(`${SV.runs}판째`, 15, C.mut);
 
         // 최고 기록 = 끝까지 버틴 마지막 웨이브 (waveRecord, 모든 화면 같은 문구)
         line(`최고 기록  ${STAGES.stages.filter((st) => stageOpen(st.id)).map((st) => `${st.name} ${waveRecord(stageBest(st.id))}`).join('  ·  ')}`, 15, C.cream);
@@ -310,6 +311,7 @@ export class Nest extends Scene
             const bt = this.text(this.ui, x, by - 6, `다음 판 버프 ${buffList().length}/${MAX_BUFFS}  ·  다음 판이 시작되면 모두 쓰여요`, 14, C.cream, { shadow: 0 }).setOrigin(0, 1);
 
             if (bt.width > right) bt.setText(`다음 판 버프 ${buffList().length}/${MAX_BUFFS}`); // 좁으면 짧게
+            if (bt.y - bt.height < y) bt.setVisible(false); // 위 글과 겹치면 제목은 빼고 칩만 (칩에 버프 이름이 보임)
             buffChipRow(this, this.ui, x, by, { h: chipH, maxW: right, empty: small ? '아직 없어요' : '아직 없어요 · [먹이주기]에서 먹이를 주면 받아요' });
         }
     }

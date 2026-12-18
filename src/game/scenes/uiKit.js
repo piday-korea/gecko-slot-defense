@@ -125,7 +125,7 @@ export function scrollView (scene, parent, x, y, w, h)
 
     const inView = (p) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
 
-    // 칸 밖으로 나간 버튼은 못 누르게 (뒤의 검은 막 위로 나와도 안 눌리게)
+    // 칸 밖으로 나간 버튼은 못 누르게 (뒤의 검은 막 위로 나와도 안 눌리게). 반쯤 걸친 버튼도 안 눌림(위 탭 버튼과 헷갈리지 않게)
     const clip = () =>
     {
         const walk = (list) =>
@@ -136,7 +136,7 @@ export function scrollView (scene, parent, x, y, w, h)
                 {
                     const b = o.getBounds();
 
-                    o.input.enabled = b.bottom > y + 4 && b.top < y + h - 4;
+                    o.input.enabled = b.top >= y - 2 && b.bottom <= y + h + 2;
                 }
                 if (o.list) walk(o.list);
             }
@@ -202,17 +202,17 @@ export function scrollView (scene, parent, x, y, w, h)
         bottom ()
         {
             let b = y;
-            const walk = (list, dy) =>
+            const walk = (list) =>
             {
                 for (const o of list)
                 {
-                    if (o.list) { walk(o.list, dy + o.y); continue; }
+                    if (o.list) { walk(o.list); continue; }
                     if (o.type === 'Graphics' || !o.getBounds) continue;
                     b = Math.max(b, o.getBounds().bottom);
                 }
             };
 
-            walk(c.list, 0);
+            walk(c.list);
 
             return b;
         }

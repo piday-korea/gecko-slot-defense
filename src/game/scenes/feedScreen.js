@@ -204,33 +204,29 @@ export function openFeed (scene, anim = null)
 
     // ----- 먹이 버튼 2개 -----
     const BW = Math.floor((RW - 16) / 2);
-    const BH = small ? Math.max(80, fs(scene, 20) + 2 * fs(scene, 12) + 24) : 80; // 이름 + 설명 두 줄
+    const subOf = (kind) => `${kind === 'sf' ? '둥지 슈퍼푸드' : '둥지 골드'} ${KINDS[kind].cost} · ${KINDS[kind].grades.map((gid) => GRADE[gid].name).join('·')} 버프 · 경험치 +${KINDS[kind].exp}`;
+    const subStyle = (kind) => ({ fontFamily: FONT, fontSize: `${fs(scene, 12)}px`, color: kind === 'sf' ? '#ffd6ea' : '#5a3300', align: 'center',
+        wordWrap: small ? { width: BW - 16, useAdvancedWrap: true } : undefined });
+    // 작은 화면: 버튼 이름 + 설명(줄 바꿈된 실제 높이)이 들어가게 버튼 높이를 잰다 (두 버튼 중 높은 쪽)
+    const NH = fs(scene, 20) + 4; // 버튼 이름 한 줄 높이
+    const subH = small ? Math.max(...[ 'sf', 'gold' ].map((k) => { const t = scene.add.text(0, 0, subOf(k), subStyle(k)); const h = t.height; t.destroy(); return h; })) : 0;
+    const BH = small ? Math.max(80, 10 + NH + 4 + subH + 10) : 80;
     const btns = [];
 
     [ 'sf', 'gold' ].forEach((kind, i) =>
     {
-        const K = KINDS[kind];
         const chk = canFeed(kind);
         const x = rx + i * (BW + 16);
-        const grades = K.grades.map((gid) => GRADE[gid].name).join('·');
         const label = kind === 'sf' ? '슈퍼푸드로 먹이기' : '골드로 먹이기';
-        const sub = `${kind === 'sf' ? '둥지 슈퍼푸드' : '둥지 골드'} ${K.cost} · ${grades} 버프 · 경험치 +${K.exp}`;
+        const sub = subOf(kind);
+        // 버튼 이름 자리(ty)는 버튼에 넘긴다(누를 때 다시 그려도 같은 자리)
+        const ty = small ? 10 + NH / 2 : BH / 2 - 12;
         const b = scene.button(x, y, BW, BH, label, () => doFeed(kind), {
-            parent: c, size: 20, ...(kind === 'sf' ? { color: '#ffffff', bg: 0x7a2e5a } : { color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] })
+            parent: c, size: 20, ty, ...(kind === 'sf' ? { color: '#ffffff', bg: 0x7a2e5a } : { color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] })
         });
 
-        const subStyle = { fontFamily: FONT, fontSize: `${fs(scene, 12)}px`, color: kind === 'sf' ? '#ffd6ea' : '#5a3300', align: 'center' };
-
-        if (small)
-        {
-            b.t.y = 10 + b.t.height / 2;
-            b.c.add(scene.add.text(BW / 2, b.t.y + b.t.height / 2 + 4, sub, { ...subStyle, wordWrap: { width: BW - 16, useAdvancedWrap: true } }).setOrigin(0.5, 0));
-        }
-        else
-        {
-            b.t.y -= 12;
-            b.c.add(scene.add.text(BW / 2, BH / 2 + 18, sub, subStyle).setOrigin(0.5));
-        }
+        if (small) b.c.add(scene.add.text(BW / 2, 10 + NH + 4, sub, subStyle(kind)).setOrigin(0.5, 0));
+        else b.c.add(scene.add.text(BW / 2, BH / 2 + 18, sub, subStyle(kind)).setOrigin(0.5));
         b.setEnabled(chk.ok, chk.why);
         btns.push({ b, ok: chk.ok, why: chk.why });
 
