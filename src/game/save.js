@@ -7,7 +7,7 @@ import NEST from '../data/nest.json';
 import FEED from '../data/feed.json';
 import WAVES from '../data/waves.json';
 
-const KEY = 'gecko-slot-defense-v1';
+export const KEY = 'gecko-slot-defense-v1';
 const VERSION = 2; // 2 = 새 경험치 공식 + 둥지 지갑(모프 코인 → 둥지 슈퍼푸드)
 
 // 레벨 l에서 다음 레벨까지 필요한 경험치: base + l × perLevel + l² × perLevelSq (반올림, 기획서 10.11)
@@ -119,8 +119,15 @@ export function addExp (n)
     if (SV.lv >= L.max) SV.exp = 0;
 }
 
+// 저장 코드로 불러오기·되돌리기를 한 직후(새로 시작하기 바로 전)에는 저장을 막는다.
+// 안 막으면 페이지를 떠날 때 저장(일일 시계 등)이 방금 넣은 진행도를 지금 화면의 옛 기록으로 덮어쓴다 (saveTransfer.js)
+let frozen = false;
+
+export function freezeSave () { frozen = true; }
+
 export function saveSV ()
 {
+    if (frozen) return;
     try { localStorage.setItem(KEY, JSON.stringify(SV)); }
     catch (e) { /* 저장 못 해도 게임은 계속 */ }
 }

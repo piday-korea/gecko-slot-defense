@@ -6,6 +6,8 @@ import { FONT, FONT_BIG } from '../fonts';
 import { heroKey, HERO_FRAME } from '../art/morphArt';
 import { PROMO, linkButtons } from './promo';
 import { autoOpenBanners, isBannerOpen } from '../bannerPopup';
+import { openExport, openImport, isSavePopupOpen, closeSavePopup } from '../savePopup';
+import { takeTransferDone } from '../saveTransfer';
 
 // 제목 화면: 아무 곳이나 탭(또는 클릭)하면 둥지로 넘어간다.
 // 단, 한 판도 안 해 본 첫 실행은 바로 숲 1판(맛보기)으로 들어가고, 그 판이 끝나면 둥지로 간다(기획서 10.1).
@@ -14,6 +16,8 @@ import { autoOpenBanners, isBannerOpen } from '../bannerPopup';
 // 버튼을 누르면 시작하지 않는다(버튼은 링크만 새 탭으로 연다).
 // 들어오면 홍보·광고 배너 팝업이 한 번 뜬다(bannerPopup.js). 팝업이 떠 있는 동안에는 시작하지 않는다.
 // 가운데: "크레 슬롯 디펜스" 글자 아래에 크레(노멀 성체) 도트 그림을 크게(숨쉬기 동작), 코르크 받침 위에.
+// 오른쪽 위: [저장 내보내기] [저장 불러오기] (다른 기기로 진행도 옮기기, savePopup.js). 판 밖인 이 화면에서만 연다.
+// 불러오기·되돌리기를 하면 게임이 새로 시작되고, 이 화면에서 결과를 알려 주는 불러오기 창이 다시 뜬다(그때는 배너 팝업을 띄우지 않음).
 // 뒤에는 흐린 슬롯 릴(title-reels)과 몰려오는 벌레 실루엣(art/uiArt.js, art/bugArt.js 그림).
 export class Title extends Scene
 {
@@ -82,7 +86,13 @@ export class Title extends Scene
         this.scale.on('resize', place);
         this.events.once('shutdown', () => this.scale.off('resize', place));
 
-        autoOpenBanners(this.game); // 배너 팝업 (오늘 하루 보지 않기를 했으면 안 뜸)
+        // 저장 옮기기 창은 화면을 떠날 때 입력칸까지 확실히 없앤다
+        this.events.once('shutdown', closeSavePopup);
+
+        const done = takeTransferDone(); // 방금 저장을 불러오거나 되돌려서 새로 시작했는지
+
+        if (done) openImport(done);
+        else autoOpenBanners(this.game); // 배너 팝업 (오늘 하루 보지 않기를 했으면 안 뜸)
 
         this.tweens.add({ targets: hint, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });
 
@@ -91,14 +101,14 @@ export class Title extends Scene
         let started = false;
 
         this.input.on('pointerup', (pointer, over) => {
-            if (started || over.length || isBannerOpen()) return;
+            if (started || over.length || isBannerOpen() || isSavePopupOpen()) return;
             started = true;
             if (pointer.wasTouch) tryFullscreen(this);
             this.scene.start(SV.runs > 0 ? 'Nest' : 'Game');
         });
     }
 
-    // 아래쪽 가운데: [블로그] [인스타그램], 그 밑에 개발자 글씨 (배너 그림은 팝업으로 옮김)
+    // 아래쪽 가운데: [블로그] [인스타그램], 그 밑에 개발자 글씨 (배너 그림은 팝업으로 옮김) + 오른쪽 위 저장 옮기기 버튼
     drawPromo (width, height)
     {
         clearLayer(this.ui);
@@ -108,6 +118,14 @@ export class Title extends Scene
         const by = height - 34 - BH;
 
         linkButtons(this, this.ui, Math.round((width - BW) / 2), by, BW, BH, { size: 17 });
+
+        // 오른쪽 위: 저장 옮기기 (손가락으로 누르기 쉬운 크기)
+        const SW = 196;
+        const SH = 60;
+        const sx = width - 16 - SW * 2 - 10;
+
+        this.button(sx, 16, SW, SH, '저장 내보내기', () => openExport(), { size: 19, up: true });
+        this.button(sx + SW + 10, 16, SW, SH, '저장 불러오기', () => openImport(), { size: 19, up: true });
     }
 }
 
