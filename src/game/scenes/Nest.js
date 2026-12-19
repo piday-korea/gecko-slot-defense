@@ -214,6 +214,8 @@ export class Nest extends Scene
         const goY = rowY - GO_LIFT;
 
         this.goY = goY;
+        // 알림(토스트) 자리: 아래 버튼 줄 바로 위, 버튼 줄 가운데 (크레 판 위쪽의 경험치 막대·교감 줄을 가리지 않게)
+        this.toastAt = { x: (PAD + goX - 8) / 2, bottom: rowY - 10, maxW: goX - 8 - PAD - 24 };
 
         // 위 바: "둥지" + 작은 [도감] [설명서] ··· 지갑
         const TH = this.topH;
@@ -1128,20 +1130,39 @@ export class Nest extends Scene
         if (by + bh + 16 > m.y + mh) this.fitModal(m, by + bh + 16 - m.y);
     }
 
-    // ---------- 알림 (화면 가운데에 잠깐 떴다 사라짐) ----------
+    // ---------- 알림 (아래 버튼 줄 바로 위에 잠깐 떴다 사라짐) ----------
+    // 예전에는 화면 가운데(높이 45%)라서 크레 판의 경험치 막대·교감 줄을 덮었다 → 버튼 줄 위로 옮김.
+    // 바탕 상자는 글자 크기에 맞춰 따로 그린다(글이 길면 줄을 바꾸고, 상자는 가장 긴 줄 폭 + 여백)
     buildToast ()
     {
-        this.toastText = this.text(this.toastLayer, 0, 0, '', 26, C.amb, { big: true, align: 'center' }).setOrigin(0.5).setAlpha(0);
-        this.toastText.setBackgroundColor('#0b0705').setPadding(24, 14, 24, 14);
+        this.toastBox = this.add.graphics();
+        this.toastText = this.text(this.toastLayer, 0, 0, '', 26, C.amb, { big: true, align: 'center' }).setOrigin(0.5);
+        this.toastLayer.addAt(this.toastBox, 0);
+        this.toastBox.setAlpha(0);
+        this.toastText.setAlpha(0);
     }
 
     toast (str)
     {
         const t = this.toastText;
-        const y0 = sceneH(this) * 0.45;
+        const box = this.toastBox;
+        const at = this.toastAt || { x: this.L.W / 2, bottom: sceneH(this) * 0.6, maxW: this.L.W - 80 };
+        const PX = 24;
+        const PY = 14;
 
+        t.setWordWrapWidth(null);
         t.setText(str);
-        t.x = this.L.W / 2;
+        if (t.width > at.maxW - PX * 2) t.setWordWrapWidth(at.maxW - PX * 2, true);
+
+        const bw = Math.ceil(t.width) + PX * 2;
+        const bh = Math.ceil(t.height) + PY * 2;
+        const y0 = at.bottom - bh / 2;
+
+        box.clear();
+        box.fillStyle(0x0b0705, 0.94).fillRect(-bw / 2, -bh / 2, bw, bh);
+        box.lineStyle(3, 0x5c4632, 1).strokeRect(-bw / 2, -bh / 2, bw, bh);
+        t.x = at.x;
+        box.x = at.x;
         this.tweens.killTweensOf(t);
         this.tweens.addCounter({
             from: 0,
@@ -1150,9 +1171,12 @@ export class Nest extends Scene
             onUpdate: (tw) =>
             {
                 const p = tw.getValue();
+                const a = along(p, [ [ 0, 0 ], [ 0.1, 1 ], [ 0.8, 1 ], [ 1, 0 ] ]);
 
-                t.setAlpha(along(p, [ [ 0, 0 ], [ 0.1, 1 ], [ 0.8, 1 ], [ 1, 0 ] ]));
-                t.y = y0 - along(p, [ [ 0, 0 ], [ 0.1, 10 ], [ 1, 24 ] ]);
+                t.setAlpha(a);
+                box.setAlpha(a);
+                t.y = y0 - along(p, [ [ 0, 0 ], [ 0.1, 6 ], [ 1, 12 ] ]);
+                box.y = t.y;
             }
         });
     }
