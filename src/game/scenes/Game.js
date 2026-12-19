@@ -1473,7 +1473,7 @@ export class Game extends Scene
 
         if (!free)
         {
-            const cost = spinCost(S.spins, S.wave);
+            const cost = spinCost(S.spins, S.wave, S.forest ? S.forest.spinDisc : 0);
 
             if (S.gold >= cost) S.gold -= cost;
             else if (!SLOT.testFreeSpin)
@@ -1714,7 +1714,7 @@ export class Game extends Scene
 
         if (A.done >= A.n) { this.stopAutoSpin(`${A.n}회 다 돌렸어요`); return; }
 
-        if (S.gold < spinCost(S.spins, S.wave) && !SLOT.testFreeSpin) { this.stopAutoSpin('골드가 모자라요'); return; }
+        if (S.gold < spinCost(S.spins, S.wave, S.forest ? S.forest.spinDisc : 0) && !SLOT.testFreeSpin) { this.stopAutoSpin('골드가 모자라요'); return; }
 
         A.done++;
         this.showAutoSpin();
@@ -1764,16 +1764,19 @@ export class Game extends Scene
     refreshHud ()
     {
         const S = this.S;
-        const cost = spinCost(S.spins, S.wave);
+        const cost = spinCost(S.spins, S.wave, S.forest ? S.forest.spinDisc : 0);
         const canPay = S.gold >= cost || SLOT.testFreeSpin;
 
         // 가격이 오르는 이유를 짧게: 가격 = 기본 + 돌린 횟수 몫 + 웨이브 몫 (slot.json spinCost)
         const SC = SLOT.spinCost;
         const bySpin = Math.floor(S.spins / SC.addEvery) * SC.add;
+        const full = spinCost(S.spins, S.wave); // 숲 할인(아잔틱) 전 가격
+        const disc = full - cost;
+        const dTxt = disc > 0 ? (SMALL ? ` - ${disc}` : ` - 숲 할인 ${disc}`) : '';
         // 폰은 글씨가 커서 같은 뜻을 짧게 (캐비닛 폭 안에 두 줄)
         const note = SMALL
-            ? `가격 ${cost} = 기본 ${SC.base} + ${bySpin} + ${cost - SC.base - bySpin}\n${SC.addEvery}번마다 +${SC.add} · 웨이브마다 +${SC.perWave || 0}`
-            : `가격 ${cost} = 기본 ${SC.base} + 돌린 횟수 ${bySpin} + 웨이브 ${cost - SC.base - bySpin}\n${SC.addEvery}번 돌릴 때마다 +${SC.add}, 웨이브마다 +${SC.perWave || 0} (상한 없음)`;
+            ? `가격 ${cost} = 기본 ${SC.base} + ${bySpin} + ${full - SC.base - bySpin}${dTxt}\n${SC.addEvery}번마다 +${SC.add} · 웨이브마다 +${SC.perWave || 0}`
+            : `가격 ${cost} = 기본 ${SC.base} + 돌린 횟수 ${bySpin} + 웨이브 ${full - SC.base - bySpin}${dTxt}\n${SC.addEvery}번 돌릴 때마다 +${SC.add}, 웨이브마다 +${SC.perWave || 0} (상한 없음)`;
 
         if (this.costNote.text !== note) this.costNote.setText(note);
 
@@ -3492,7 +3495,7 @@ export class Game extends Scene
             ? `일일 보스 보상 · 버틴 웨이브 ${DR.map((x, i) => `${i + 1}: ${x.gold}`).join(' / ')}`
             : parts.join(' + ') + (n.mult !== 1 ? ` (×${n.mult})` : '');
 
-        line(`둥지 골드 +${n.gold}  → 보유 ${SV.nestGold}`, 15, C.amb, 22);
+        line(`둥지 골드 +${n.gold}${n.forestGold ? ` (숲 버프 +${n.forestGold})` : ''}  → 보유 ${SV.nestGold}`, 15, C.amb, 22);
         line(formula, 12, C.mut, 20, 16);
         const sfNote = n.daily ? `일일 보스 · 버틴 웨이브 ${DR.map((x, i) => `${i + 1}: ${x.sf}`).join(' / ')}` : `보스 ${NR.sfPerBoss}개씩${n.win ? ` + 승리 ${NR.sfWin}개` : ''}${en ? ` + 무한 ${en.sf}개` : ''}`;
 

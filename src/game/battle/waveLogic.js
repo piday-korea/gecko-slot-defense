@@ -24,6 +24,7 @@ function pick (w, R, r, budget = false)
 // o.stage = 스테이지 { id, hpMult, rampWaves } (없으면 숲), o.em = 무한 모드 추가 배수(없으면 1)
 // o.bossPool = 무한 모드에서 섞을 보스 { boss: [키…], bigBoss: [키…] } (없으면 그 스테이지 보스만)
 // o.rnd = 0~1 난수 함수(없으면 Math.random)
+// o.goldBugAdd = 황금 귀뚜라미 확률에 더할 값 (숲 버프 픽셀, 기획서 10.21)
 export function buildQueue (w, W, EN, o = {})
 {
     const rnd = o.rnd || Math.random;
@@ -66,7 +67,7 @@ export function buildQueue (w, W, EN, o = {})
 
     const gb = W.goldBug;
 
-    if (w >= gb.fromWave && rnd() < gb.chance) q.splice(Math.floor(q.length / 2), 0, gb.bug);
+    if (w >= gb.fromWave && rnd() < gb.chance + (o.goldBugAdd || 0)) q.splice(Math.floor(q.length / 2), 0, gb.bug);
     const q2 = q.map((t) => ({ t, m, mm: m }));
 
     if (boss)

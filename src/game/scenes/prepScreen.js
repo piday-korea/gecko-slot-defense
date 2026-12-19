@@ -8,6 +8,7 @@ import { C, fs, tapSize, isSmall } from './uiKit';
 import NEST from '../../data/nest.json';
 import { buffChipRow } from './feedScreen';
 import { feedOpen } from '../feed/feedLogic';
+import { forestOpen, activeDescs } from '../forest/forestLogic';
 
 // 출발 준비로 담은 것(prep = { 항목id: 더하는 양 })의 둥지 골드 합계
 export function prepCost (prep)
@@ -27,7 +28,20 @@ export function openPrep (scene, st, pick, opts)
     const chipH = Math.max(40, fs(scene, 14) + 14);
     const BUFF_H = feedOpen() ? chipH + 24 : 0; // 먹이 버프 줄 (먹이주기가 열렸을 때만)
     const top = small ? 30 + fs(scene, 26) + fs(scene, 14) + 22 : 96; // 제목·설명 아래
-    const MH = top + 4 + BUFF_H + items.length * (RH + 10) + 24 + bh + 24;
+    // 숲 버프 요약 (뉴칼레도니아가 열렸을 때만, 기획서 10.21). 줄바꿈된 높이를 먼저 잰다
+    const fDescs = activeDescs(true);
+    const fLine = forestOpen() ? `숲 버프  ${fDescs.length ? fDescs.join(' · ') : '없음 · 메이팅으로 부화한 크레가 숲에 살면 받아요'}` : null;
+    let FOREST_H = 0;
+
+    if (fLine)
+    {
+        const tmp = scene.add.container(0, 0);
+
+        FOREST_H = scene.text(tmp, 0, 0, fLine, 14, '#9be36b', { shadow: 0, wrap: MW - 64 }).height + 12;
+        tmp.destroy();
+    }
+
+    const MH = top + 4 + BUFF_H + FOREST_H + items.length * (RH + 10) + 24 + bh + 24;
     const BW = small ? [ 440, 280, 180 ] : [ 300, 220, 150 ]; // 아래 버튼 폭: 준비하고 출발 · 준비 없이 출발 · 뒤로
 
     if (scene.modal) { scene.modal.destroy(); scene.modal = null; } // 창만 갈아 끼움 (뒤 화면은 다시 그리지 않음)
@@ -49,9 +63,11 @@ export function openPrep (scene, st, pick, opts)
         buffChipRow(scene, c, lt.x + lt.width + 14, m.y + top, { h: chipH, maxW: MW - 64 - lt.width - 14, empty: '없음 · 둥지의 [먹이주기]에서 받을 수 있어요' });
     }
 
+    if (fLine) scene.text(c, m.x + 32, m.y + top + BUFF_H, fLine, 14, '#9be36b', { shadow: 0, wrap: MW - 64 });
+
     items.forEach((it, i) =>
     {
-        const y = m.y + top + 4 + BUFF_H + i * (RH + 10);
+        const y = m.y + top + 4 + BUFF_H + FOREST_H + i * (RH + 10);
         const on = !!pick[it.id];
         const g = scene.add.graphics();
 

@@ -1,0 +1,39 @@
+{
+  "_설명": "뉴칼레도니아 숲 · 모프별 서식 버프 (기획서 10.21). 버프 종류·단계 마릿수·수치는 모두 여기 한곳에 있다. 숫자만 바꾸면 게임이 그대로 따라간다.",
+
+  "_unlock": "둥지 [뉴칼레도니아] 버튼: 메이팅 알이 처음 부화하면(부화한 크레가 한 마리라도 생기면) 열린다. 잠긴 버튼 글자 = lockText. 처음 열릴 때 notice를 한 번 띄운다",
+  "unlock": { "lockText": "첫 해칭 시 해제", "notice": "뉴칼레도니아가 열렸어요!" },
+
+  "_tiers": "서식 마릿수(부화로 태어난 크레만, 겉모습 모프 기준, 헷은 안 셈, 슈퍼 카푸치노·슈퍼 세이블은 카푸치노·세이블로 셈) → 단계. 이 마릿수 이상이면 그 단계(1~4단계). 마지막 값을 넘어도 더 오르지 않는다",
+  "tiers": [1, 3, 5, 10],
+
+  "_buffs": "모프마다 버프 하나. effect = 게임에 주는 효과 종류, values = 1~4단계 수치, desc의 {v}는 수치 자리(pct면 ×100 해서 %로), short = 좁은 이름판(폰)에 쓰는 짧은 글. 효과 종류: exp 정산 크레 경험치 +비율 / startGold 판 시작 골드 +수 / killGold 벌레 처치 골드 +비율 / spinDisc 딜러 슬롯 스핀 가격 -비율(반올림, 최소 1) / skillCd 크레 스킬 대기시간 -비율(먹이 버프와 더하고 feed.json minSkillCd 한도) / goldBug 황금 귀뚜라미가 나올 확률 +값(waves.json goldBug.chance에 더함) / eggChance 알 보너스 확률 ×(1+값): 알 심볼 비중에 ×(1+값×eggWeightPerChance)를 곱해 맞춤 / dealerAtk 딜러 공격력 ×(1+값) / dealerSpd 딜러 공격 속도 ×(1+값) / bossDmg 보스에게 주는 피해 ×(1+값) / feedBoost 먹이주기 버프 효과 ×(1+값)(feedBoostEffects만) / nestHp 둥지 체력 +수 / nestGold 정산 둥지 골드 ×(1+값) / dailyDmg 일일 보스 사냥에서 주는 모든 피해 ×(1+값)",
+  "buffs": {
+    "normal":        { "effect": "exp",       "name": "크레 경험치",    "pct": true,  "values": [0.02, 0.04, 0.06, 0.08], "desc": "크레 경험치 +{v}%", "short": "경험치 +{v}%" },
+    "lilly":         { "effect": "startGold", "name": "시작 골드",      "pct": false, "values": [2, 4, 6, 8],              "desc": "판 시작 골드 +{v}", "short": "시작 골드 +{v}" },
+    "pied":          { "effect": "killGold",  "name": "처치 골드",      "pct": true,  "values": [0.02, 0.04, 0.06, 0.08], "desc": "벌레 처치 골드 +{v}%", "short": "처치 골드 +{v}%" },
+    "axanthic":      { "effect": "spinDisc",  "name": "슬롯 할인",      "pct": true,  "values": [0.02, 0.04, 0.06, 0.08], "desc": "딜러 슬롯 가격 -{v}%", "short": "슬롯 -{v}%" },
+    "choco":         { "effect": "skillCd",   "name": "스킬 대기 감소", "pct": true,  "values": [0.02, 0.04, 0.06, 0.08], "desc": "크레 스킬 대기시간 -{v}%", "short": "스킬 대기 -{v}%" },
+    "pixel":         { "effect": "goldBug",   "name": "슈퍼푸드 확률",  "pct": true,  "values": [0.005, 0.01, 0.015, 0.02], "desc": "황금 귀뚜라미 확률 +{v}%p", "short": "황금 귀뚜라미 +{v}%p" },
+    "albino":        { "effect": "eggChance", "name": "알 보너스 확률", "pct": true,  "values": [0.02, 0.04, 0.06, 0.08], "desc": "알 보너스 확률 +{v}%", "short": "알 보너스 +{v}%" },
+    "superdal":      { "effect": "dealerAtk", "name": "딜러 공격력",    "pct": true,  "values": [0.02, 0.04, 0.06, 0.08], "desc": "딜러 공격력 +{v}%", "short": "딜러 공격 +{v}%" },
+    "cappuccino":    { "effect": "dealerSpd", "name": "딜러 공속",      "pct": true,  "values": [0.02, 0.04, 0.06, 0.08], "desc": "딜러 공격 속도 +{v}%", "short": "딜러 공속 +{v}%" },
+    "sable":         { "effect": "bossDmg",   "name": "보스 피해",      "pct": true,  "values": [0.02, 0.04, 0.06, 0.08], "desc": "보스에게 주는 피해 +{v}%", "short": "보스 피해 +{v}%" },
+    "frappuccino":   { "effect": "feedBoost", "name": "먹이 효과",      "pct": true,  "values": [0.02, 0.04, 0.06, 0.08], "desc": "먹이주기 버프 효과 +{v}%", "short": "먹이 효과 +{v}%" },
+    "lillysable":    { "effect": "nestHp",    "name": "둥지 체력",      "pct": false, "values": [2, 4, 6, 8],              "desc": "둥지 체력 +{v}", "short": "둥지 체력 +{v}" },
+    "lillyaxanthic": { "effect": "nestGold",  "name": "판 끝 보상",     "pct": true,  "values": [0.02, 0.04, 0.06, 0.08], "desc": "정산 둥지 골드 +{v}%", "short": "둥지 골드 +{v}%" },
+    "lillychoco":    { "effect": "dailyDmg",  "name": "일일 보스 피해", "pct": true,  "values": [0.02, 0.04, 0.06, 0.08], "desc": "일일 보스 사냥 피해 +{v}%", "short": "일일 보스 +{v}%" }
+  },
+
+  "_eggWeightPerChance": "알 보너스 확률을 +x 올리려면 알 심볼 비중을 ×(1 + x × 이 값)으로. 40만 번 시험에서 비중 ×1.04 → 알 보너스(알 3개 이상) 약 3.65% → 3.95%(×1.08)",
+  "eggWeightPerChance": 0.5,
+
+  "_feedBoostEffects": "프라푸치노 버프가 키우는 먹이주기 버프 효과(feed.json effect). 개수 버프(freeCard·star2·freeSpins)는 키우지 않는다. 시작 골드·둥지 체력은 반올림",
+  "feedBoostEffects": ["heroAtk", "skillCd", "dealerSpd", "expBonus", "startGold", "nestHp"],
+
+  "_view": "숲 화면: 나무마다 그리는 크레 최대 수(가장 최근에 부화한 순서), 크레가 움직이는 간격(초, 이 사이 무작위)",
+  "view": { "maxCresPerTree": 3, "moveEvery": [3, 8] },
+
+  "_test": "개발 화면 ?test=forest: 모프마다 이 마릿수를 차례로 돌려 가며 부화한 크레로 넣는다(성장 단계 섞음). &n=100 이면 보관함이 100마리가 될 때까지 채운다(느려지는지 확인)",
+  "test": { "counts": [0, 1, 3, 5, 10] }
+}
