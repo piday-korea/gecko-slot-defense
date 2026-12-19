@@ -9,8 +9,10 @@ import { stageById } from '../battle/stageLogic';
 import WAVES from '../../data/waves.json';
 import {
     DAILY, missionsOpen, bossOpen, missions, missionText, claimMission,
-    bossLeft, todayBoss, offlinePending, claimOffline
+    bossLeft, bossToday, addBossTry, todayBoss, offlinePending, claimOffline
 } from '../daily/dailyLogic';
+import { showRewarded } from '../../ads/adService';
+import { PLACES, adLeft, leftTag, SOLD_OUT } from '../../ads/adLimits';
 
 const MW0 = 1180; // 창 크기 (큰 화면)
 const MH0 = 640;
@@ -226,7 +228,7 @@ function bossCard (scene, c, x, y, w, h, opts)
 
     if (side)
     {
-        const lt = scene.text(c, tRight + 24 + sideW / 2, rTop, `오늘 남은 도전 ${left} / ${BD.perDay}`, 15, left ? C.amb : '#8a7a66', { shadow: 0, align: 'center', wrap: sideW }).setOrigin(0.5, 0);
+        const lt = scene.text(c, tRight + 24 + sideW / 2, rTop, `오늘 남은 도전 ${left} / ${bossToday()}`, 15, left ? C.amb : '#8a7a66', { shadow: 0, align: 'center', wrap: sideW }).setOrigin(0.5, 0);
 
         bx = tRight + 24;
         by = below(lt, 8);
@@ -241,22 +243,45 @@ function bossCard (scene, c, x, y, w, h, opts)
 
         const lt = scene.text(c, x + 22, by + 10, `오늘 남은 도전`, 15, C.mut, { shadow: 0 });
 
-        scene.text(c, x + 22, Math.max(by + 34, below(lt, 2)), `${left} / ${BD.perDay}`, 30, left ? C.amb : '#8a7a66', { big: true });
+        scene.text(c, x + 22, Math.max(by + 34, below(lt, 2)), `${left} / ${bossToday()}`, 30, left ? C.amb : '#8a7a66', { big: true });
     }
 
     ry += 6;
     scene.text(c, x + 22, ry, `시작 골드 ${josa(BD.startGold, '으로')} 딜러를 빠르게 깔고 싸워요. 크레 경험치는 보통 판처럼 받아요. 먹이 버프·출발 준비는 쓰지 않고 다음 보통 판에 남아요.`, 13, C.mut, { shadow: 0, wrap: w - 44 });
 
-    const b = scene.button(bx, by, bw, BH, left ? '도전!' : '내일 다시', () =>
+    if (left)
+    {
+        scene.button(bx, by, bw, BH, '도전!', () =>
+        {
+            initSound(scene);
+            // 여기서는 남은 횟수만 본다. 횟수는 첫 웨이브가 실제로 시작될 때 쓴다(battle.js commitRun)
+            if (!bossOpen() || bossLeft() <= 0) { sfx.no(); return; }
+            scene.closeModal();
+            if (opts.onBoss) opts.onBoss(boss);
+        }, { parent: c, size: 26, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] });
+
+        return;
+    }
+
+    // 횟수를 다 썼으면: [광고 보고 +1] (기획서 10.23, 하루 1회). 광고도 다 봤으면 흐린 "오늘은 다 봤어요"
+    const AP = PLACES.dailyBoss;
+    const canAd = adLeft('dailyBoss') > 0;
+    const label = canAd ? `광고 보고 +${AP.tries}\n${leftTag('dailyBoss')}` : SOLD_OUT;
+    let size = 18;
+
+    while (size > 12 && Math.max(...label.split('\n').map((l) => scene.textW(l, size))) > bw - 16) size--;
+    const b = scene.button(bx, by, bw, BH, label, async () =>
     {
         initSound(scene);
-        // 여기서는 남은 횟수만 본다. 횟수는 첫 웨이브가 실제로 시작될 때 쓴다(battle.js commitRun)
-        if (!bossOpen() || bossLeft() <= 0) { sfx.no(); return; }
-        scene.closeModal();
-        if (opts.onBoss) opts.onBoss(boss);
-    }, left ? { parent: c, size: 26, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] } : { parent: c, size: 18, color: '#8a7a66', bg: 0x241b14 });
+        const ok = await showRewarded('dailyBoss');
 
-    if (!left) b.setEnabled(false, `오늘 도전을 다 했어요 · 자정에 다시 ${BD.perDay}번`);
+        if (!ok || !scene.sys.isActive()) return;
+        addBossTry(AP.tries);
+        openDaily(scene, opts); // 남은 횟수·[도전!]으로 다시 그림
+        if (scene.toast) scene.toast(`일일 보스 도전 +${AP.tries}!`);
+    }, canAd ? { parent: c, size, color: '#3a1d00', bg: 0x9be36b, up: true } : { parent: c, size, color: '#8a7a66', bg: 0x241b14, up: true });
+
+    if (!canAd) b.setEnabled(false, `${SOLD_OUT} · 자정에 다시 ${BD.perDay}번`);
 }
 
 // ---------- 오프라인 보상 받기 창 ----------

@@ -35,6 +35,7 @@ const oldNeed = (l) => BATTLE.oldLevels.base + l * BATTLE.oldLevels.perLevel;
 //   nestCre = 지금 둥지 크레가 부화한 크레면 그 id(도감 크레면 null), nextCre = 다음 개체 번호, mateOpen = 메이팅이 열렸는지(한 번 열리면 계속)
 // 뉴칼레도니아 숲(기획서 10.21, forest/forestLogic.js): forestOpen = 숲이 열렸는지(메이팅 알 첫 부화, 한 번 열리면 계속), forestNoticed = "열렸어요" 알림을 보여 줬는지. 서식 마릿수는 저장하지 않고 cres에서 센다
 // 옷입히기·교감·이름(기획서 10.22, dress/dressLogic.js): dress = { own 가진 옷, wear 크레마다 옷차림, name 크레마다 이름, bond 크레마다 교감 }. 예전 저장에는 없어도 된다
+// 보상형 광고(기획서 10.23, src/ads/adLimits.js): ads = { day 한국 날짜, used { 자리: 오늘 본 횟수 }, total 누적 시청 수 }, settings = { adSound 광고 영상 소리 기본 켜기 }. daily.bossExtra = 광고로 늘린 오늘 일일 보스 도전 수. 예전 저장에는 없어도 된다
 // leftRun = 판 도중에 페이지를 떠났을 때 정산할 판 기록 (없으면 칸 자체가 없음, battle.js saveLeftRun·settleLeftRun). 예전 저장에는 없어도 된다
 export const SV = {
     lv: 1, exp: 0, runs: 0, best: 0, morph: MORPHS.startMorph, dex: {}, stamps: {}, bonus: 0, unlocked: false, seenDl: {}, seenBug: undefined, autoSkill: false,

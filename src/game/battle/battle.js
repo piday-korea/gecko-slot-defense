@@ -207,7 +207,8 @@ export class Battle
         this.S = {
             gold: (daily ? DAILY.boss.startGold : SLOT.startGold + (prep.gold || 0) + B.startGold) + F.startGold,
             sf: BATTLE.startSuperfood + (prep.sf || 0) + US.startSf, nest: BATTLE.nestHp + (prep.nest || 0) + B.nestHp + F.nestHp,
-            buff: B, forest: F, goldFrac: 0, // forest = 숲 버프 합계, goldFrac = 처치 골드 숲 버프의 소수점 모음(1이 되면 골드로) buffIds: buffs.slice(), freeCards: B.freeCard,
+            buff: B, buffIds: buffs.slice(), freeCards: B.freeCard,
+            forest: F, goldFrac: 0, // forest = 숲 버프 합계, goldFrac = 처치 골드 숲 버프의 소수점 모음(1이 되면 골드로)
             barrier: 0, wave: 0, active: false,
             queue: [], spawnT: 0, breakT: -1, en: [], dl: [], sk: [], pr: [], kills: 0, bossKills: 0, food: 0,
             speed: old ? old.speed : BATTLE.speeds[0], paused: false, over: false, frog: false, pending: null, sel: null,
@@ -222,8 +223,12 @@ export class Battle
             dragon: null, dragonUsed: false, // 하늘의 용 { pow 초당 세기, cd 다음 브레스까지, hold 합체 연출 중(브레스 멈춤) }, 이번 판에 합체했는지(한 판 1회)
             wavesDone: 0, // 곤충을 다 막아 실제로 끝낸 웨이브 수 (일일 보스 보상은 이것으로 정함)
             // 판을 "쓴 것"으로 확정했는지 (첫 웨이브 시작 또는 판 끝). 그 전에는 먹이 버프·출발 준비 둥지 골드·일일 보스 횟수를 아직 쓰지 않은 상태
-            committed: false, prepCost: 0 // prepCost = 출발 준비로 낼 둥지 골드 (Game.startRun이 채움)
+            committed: false, prepCost: 0, // prepCost = 출발 준비로 낼 둥지 골드 (Game.startRun이 채움)
+            // 광고 부활(기획서 10.23): downed = 둥지가 무너져 "부활할까요?"를 묻는 중(전투 멈춤), revives = 이번 판에 부활한 수
+            downed: false, revives: 0
         };
+
+        this.S.nestStart = this.S.nest; // 판을 시작할 때 둥지 체력 (부활 체력의 기준)
 
         // 먹이 버프: 판 시작 때 랜덤 ★2 딜러를 빈 칸에 놓는다
         for (let i = 0; i < B.star2; i++) this.placeBuffDealer();
@@ -715,6 +720,8 @@ export class Battle
     {
         const S = this.S;
 
+        if (S.downed) return; // 둥지가 무너져 부활을 묻는 중 (광고 부활, 기획서 10.23)
+
         S.t += dt;
         this.SY = this.synergy();
         const SY = this.SY;
@@ -838,6 +845,14 @@ export class Battle
             if (S.nest <= 0)
             {
                 S.nest = 0;
+
+                // 광고 부활을 물어볼 수 있으면(일일 보스 아님 · 이번 판에 아직 · Game.js가 정함) 멈추고 묻는다. 아니면 바로 정산
+                if (this.h.downed && this.h.downed())
+                {
+                    S.downed = true;
+
+                    return;
+                }
 
                 return this.endRun(false);
             }
@@ -1613,6 +1628,37 @@ export class Battle
     }
 
     // ---------- 판 끝 ----------
+    // 광고 부활 (기획서 10.23): 둥지 체력 = 판을 시작할 때 체력 × ratio, 잡몹은 모두 사라지고(처치 보상·도감 없음),
+    // 보스는 체력 그대로 오른쪽 입구 끝으로 밀려난다. 아직 안 나온 적·웨이브·골드·딜러·스킬·하늘의 용은 그대로
+    revive (ratio)
+    {
+        const S = this.S;
+
+        if (!S || S.over || !S.downed) return false;
+        S.downed = false;
+        S.revives++;
+        S.nest = Math.max(1, Math.round(S.nestStart * ratio));
+        S.chewT = 0;
+
+        for (const e of S.en)
+        {
+            if (e.dead) continue;
+            if (e.boss)
+            {
+                e.x = SPAWNX - e.w / 2;
+                e.air = 0;
+                e.chargeT = 0;
+                e.grabT = 0;
+                e.grabBy = null;
+            }
+            else e.dead = 1;
+        }
+
+        S.en = S.en.filter((e) => !e.dead);
+
+        return true;
+    }
+
     endRun (win)
     {
         const S = this.S;

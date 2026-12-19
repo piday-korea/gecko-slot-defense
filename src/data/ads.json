@@ -1,0 +1,22 @@
+{
+  "_설명": "보상형 광고 (기획서 10.23). 하루 횟수·보상 수치·단축 시간을 모두 여기서 고친다. 광고는 src/ads/adService.js 한곳에서만 띄운다. 지금(웹)은 만든 사람의 홍보 영상을 보여 주고, 나중에 안드로이드 앱에서는 AdMob 보상형 광고로 바꾼다. 현금·상품권으로 바꾸는 보상은 없다(기획서 9장).",
+
+  "_reset": "하루 횟수는 한국 시간 자정에 초기화한다. tzOffsetHours = 한국 시간이 세계 표준시(UTC)보다 몇 시간 빠른지(9). 기기 시계 시간대와 상관없이 이 시간대로 날짜를 센다",
+  "reset": { "tzOffsetHours": 9 },
+
+  "_video": "웹에서 보여 줄 영상(public 폴더 기준 경로). loadTimeoutSeconds초 안에 재생이 안 되면(파일 없음·네트워크 문제) fallbackSeconds초 대기 화면으로 대신하고 보상은 준다. instagram = 다 본 뒤 [인스타 보러 가기] 주소(새 창)",
+  "video": {
+    "src": "ads/promo-01.mp4",
+    "loadTimeoutSeconds": 6,
+    "fallbackSeconds": 3,
+    "instagram": "https://www.instagram.com/pi_day_cre/"
+  },
+
+  "_places": "광고 자리 4곳. perDay = 하루 횟수(한국 시간 자정에 초기화), perRun = 한 판에 몇 번. double.mult = 정산 둥지 골드·둥지 슈퍼푸드 배수(2 = 한 번 더 받음, 경험치는 그대로). revive.nestRatio = 부활할 때 둥지 체력(판을 시작할 때 둥지 체력 × 이 값), revive.bannerSeconds = '부활!' 글자를 보여 주는 시간. dailyBoss.tries = 늘려 주는 일일 보스 도전 수. egg.cutHours = 알 하나의 남은 부화 시간을 줄이는 시간",
+  "places": {
+    "double": { "name": "판 끝 보상 2배", "perDay": 5, "perRun": 1, "mult": 2 },
+    "revive": { "name": "패배 시 부활", "perDay": 5, "perRun": 1, "nestRatio": 0.5, "bannerSeconds": 3 },
+    "dailyBoss": { "name": "일일 보스 도전 +1", "perDay": 1, "tries": 1 },
+    "egg": { "name": "알 부화 시간 단축", "perDay": 3, "cutHours": 3 }
+  }
+}

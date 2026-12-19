@@ -28,6 +28,7 @@ import { fs, isSmall, sceneH, tapSize, scrollView } from './uiKit';
 import { reelWeights } from '../slot/slotLogic';
 import { FOREST, forestTotals, eggWeightMult } from '../forest/forestLogic';
 import OUTFITS from '../../data/outfits.json';
+import ADS from '../../data/ads.json';
 import { slotLv, summonTable, skillOpts, skillUnlockLv, speciesUnlockLv, GOLD_LEVELS, RAINBOW_LEVELS } from '../slot/upgradeLogic';
 
 const INK = '#f7eddb';
@@ -41,7 +42,7 @@ const MW0 = 1180; // 창 크기 (큰 화면). 작은 화면(폰)은 화면만큼
 const MH0 = 700;
 const TOP_Y = 112; // 탭 아래 내용이 시작하는 곳 (창 위에서부터)
 
-const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST, collection: COLLECTION, feed: FEED, enemies: ENEMIES, stages: STAGES, daily: DAILY, egg: EGG, mating: MATING, forest: FOREST, outfits: OUTFITS };
+const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST, collection: COLLECTION, feed: FEED, enemies: ENEMIES, stages: STAGES, daily: DAILY, egg: EGG, mating: MATING, forest: FOREST, outfits: OUTFITS, ads: ADS };
 
 // 소수 둘째 자리까지, 끝의 0은 지움 (0.15 → 15, 0.003 → 0.3)
 const tidy = (v) => String(+v.toFixed(2));
@@ -221,8 +222,10 @@ export function openManual (scene, st = {})
     }
 
     // 내용: 작은 화면은 끌어서 보는 칸 안에 (오른쪽 스크롤 막대 자리 16은 비움)
-    const sv = small ? scrollView(scene, c, m.x + 12, top - 6, MW - 24, m.y + MH - 18 - (top - 6)) : null;
-    const ctx = { scene, c: sv ? sv.c : c, x: m.x + 28, y: top, w: MW - 56 - (small ? 16 : 0), h: MH - TOP_Y - 30, was, tab, sub: st.sub || 0, small };
+    // 일일·꾸미기 탭은 칸이 4개(2×2)보다 많으면(옷입히기·광고) 큰 화면에서도 끌어서 본다
+    const scroll = small || (tab === 9 && MANUAL.daily.sections.length > 4);
+    const sv = scroll ? scrollView(scene, c, m.x + 12, top - 6, MW - 24, m.y + MH - 18 - (top - 6)) : null;
+    const ctx = { scene, c: sv ? sv.c : c, x: m.x + 28, y: top, w: MW - 56 - (scroll ? 16 : 0), h: MH - TOP_Y - 30, was, tab, sub: st.sub || 0, small };
 
     [ basicTab, symbolTab, linesTab, synergyTab, skillsTab, growthTab, oddsTab, feedTab, bugTab, dailyTab ][tab](ctx);
     if (sv) sv.done(sv.bottom() + 16);
@@ -938,6 +941,7 @@ function bugTab ({ scene, c, x, y, w, small })
 
 // ---------- 일일·꾸미기 (기획서 10.8, 10.2-1) ----------
 // 네 칸(2×2): 일일 미션 · 일일 보스 사냥 · 오프라인 보상 · 둥지 꾸미기. 숫자는 daily.json
+// 칸이 더 있으면(옷입히기 10.22 · 광고 10.23) 큰 화면도 작은 화면처럼 글 높이만큼 쌓고 끌어서 본다
 function dailyTab ({ scene, c, x, y, w, small })
 {
     const T = MANUAL.daily;
@@ -947,8 +951,8 @@ function dailyTab ({ scene, c, x, y, w, small })
     const cw = Math.floor((w - GAP) / 2);
     const ch = Math.floor((MH0 - TOP_Y - 30 - (top - y) - 4 - GAP) / 2);
 
-    // 작은 화면: 2칸씩, 줄 높이는 글 높이만큼 (끌어서 봄)
-    if (small)
+    // 작은 화면, 또는 칸이 4개보다 많을 때: 2칸씩, 줄 높이는 글 높이만큼 (끌어서 봄)
+    if (small || T.sections.length > 4)
     {
         grid(scene, c, x, top, w, T.sections.length, 2, GAP, 100, (i, bx, by, cw2) =>
         {

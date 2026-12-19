@@ -36,6 +36,7 @@ import { ensureHeartTex } from '../art/outfitArt';
 import { openDress } from './dressScreen';
 import { openPhoto } from './photoCard';
 import { openNamePopup, closeNamePopup } from '../namePopup';
+import { closeAd } from '../../ads/adService';
 import { BOND, BOND_MAX, bondLv, todayCount, bondToNext, pet, reactions, claimAchievements, customName, setName, OUTFITS } from '../dress/dressLogic';
 import { DAILY, DECO, refreshDay, dailyOpen, missionsOpen, bossOpen, bossLeft, claimableCount, hasDailyAlert, decoOpen, decoOwned, decoOn, offlinePending } from '../daily/dailyLogic';
 
@@ -127,6 +128,7 @@ export class Nest extends Scene
         this.scale.on('resize', onResize);
         this.events.once('shutdown', () => this.scale.off('resize', onResize));
         this.events.once('shutdown', closeNamePopup); // 이름 입력칸(HTML)은 화면이 바뀌면 꼭 없앤다
+        this.events.once('shutdown', closeAd); // 광고 영상(HTML video)도 화면이 바뀌면 멈추고 없앤다 (기획서 10.23)
         this.time.delayedCall(700, () => this.checkOutfitAchieve());
         this.input.on('pointerdown', () => initSound(this));
 
