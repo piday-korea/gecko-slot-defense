@@ -49,6 +49,15 @@ export function anyRoll (rng = Math.random)
     return { spins: +s[Math.floor(rng() * s.length)], mult: +m[Math.floor(rng() * m.length)] };
 }
 
+// 마지막 스핀 보장(#46, egg.json lastSpinPity): 이 알 보너스 E의 다음 무료 스핀이 마지막인데 지금까지 모두 꽝(딜러·골드 0)이면 true.
+// left = 이번 스핀을 빼고 남은 무료 스핀 수
+export function lastSpinPity (E, left)
+{
+    const P = EGG.lastSpinPity;
+
+    return !!(P && E && P.morphs.includes(E.morph) && left <= 0 && !E.gold && !E.dealers);
+}
+
 // 무료 스핀 중 알이 또 떴을 때 더하는 횟수
 export const retriggerSpins = (base) => Math.ceil(base / EGG.retriggerDiv);
 
