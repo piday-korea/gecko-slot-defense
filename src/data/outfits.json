@@ -1,0 +1,71 @@
+{
+  "_설명": "둥지 크레 옷입히기 · 쓰다듬기(교감) · 이름 · 사진 카드 (기획서 10.22). 옷은 능력치가 전혀 없는 순수 꾸미기. 그림은 tools/hero-art/outfitPaint.mjs(코드로 찍은 픽셀)가 옷 id로 그린다.",
+  "_slots": "옷 부위 4개 (그리는 순서는 등 → 목 → 얼굴 → 머리). 부위마다 한 벌만 입는다",
+  "slots": [
+    { "id": "head", "name": "머리" },
+    { "id": "face", "name": "얼굴" },
+    { "id": "neck", "name": "목" },
+    { "id": "back", "name": "등" }
+  ],
+  "_confirmFrom": "옷 가격(둥지 골드)이 이 값 이상이면 [사기]를 누를 때 확인 창을 띄운다",
+  "confirmFrom": 700,
+  "_items": "how = 얻는 방법: shop 둥지 상점(cost 둥지 골드) · achieve 업적(achieve = 아래 achieve의 id) · bond 교감 단계 보상(bondLv) · ad 광고 보상(나중에 붙일 자리, 지금은 쓰는 옷 없음). 산 옷·받은 옷은 모든 크레가 같이 쓴다",
+  "items": [
+    { "id": "banana", "name": "바나나 머리핀", "slot": "head", "how": "shop", "cost": 300, "desc": "크레가 좋아하는 바나나 맛 퓨레 생각이 나요" },
+    { "id": "ribbon", "name": "빨간 리본", "slot": "head", "how": "shop", "cost": 300, "desc": "머리 뒤에 콕 단 빨간 리본" },
+    { "id": "cricketHat", "name": "귀뚜라미 모자", "slot": "head", "how": "shop", "cost": 500, "desc": "더듬이가 달린 귀뚜라미 털모자" },
+    { "id": "hibiscus", "name": "히비스커스 화관", "slot": "head", "how": "shop", "cost": 700, "desc": "잎사귀 화관에 큰 꽃 한 송이" },
+    { "id": "eggHat", "name": "알껍데기 모자", "slot": "head", "how": "achieve", "achieve": "firstHatch", "desc": "처음 깨어난 아기의 알껍데기" },
+    { "id": "crown", "name": "작은 왕관", "slot": "head", "how": "achieve", "achieve": "dexFull", "desc": "모든 모프를 모은 크레 주인의 왕관" },
+    { "id": "roundGlasses", "name": "동그란 안경", "slot": "face", "how": "shop", "cost": 400, "desc": "똑똑해 보이는 갈색 테 안경" },
+    { "id": "heartShades", "name": "하트 선글라스", "slot": "face", "how": "shop", "cost": 700, "desc": "사랑에 빠진 분홍 하트 렌즈" },
+    { "id": "starShades", "name": "별 선글라스", "slot": "face", "how": "shop", "cost": 900, "desc": "반짝반짝 노란 별 선글라스" },
+    { "id": "goggles", "name": "사냥꾼 고글", "slot": "face", "how": "achieve", "achieve": "firstBoss", "desc": "첫 보스를 잡은 사냥꾼의 고글" },
+    { "id": "bowtie", "name": "나비넥타이", "slot": "neck", "how": "shop", "cost": 400, "desc": "남색 나비넥타이로 멋지게" },
+    { "id": "scarf", "name": "체크 스카프", "slot": "neck", "how": "shop", "cost": 500, "desc": "바람에 날리는 빨간 체크 스카프" },
+    { "id": "bell", "name": "금 방울", "slot": "neck", "how": "shop", "cost": 600, "desc": "딸랑딸랑 금색 방울 목걸이" },
+    { "id": "piNecklace", "name": "π 목걸이", "slot": "neck", "how": "shop", "cost": 1000, "desc": "3.14159… 금빛 파이 목걸이" },
+    { "id": "clover", "name": "클로버 목걸이", "slot": "neck", "how": "bond", "bondLv": 2, "desc": "교감 2단계가 된 크레에게 주는 행운" },
+    { "id": "backpack", "name": "작은 배낭", "slot": "back", "how": "shop", "cost": 600, "desc": "소풍 가는 파란 배낭" },
+    { "id": "leafCape", "name": "잎사귀 망토", "slot": "back", "how": "shop", "cost": 800, "desc": "뉴칼레도니아 숲의 커다란 잎" },
+    { "id": "cricketBag", "name": "귀뚜라미 가방", "slot": "back", "how": "bond", "bondLv": 3, "desc": "교감 3단계 선물. 먹이는 아니에요" },
+    { "id": "dragonWings", "name": "용 날개 망토", "slot": "back", "how": "achieve", "achieve": "endless50", "desc": "무한 모드 50웨이브를 버틴 크레의 날개" },
+    { "id": "rainbowCape", "name": "무지개 망토", "slot": "back", "how": "bond", "bondLv": 5, "desc": "교감 5단계, 가장 친한 크레의 망토" }
+  ],
+  "_achieve": "업적 옷 조건. 이미 있는 저장 기록으로 판단해서 예전 저장도 이룬 업적은 바로 받는다. wave = 무한 모드 최고 웨이브(아무 스테이지)",
+  "achieve": {
+    "firstBoss": { "name": "첫 보스 처치" },
+    "firstHatch": { "name": "첫 해칭" },
+    "dexFull": { "name": "도감 완성" },
+    "endless50": { "name": "무한 모드 50웨이브", "wave": 50 }
+  },
+  "_bond": "교감(쓰다듬기). 크레마다 따로 센다. 한 번 누르거나 문지르면(rubPx만큼 끌면 한 번 더) perPet점, 하루(자정 기준) perDay번까지만 오른다. levels = 단계마다 필요한 누적 점수와 새 반응(blink 눈 감기 · wag 꼬리 살랑 · hop 폴짝 · nuzzle 고개 기울여 비비기 · sparkle 반짝 + 하트 더). minGapMs = 이보다 빨리 누르면 한 번으로 셈. spam = seconds초 안에 taps번 넘게 누르면 쉬고 싶어 하고 restSeconds초 동안 오르지 않음. goldCardLv = 사진 카드 금테가 생기는 단계",
+  "bond": {
+    "perPet": 1,
+    "perDay": 10,
+    "rubPx": 140,
+    "minGapMs": 350,
+    "levels": [
+      { "need": 0, "react": "blink" },
+      { "need": 10, "react": "wag" },
+      { "need": 30, "react": "hop" },
+      { "need": 60, "react": "nuzzle" },
+      { "need": 100, "react": "sparkle" }
+    ],
+    "spam": { "taps": 5, "seconds": 3, "restSeconds": 30 },
+    "goldCardLv": 5
+  },
+  "_name": "크레 이름 최대 글자 수 (한글 한 글자 = 1)",
+  "name": { "maxLen": 10 },
+  "_photo": "사진 카드: 정사각형 size×size PNG. backgrounds = 고를 수 있는 배경(forest 숲 · terra 사육장 · plain 단색 color)",
+  "photo": {
+    "size": 1080,
+    "backgrounds": [
+      { "id": "forest", "name": "숲" },
+      { "id": "terra", "name": "사육장" },
+      { "id": "plain", "name": "단색", "color": "#F3E3C3" }
+    ],
+    "footer": "크레 슬롯 디펜스 · @pi_day_cre",
+    "fileName": "cre-card"
+  }
+}

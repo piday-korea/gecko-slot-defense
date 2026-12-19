@@ -19,7 +19,12 @@ const POSES = {
     idle0: {},
     idle1: { breath: 1, hy: 0.6 },
     atk0: { bx: -1.2, by: -1.1, hx: -1.6, hy: -1.6, tailDrop: 0.6 },
-    atk1: { bx: 2.2, by: 0.9, hx: 4.4, hy: 1.6, fl: [ 3.4, 2.6 ], bl2: [ -1.4, 0 ], mouth: 1 }
+    atk1: { bx: 2.2, by: 0.9, hx: 4.4, hy: 1.6, fl: [ 3.4, 2.6 ], bl2: [ -1.4, 0 ], mouth: 1 },
+    // 둥지 쓰다듬기 반응(기획서 10.22): 눈 감기(대기0 모양, 눈만 paint.mjs가 감은 눈으로) · 꼬리 살랑(꼬리 끝을 올렸다 내림)
+    // 시트(FRAMES)에는 넣지 않아서 npm run art:hero 결과는 그대로다
+    blink: {},
+    wag0: { tailDrop: -1.6 },
+    wag1: { tailDrop: 1.0 }
 };
 
 // 부위 번호
@@ -244,5 +249,8 @@ export function rasterize (stageIndex, frame, opt = {})
         head: [ Math.round(X(hx)), Math.round(Y(hy)) ]
     };
 
-    return { part, at, eye: { x: ex, y: ey, cx: eye.cx, cy: eye.cy, rx: eye.rx, ry: eye.ry }, anchors, s, X, Y };
+    // 옷 자리(기획서 10.22, tools/hero-art/outfitPaint.mjs): 몸통·목·머리 타원을 그대로 넘긴다
+    const geo = { body, neck, head, hs };
+
+    return { part, at, eye: { x: ex, y: ey, cx: eye.cx, cy: eye.cy, rx: eye.rx, ry: eye.ry }, anchors, s, X, Y, geo };
 }

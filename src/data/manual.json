@@ -185,6 +185,15 @@
         "{daily.deco.items.0.name} {daily.deco.items.0.cost} · {daily.deco.items.1.name} {daily.deco.items.1.cost} · {daily.deco.items.2.name} {daily.deco.items.2.cost} · {daily.deco.items.3.name} {daily.deco.items.3.cost} · {daily.deco.items.4.name} {daily.deco.items.4.cost} (둥지 골드)",
         "한 번 사면 계속 남고, [켜기]/[끄기]로 둥지 화면에 보일지 골라요.",
         "겉모습만 바뀌고 능력치는 바뀌지 않아요."
+      ] },
+      { "title": "옷입히기 · 쓰다듬기 · 이름 · 사진", "rules": [
+        "둥지 크레 판 위 [옷장]에서 머리·얼굴·목·등 부위마다 한 벌씩 입혀요. 옷은 {outfits.items.length}가지, 능력치는 전혀 없는 순수 꾸미기예요.",
+        "대부분 [옷장]에서 둥지 골드로 사요(예: {outfits.items.0.name} {outfits.items.0.cost} · {outfits.items.13.name} {outfits.items.13.cost}). 몇 개는 업적(첫 보스 처치 · 첫 해칭 · 도감 완성 · 무한 모드 {outfits.achieve.endless50.wave}웨이브)이나 교감 단계 보상으로 받아요. 산 옷은 모든 크레가 같이 입고, 옷차림은 크레마다 따로 기억해요(둥지 크레를 바꾸면 그 크레 옷차림으로).",
+        "옷 입은 모습은 둥지, [내 크레] 목록, 뉴칼레도니아 숲에서 보이고, 전투에서는 머리 옷만 보여요.",
+        "쓰다듬기: 둥지 크레를 누르거나 문지르면 하트가 뜨고 눈을 감아요. 교감은 크레마다 따로, 하루 {outfits.bond.perDay}번까지만 올라요. 교감 단계(최대 {outfits.bond.levels.length}단계)가 오르면 꼬리 살랑 · 폴짝 · 고개 비비기 같은 새 반응이나 옷을 받아요.",
+        "너무 자주 누르면({outfits.bond.spam.seconds}초에 {outfits.bond.spam.taps}번 넘게) \"조금 쉬고 싶어 해요\" — 진짜 크레도 오래 만지면 스트레스를 받아요. {outfits.bond.spam.restSeconds}초 쉬게 해 주세요.",
+        "[이름]으로 크레마다 이름을 지어 줘요(최대 {outfits.name.maxLen}글자). 비워 두면 원래 이름(무늬+모프)으로 돌아가요.",
+        "[사진]은 둥지 크레를 옷 입은 모습으로 카드에 담아 {outfits.photo.size}×{outfits.photo.size} PNG로 저장해요. 배경은 숲 · 사육장 · 단색 중에서 골라요."
       ] }
     ]
   },

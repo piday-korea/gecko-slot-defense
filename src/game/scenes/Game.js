@@ -7,6 +7,9 @@ import { bugColor, bugFrameOffset } from '../art/bugArt';
 import { SV, saveSV, need, stageName, stageIndex, TEST } from '../save';
 import { ENDLESS, endlessBest } from '../battle/endlessLogic';
 import { HERO_FRAME, heroKey, heroIconKey, babyKey, fireKey, FIRE_PAD, ensureSkillTextures } from '../art/morphArt';
+import { ensureBattleHat } from '../art/outfitArt';
+import { wearForArt } from '../dress/dressLogic';
+import { nestCreView } from '../mating/creLogic';
 import { DEALER_FRAME } from '../art/dealerArt';
 import { morphName, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
 import { openDex } from './morphScreens';
@@ -225,6 +228,7 @@ export class Game extends Scene
     create ()
     {
         this.busy = false;
+        this.hatSt = undefined; // 전투 머리 옷: 판마다 둥지 옷차림으로 다시 (drawField)
         this.mergeFx = []; // 딜러 합체 연출 (화면 시간 기준, 배속·멈춤과 상관없이 같은 길이)
         this.spinning = false;
         this.jackpotOn = false;
@@ -2269,6 +2273,17 @@ export class Game extends Scene
         }
 
         this.spr(hkey, Math.round(hx), Math.round(hy), 10 + LANE[1] + 0.5);
+
+        // 둥지에서 입힌 머리 옷 (기획서 10.22, 머리 부위만). 크레 그림과 같은 칸 자리라 아래끝을 맞춰 겹친다
+        const hst = stageIndex(SV.lv);
+
+        if (this.hatSt !== hst) { this.hatSt = hst; this.battleHat = ensureBattleHat(this, SV.morph, hst, wearForArt(nestCreView().id).head); }
+        if (this.battleHat)
+        {
+            const hp = this.battleHat.at(hframe, Math.round(hx), Math.round(hy), hs.h);
+
+            this.spr(this.battleHat.key(hframe), hp.x, hp.y, 10 + LANE[1] + 0.51);
+        }
 
         // 알 낳기: 새끼 크레들 (지금 모프를 그대로 작게). 달릴 때 통통 뛰고, 물 때 덮치기 그림
         for (const k of S.kids)

@@ -27,6 +27,7 @@ import { eggChoices, randomOdds } from '../slot/eggLogic';
 import { fs, isSmall, sceneH, tapSize, scrollView } from './uiKit';
 import { reelWeights } from '../slot/slotLogic';
 import { FOREST, forestTotals, eggWeightMult } from '../forest/forestLogic';
+import OUTFITS from '../../data/outfits.json';
 import { slotLv, summonTable, skillOpts, skillUnlockLv, speciesUnlockLv, GOLD_LEVELS, RAINBOW_LEVELS } from '../slot/upgradeLogic';
 
 const INK = '#f7eddb';
@@ -40,7 +41,7 @@ const MW0 = 1180; // 창 크기 (큰 화면). 작은 화면(폰)은 화면만큼
 const MH0 = 700;
 const TOP_Y = 112; // 탭 아래 내용이 시작하는 곳 (창 위에서부터)
 
-const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST, collection: COLLECTION, feed: FEED, enemies: ENEMIES, stages: STAGES, daily: DAILY, egg: EGG, mating: MATING, forest: FOREST };
+const DATA = { slot: SLOT, battle: BATTLE, dealers: DEALERS, morphs: MORPHS, skills: SKILLS, waves: WAVES, nest: NEST, collection: COLLECTION, feed: FEED, enemies: ENEMIES, stages: STAGES, daily: DAILY, egg: EGG, mating: MATING, forest: FOREST, outfits: OUTFITS };
 
 // 소수 둘째 자리까지, 끝의 0은 지움 (0.15 → 15, 0.003 → 0.3)
 const tidy = (v) => String(+v.toFixed(2));

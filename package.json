@@ -13,6 +13,7 @@
     "art:ui": "node tools/ui-art/build.mjs",
     "art:dragon": "node tools/dragon-art/build.mjs",
     "art:mating": "node tools/hero-art/individual-preview.mjs",
+    "art:outfits": "node tools/hero-art/outfit-preview.mjs",
     "sim:mating": "node tools/mating-sim/run.mjs"
   },
   "dependencies": {
