@@ -198,4 +198,5 @@
 - 교감 하트: 7×6 분홍 하트(빈 하트는 어두운 회갈색), 왼쪽 위 흰 반짝임 1칸. 둥지 글자 줄 2~3배, 쓰다듬기 하트 4~5배.
 - 전투 화면은 머리 옷만: 같은 칸 좌표로 동작 5칸마다 머리 옷을 따로 찍어, 크레 그림 아래끝에 맞춰 겹친다(`src/game/art/outfitArt.js`).
 - **사진 카드**(1080×1080): 배경은 그림 1픽셀 = 카드 4픽셀(숲 = `forestArt.js`의 숲 붓, 사육장 = 둥지 사육장 조각, 단색 = 크림색 + 옅은 점무늬), 크레는 옷 입은 그림을 정수 배(최대 16배)로. 아래 어두운 글 판(이름·모프·헷·교감 하트·날짜) + 나무 테두리(교감 최고 단계는 금테 + 모서리 붉은 보석).
-- 미리보기: `npm run art:outfits` → [art/outfits-preview.png](art/outfits-preview.png)(20종, 성체 노멀), [art/outfits-stages-preview.png](art/outfits-stages-preview.png)(줄 = 베이비·아성체·준성체·성체, 칸 = 옷차림 5벌 · 여러 모프, 맨 아래 = 숨쉬기·덮치기·감은 눈·꼬리 살랑).
+- **광고 보상 옷 3종**(기획서 10.23, 같은 붓): 3D 안경 = 흰 종이 테(외곽선 없는 1픽셀 테) 안에 빨강 렌즈(가까운 눈) + 코 쪽으로 한 줄 보이는 파랑 렌즈(먼 눈), 흰 다리 / 감독 베레모 = 뒤로 비스듬히 얹은 검붉은 납작 타원 + 아래 띠는 어두운 단계 + 위 꼭지 2칸 + 앞쪽 옆 금색 별 핀(작은 단계는 1칸) / 필름 망토 = 잎사귀·무지개 망토와 같은 등 모양(`drape`)의 짙은 회색, 3칸마다 위아래 가장자리에 흰 필름 구멍, 아래 끝 한 줄은 빨간 안감, 목 뒤 회색 고리.
+- 미리보기: `npm run art:outfits` → [art/outfits-preview.png](art/outfits-preview.png)(23종, 성체 노멀), [art/outfits-stages-preview.png](art/outfits-stages-preview.png)(줄 = 베이비·아성체·준성체·성체, 칸 = 옷차림 5벌 · 여러 모프, 맨 아래 = 숨쉬기·덮치기·감은 눈·꼬리 살랑), [art/outfits-ad-preview.png](art/outfits-ad-preview.png)(광고 보상 옷 3종 × 성장 단계).

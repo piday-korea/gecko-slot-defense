@@ -175,7 +175,7 @@ function drape (M, x0, x1, t)
     return pts;
 }
 
-// ---------- 옷 20종 ----------
+// ---------- 옷 23종 (광고 보상 3종: beret · glasses3d · filmCape, 기획서 10.23) ----------
 // 각 함수: (bmp, M) → 그 자리에 그린다. 색은 그림체 규칙의 "기본색" (밝음·어둠·외곽선은 tones가 만든다)
 const ITEMS = {
     // ===== 머리 =====
@@ -308,6 +308,33 @@ const ITEMS = {
         if (w >= 7) { dot(bmp, x0 + 1, by - 1, '#4A8AE0', 1); dot(bmp, x0 + w - 2, by - 1, '#4A8AE0', 1); }
     },
 
+    // 광고 보상(15회): 비스듬히 쓴 검붉은 베레모 + 위 꼭지 + 옆에 금색 별 핀
+    beret (bmp, M)
+    {
+        const w = Math.max(6, Math.round(10 * M.u));
+        const h = Math.max(2, Math.round(3 * M.u));
+        const cx = M.h0.cx - M.h0.rx * 0.2;
+        const by = M.skinTop(Math.round(cx)) + 1;
+        // 납작한 타원을 뒤로 기울여(뒤쪽이 조금 더 내려옴) 머리 위에 얹는다
+        const cap = ellipse(cx, by - h * 0.6, w / 2, h, (x, y) => y < by - (x < cx ? 0 : 1));
+
+        layer(bmp, cap, '#8A2A3A');
+        // 띠(아래 테두리, 어두운 단계)
+        for (const [ x, y ] of cap) if (!cap.some(([ a, b ]) => a === x && b === y + 1)) dot(bmp, x, y, '#8A2A3A', 2);
+        // 꼭지
+        const top = Math.min(...cap.map(([ , y ]) => y));
+        const tx = Math.round(cx + 1);
+
+        dot(bmp, tx, top - 1, '#5A1A26', 1);
+        dot(bmp, tx, top - 2, '#5A1A26', 2);
+        // 금색 별 핀 (앞쪽 옆, 작은 + 모양)
+        const sx = Math.round(cx + w * 0.28);
+        const sy = Math.round(by - h * 0.6);
+
+        dot(bmp, sx, sy, '#F6C83C', 0);
+        if (M.u > 0.8) { dot(bmp, sx - 1, sy, '#F6C83C', 1); dot(bmp, sx + 1, sy, '#F6C83C', 1); dot(bmp, sx, sy - 1, '#F6C83C', 1); dot(bmp, sx, sy + 1, '#F6C83C', 2); }
+    },
+
     // ===== 얼굴 =====
     roundGlasses (bmp, M)
     {
@@ -376,6 +403,27 @@ const ITEMS = {
         layer(bmp, ellipse(eye.cx, eye.cy, rx, ry), '#8A5A30');
         layer(bmp, ellipse(eye.cx, eye.cy, rx - 1.3, ry - 1.3), '#7AD0C8', { line: false });
         dot(bmp, Math.round(eye.cx - 1), Math.round(eye.cy - 1), '#FFFFFF', 1);
+    },
+
+    // 광고 보상(5회): 흰 종이 테 + 빨강 렌즈(가까운 눈) · 코 쪽으로 살짝 보이는 파랑 렌즈(먼 눈)
+    glasses3d (bmp, M)
+    {
+        const { eye } = M;
+        const rx = Math.max(1, Math.round(eye.rx));
+        const ry = Math.max(1, Math.round(eye.ry * 0.8));
+        const ex = Math.round(eye.cx);
+        const ey = Math.round(eye.cy);
+        const ay = ey - ry;
+        const W = (rx + 1) * 2 + 1; // 가까운 렌즈 칸(테 포함)
+        const x0 = ex - rx - 1;
+
+        // 다리 (머리 뒤로 흰 1픽셀 선)
+        layer(bmp, line(x0 - 1, ay, Math.round(M.h0.cx - M.h0.rx * 0.75), ay + 1), '#F3EFE6', { line: false, flat: true });
+        // 흰 종이 테: 가까운 렌즈 + 코 쪽 다리 + 먼 렌즈 한 줄 (외곽선 없이 1픽셀 테)
+        layer(bmp, rect(x0, ey - ry - 1, W + 3, ry * 2 + 3), '#F3EFE6', { line: false, flat: true });
+        layer(bmp, rect(x0 + 1, ey - ry, W - 2, ry * 2 + 1), '#E0444E', { line: false }); // 빨강 (가까운 눈)
+        layer(bmp, rect(x0 + W + 1, ey - ry, 1, ry * 2 + 1), '#4A8AE0', { line: false }); // 파랑 (먼 눈이 코 쪽으로 살짝)
+        dot(bmp, x0 + 1, ey - ry, '#FFFFFF', 1); // 반짝임
     },
 
     // ===== 목 =====
@@ -534,6 +582,40 @@ const ITEMS = {
         for (const [ x, y ] of line(Math.round(top[0]), Math.round(top[1]), Math.round(sx - Wd), Math.round(sy - H * 0.45))) dot(bmp, x, y, '#C8283A', 1);
         for (const [ x, y ] of line(Math.round(top[0]), Math.round(top[1]), Math.round(sx - Wd * 0.62), Math.round(sy - H * 0.1))) dot(bmp, x, y, '#C8283A', 2);
         dot(bmp, Math.round(top[0]), Math.round(top[1]) - 1, '#F2C04A', 0); // 금색 발톱
+    },
+
+    // 광고 보상(30회): 등을 덮는 검은 필름 띠 망토. 위아래 가장자리에 흰 네모 구멍, 아래 끝에 빨간 안감
+    filmCape (bmp, M)
+    {
+        const { geo, su } = M;
+        const c = collar(M, 1);
+        const x0 = c.nape[0];
+        const x1 = geo.body.cx - geo.body.rx * 0.85;
+        const pts = drape(M, x0, x1, 2.6 * su + 1);
+        const tip = Math.round(x1);
+        const ty = M.skinTop(tip);
+
+        pts.push([ tip - 1, ty ], [ tip - 1, ty + 1 ], [ tip - 2, ty + 2 ]);
+        layer(bmp, pts, '#34343C');
+        // 칸마다 맨 위·맨 아래 줄 찾기
+        const col = new Map();
+
+        for (const [ x, y ] of pts)
+        {
+            const v = col.get(x) || [ y, y ];
+
+            col.set(x, [ Math.min(v[0], y), Math.max(v[1], y) ]);
+        }
+        for (const [ x, [ top, bot ] ] of col)
+        {
+            if (bot - top >= 3)
+            {
+                dot(bmp, x, bot, '#C8303C', 1); // 빨간 안감 (아래 끝)
+                if (x % 3 === 0) { dot(bmp, x, top + 1, '#F3EFE6', 1); dot(bmp, x, bot - 1, '#F3EFE6', 1); } // 필름 구멍
+            }
+            else if (x % 3 === 0) dot(bmp, x, top + 1, '#F3EFE6', 1);
+        }
+        layer(bmp, rect(x0, c.nape[1], 2, 2), '#8A8A94');
     },
 
     rainbowCape (bmp, M)

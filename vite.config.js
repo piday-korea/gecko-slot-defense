@@ -48,7 +48,7 @@ export default defineConfig({
     build: {
         outDir: 'dist',
         // Phaser 자체가 커서(약 1.5MB) 나오는 크기 경고를 끈다.
-        chunkSizeWarningLimit: 2000
+        chunkSizeWarningLimit: 2500 // 게임 코드가 늘어 2000을 넘음(#41 광고) → 여유 있게
     },
     plugins: [ copyPrototype() ]
 });

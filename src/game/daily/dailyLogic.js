@@ -35,6 +35,7 @@ function ensure ()
     if (typeof d.day !== 'string') d.day = '';
     if (!Array.isArray(d.missions)) d.missions = [];
     if (!(d.bossUsed >= 0)) d.bossUsed = 0;
+    if (!(d.bossExtra >= 0)) d.bossExtra = 0; // 광고로 늘린 오늘 도전 수 (기획서 10.23)
 
     return d;
 }
@@ -77,6 +78,7 @@ export function refreshDay ()
         d.missions = [];
         d.allGot = false;
         d.bossUsed = 0;
+        d.bossExtra = 0;
         changed = true;
     }
 
@@ -164,7 +166,17 @@ export function claimMission (i)
 export const claimableCount = () => missions().filter((m) => m.done && !m.got).length;
 
 // ---------- 일일 보스 ----------
-export const bossLeft = () => Math.max(0, B.perDay - refreshDay().bossUsed);
+export const bossLeft = () => { const d = refreshDay(); return Math.max(0, B.perDay + d.bossExtra - d.bossUsed); };
+
+// 오늘 도전 수 (기본 + 광고로 늘린 것)
+export const bossToday = () => B.perDay + refreshDay().bossExtra;
+
+// 광고를 끝까지 보면 오늘 도전 +n (기획서 10.23, 하루 횟수는 src/ads/adLimits.js가 셈)
+export function addBossTry (n)
+{
+    refreshDay().bossExtra += n;
+    saveSV();
+}
 
 // 이 보스가 큰 보스(같은 자리 숲 보스 = 사마귀)인지
 const isBig = (id) => STAGE_LIST.some((s) => stageBosses(s.id).bigBoss === id);

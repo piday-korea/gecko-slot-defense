@@ -1,13 +1,14 @@
 import { Scene } from 'phaser';
 import { tryFullscreen } from '../screen';
 import { SV } from '../save';
-import { UI_KIT, C, clearLayer, fs, tapSize } from './uiKit';
+import { UI_KIT, C, clearLayer, fs, tapSize, isSmall } from './uiKit';
 import { FONT, FONT_BIG } from '../fonts';
 import { heroKey, HERO_FRAME } from '../art/morphArt';
 import { PROMO, linkButtons } from './promo';
 import { autoOpenBanners, isBannerOpen } from '../bannerPopup';
 import { openExport, openImport, isSavePopupOpen, closeSavePopup } from '../savePopup';
 import { takeTransferDone } from '../saveTransfer';
+import { settings, setAdSound, adTotal, nextAdOutfit } from '../../ads/adLimits';
 
 // 제목 화면: 아무 곳이나 탭(또는 클릭)하면 둥지로 넘어간다.
 // 단, 한 판도 안 해 본 첫 실행은 바로 숲 1판(맛보기)으로 들어가고, 그 판이 끝나면 둥지로 간다(기획서 10.1).
@@ -17,6 +18,7 @@ import { takeTransferDone } from '../saveTransfer';
 // 들어오면 홍보·광고 배너 팝업이 한 번 뜬다(bannerPopup.js). 팝업이 떠 있는 동안에는 시작하지 않는다.
 // 가운데: "크레 슬롯 디펜스" 글자 아래에 크레(노멀 성체) 도트 그림을 크게(숨쉬기 동작), 코르크 받침 위에.
 // 오른쪽 위: [저장 내보내기] [저장 불러오기] (다른 기기로 진행도 옮기기, savePopup.js). 판 밖인 이 화면에서만 연다.
+// 왼쪽 위: [설정] (광고 영상 소리 기본 켜기, 기획서 10.23).
 // 불러오기·되돌리기를 하면 게임이 새로 시작되고, 이 화면에서 결과를 알려 주는 불러오기 창이 다시 뜬다(그때는 배너 팝업을 띄우지 않음).
 // 뒤에는 흐린 슬롯 릴(title-reels)과 몰려오는 벌레 실루엣(art/uiArt.js, art/bugArt.js 그림).
 export class Title extends Scene
@@ -58,6 +60,9 @@ export class Title extends Scene
         // 홍보 칸(링크 버튼). 화면 가로가 바뀌면 다시 그린다
         this.modal = null;
         this.ui = this.add.layer();
+        this.modalLayer = this.add.layer(); // [설정] 창
+        // 창의 [닫기]를 뗀 그 손가락이 "탭하면 시작"으로 이어지지 않게 닫은 시각을 남긴다
+        this.onModalClosed = () => { this.modalShutT = this.time.now; };
         this.L = { W: this.scale.width };
 
         // 화면 가로가 바뀌어도 가운데에
@@ -101,7 +106,8 @@ export class Title extends Scene
         let started = false;
 
         this.input.on('pointerup', (pointer, over) => {
-            if (started || over.length || isBannerOpen() || isSavePopupOpen()) return;
+            if (started || over.length || this.modal || isBannerOpen() || isSavePopupOpen()) return;
+            if (this.time.now - (this.modalShutT ?? -1e9) < 300) return;
             started = true;
             if (pointer.wasTouch) tryFullscreen(this);
             this.scene.start(SV.runs > 0 ? 'Nest' : 'Game');
@@ -127,6 +133,46 @@ export class Title extends Scene
 
         this.button(sx, 16, SW, SH, '저장 내보내기', () => openExport(), { size: 19, up: true });
         this.button(sx + SW + 10, 16, SW, SH, '저장 불러오기', () => openImport(), { size: 19, up: true });
+
+        // 왼쪽 위: [설정]
+        this.button(16, 16, Math.max(120, this.textW('설정', 19) + 48), SH, '설정', () => this.openSettings(), { size: 19, up: true });
+    }
+
+    // [설정] 창: 광고 영상 소리 기본 켜기 (기획서 10.23). 저장은 SV.settings (저장 코드에도 담김)
+    openSettings ()
+    {
+        if (this.modal || isBannerOpen() || isSavePopupOpen()) return;
+        const small = isSmall(this);
+        const MW = small ? Math.min(this.L.W - 40, 900) : 640;
+        const m = this.openModal(MW, 400);
+        const c = m.c;
+        const x0 = m.x + 32;
+        const bh = tapSize(this, 56);
+        let y = m.y + 26;
+
+        y += this.text(c, x0, y, '설정', 28, C.amb, { big: true }).height + 18;
+
+        // 광고 영상 소리 기본 켜기 [켬/끔]
+        const tw = Math.max(130, this.textW('켜짐', 18) + 60);
+        const lt = this.text(c, x0, y, '광고 영상 소리 기본 켜기', 19, C.ink, { shadow: 0, wrap: MW - 64 - tw - 20 });
+        const draw = () => tb.setLabel(settings().adSound ? '켜짐' : '꺼짐');
+        const tb = this.button(m.x + MW - 32 - tw, y + Math.min(0, (lt.height - bh) / 2), tw, bh, '', () =>
+        {
+            setAdSound(!settings().adSound);
+            draw();
+        }, { parent: c, size: 18, up: true });
+
+        draw();
+        y += Math.max(lt.height, bh) + 10;
+        y += this.text(c, x0, y, '켜 두면 광고 영상이 소리와 함께 시작해요(브라우저가 막으면 소리 없이 시작). 영상 화면 오른쪽 위에서 언제든 켜고 끌 수 있어요.', 14, C.mut, { shadow: 0, wrap: MW - 64 }).height + 16;
+
+        // 광고 누적 시청 수 + 다음 광고 옷
+        const nx = nextAdOutfit();
+
+        y += this.text(c, x0, y, `광고를 끝까지 본 횟수 ${adTotal()}회${nx ? ` · 다음 옷 "${nx.item.name}"까지 ${nx.left}회` : ' · 광고 옷을 모두 받았어요'}`, 15, C.cream, { shadow: 0, wrap: MW - 64 }).height + 20;
+
+        this.fitModal(m, y + bh + 26 - m.y);
+        this.button(m.x + MW - 32 - 160, m.y + m.h - 26 - bh, 160, bh, '닫기', () => this.closeModal(), { parent: c, size: 18, up: true });
     }
 }
 

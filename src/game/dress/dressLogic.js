@@ -9,6 +9,9 @@ import DATA from '../../data/outfits.json';
 import MORPHS from '../../data/morphs.json';
 import { SV, saveSV } from '../save';
 
+// 광고를 끝까지 본 누적 횟수 (src/ads/adLimits.js가 SV.ads.total에 셈)
+const adViews = () => (SV.ads && SV.ads.total >= 0 ? SV.ads.total : 0);
+
 export const OUTFITS = DATA;
 export const ITEMS = DATA.items;
 export const SLOTS = DATA.slots;
@@ -115,7 +118,7 @@ export function howText (it)
     if (it.how === 'shop') return `둥지 골드 ${it.cost.toLocaleString()}`;
     if (it.how === 'achieve') return `업적: ${DATA.achieve[it.achieve].name}`;
     if (it.how === 'bond') return `교감 ${it.bondLv}단계 보상`;
-    if (it.how === 'ad') return '광고 보상';
+    if (it.how === 'ad') return `광고 ${it.views}회 시청 (지금 ${Math.min(it.views, adViews())}회)`; // 기획서 10.23
 
     return '';
 }

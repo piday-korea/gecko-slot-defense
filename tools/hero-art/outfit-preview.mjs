@@ -1,6 +1,7 @@
 // 크레 옷 미리보기: `npm run art:outfits` (기획서 10.22, docs/ART_STYLE.md 19장)
-//   docs/art/outfits-preview.png        옷 20종을 성체 노멀에 하나씩 (4배, 순서는 src/data/outfits.json)
+//   docs/art/outfits-preview.png        옷 23종을 성체 노멀에 하나씩 (4배, 순서는 src/data/outfits.json)
 //   docs/art/outfits-stages-preview.png 베이비·아성체·준성체·성체(줄)마다 같은 옷차림 5벌(칸) + 여러 모프·동작
+//   docs/art/outfits-ad-preview.png     광고 보상 옷 3종(기획서 10.23): 줄 = 성장 단계, 칸 = 3D 안경 · 감독 베레모 · 필름 망토 · 셋 다
 // 게임 안의 옷 그림은 PNG가 아니라 게임이 같은 코드(outfitPaint.mjs)로 그때그때 그린다.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -39,7 +40,7 @@ function card (P, bmp, x, y, sc)
     P.blit(cut, x + 6, y + 6, sc);
 }
 
-// ---- 1) 옷 20종 ----
+// ---- 1) 옷 23종 ----
 {
     const items = DATA.items;
     const COLS = 5;
@@ -87,4 +88,20 @@ function card (P, bmp, x, y, sc)
     writeFileSync(resolve(ROOT, 'docs/art/outfits-stages-preview.png'), P.toPNG());
 }
 
-console.log('미리보기 → docs/art/outfits-preview.png, docs/art/outfits-stages-preview.png');
+// ---- 3) 광고 보상 옷 3종 (단계마다) ----
+{
+    const sets = [ { face: 'glasses3d' }, { head: 'beret' }, { back: 'filmCape' }, { head: 'beret', face: 'glasses3d', back: 'filmCape' } ];
+    const looks = [ lookById('normal'), lookById('lilly'), lookById('choco'), lookById('axanthic') ];
+    const SC = 4;
+    const cw = BOX.w * SC + 12;
+    const ch = BOX.h * SC + 12;
+    const W = 16 + sets.length * (cw + 12);
+    const H = 16 + 4 * (ch + 12);
+    const P = new Bitmap(W, H);
+
+    P.fill(0, 0, W, H, BG);
+    for (let st = 0; st < 4; st++) sets.forEach((w, i) => card(P, dressed(looks[i], st, 'idle0', w), 16 + i * (cw + 12), 16 + st * (ch + 12), SC));
+    writeFileSync(resolve(ROOT, 'docs/art/outfits-ad-preview.png'), P.toPNG());
+}
+
+console.log('미리보기 → docs/art/outfits-preview.png, docs/art/outfits-stages-preview.png, docs/art/outfits-ad-preview.png');

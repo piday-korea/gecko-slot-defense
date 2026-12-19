@@ -15,8 +15,10 @@ import { josa } from '../josa';
 import { morphName } from '../morph/morphLogic';
 import {
     EGGS, STORAGE_MAX, view, allCres, adults, mateBlock, hasLethalRisk, pairOdds, mate, eggLeft, hatchEgg,
-    canRelease, release, canMoveToNest, moveToNest, hms, dateStr, hatchedCount, TEST_MATING, skipTime
+    canRelease, release, canMoveToNest, moveToNest, hms, dateStr, hatchedCount, TEST_MATING, skipTime, cutEgg
 } from '../mating/creLogic';
+import { showRewarded } from '../../ads/adService';
+import { PLACES, adLeft, SOLD_OUT } from '../../ads/adLimits';
 
 const PINK = '#ff9fc8'; // 헷 표시 색 (헷이 가치라서 눈에 띄게)
 const CARD = 0x3a2e24;
@@ -114,6 +116,33 @@ export function openMating (scene, opts = {})
     else listTab(scene, c, area, ticks, small);
 }
 
+// 인큐베이터 알 칸의 [광고 보고 3시간 단축] (기획서 10.23). 글자가 칸보다 길면 글씨를 줄이고, 그래도 길면 짧은 글자로
+function eggAdButton (scene, c, e, x, y, w, h)
+{
+    const AP = PLACES.egg;
+    const can = adLeft('egg') > 0;
+    let label = can ? `광고 보고 ${AP.cutHours}시간 단축` : SOLD_OUT;
+    let size = 15;
+
+    while (size > 12 && scene.textW(label, size) > w - 16) size--;
+    if (scene.textW(label, size) > w - 16 && can) label = `광고 -${AP.cutHours}시간`;
+
+    const b = scene.button(x, y, w, h, label, async () =>
+    {
+        initSound(scene);
+        const ok = await showRewarded('egg');
+
+        if (!ok || !scene.sys.isActive()) return;
+        cutEgg(e.id, AP.cutHours);
+        if (scene.modal) openMating(scene); // 남은 시간·버튼 다시 그림
+        if (scene.toast) scene.toast(eggLeft(e) > 0 ? `부화 시간이 ${AP.cutHours}시간 줄었어요!` : '부화 준비 완료!');
+    }, can ? { parent: c, size, color: '#1d2a10', bg: 0x9be36b, up: true } : { parent: c, size, color: '#8a7a66', bg: 0x241b14, up: true });
+
+    if (!can) b.setEnabled(false, `${SOLD_OUT} · 광고 단축은 하루 ${AP.perDay}번`);
+
+    return b;
+}
+
 // ---------- 메이팅 탭 ----------
 function matingTab (scene, c, A, ticks, small)
 {
@@ -163,6 +192,8 @@ function matingTab (scene, c, A, ticks, small)
             initSound(scene);
             doHatch(scene, e.id);
         }, { parent: c, size: 16, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ] });
+        // 아직 안 된 알: 같은 자리에 [광고 보고 3시간 단축] (기획서 10.23, 하루 3회). 다 되면 [부화!]로 바뀐다
+        const adBtn = eggAdButton(scene, c, e, x + 8, y + sh - 8 - hb, sw - 16, hb);
         const upd = () =>
         {
             if (!tt.active) return;
@@ -171,6 +202,9 @@ function matingTab (scene, c, A, ticks, small)
             tt.setText(left > 0 ? hms(left) : '부화 준비 완료!');
             tt.setColor(left > 0 ? C.ink : C.amb);
             btn.setEnabled(left <= 0, `${hms(left)} 뒤에 부화해요`);
+            btn.c.setVisible(left <= 0);
+            adBtn.c.setVisible(left > 0);
+            if (left <= 0) adBtn.setEnabled(false); // 안 보이는 버튼은 눌리지 않게
             if (left <= 0 && !egg.wiggle) // 다 된 알은 살짝 흔들림
             {
                 egg.wiggle = true;

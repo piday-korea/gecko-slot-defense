@@ -31,6 +31,8 @@ import NEST from '../../data/nest.json';
 import DAILY from '../../data/daily.json';
 import { stageById, waveRecord } from '../battle/stageLogic';
 import { josa } from '../josa';
+import { showRewarded, closeAd } from '../../ads/adService';
+import { PLACES as AD_PLACES, adLeft, leftTag, SOLD_OUT } from '../../ads/adLimits';
 import { buildDragonBtn, placeDragonBtn, updateDragonBtn, synergyRoom, dragonFieldTap, dragonInfoTap, startDragonIntro, resetDragonUi, drawDragon, placeTestDragon } from './dragonUi';
 
 // 게임 씬: v4 프로토타입의 슬롯(5릴 20라인 파충류 슬롯)과 디펜스 전투를 옮겼다.
@@ -249,6 +251,7 @@ export class Game extends Scene
             coins: (n) => this.coins(n),
             openReplace: (k, lv) => this.openReplace(k, lv),
             onEnd: (r) => this.showEnd(r),
+            downed: () => this.openRevive(), // 둥지가 무너졌을 때 광고 부활을 물을지 (기획서 10.23)
             autoCast: (i) => this.flashSkill(i),
             newBug: (t) => this.newBug(t),
             endlessChoice: () => this.openEndlessChoice(),
@@ -295,6 +298,7 @@ export class Game extends Scene
 
         this.scale.on('resize', onResize);
         this.events.once('shutdown', () => this.scale.off('resize', onResize));
+        this.events.once('shutdown', closeAd); // 화면이 바뀌면 떠 있는 광고 영상을 멈추고 없앤다
 
         // 판 도중 페이지를 떠나면(새로고침·창 닫기·다른 앱으로 전환) 지금까지의 판 기록을 저장해 둔다.
         // 다음에 켜면 그 기록으로 정산한다(battle.js saveLeftRun·settleLeftRun). 첫 웨이브 전이면 아무것도 쓰지 않은 채로 남는다
@@ -1881,7 +1885,7 @@ export class Game extends Scene
     }
 
     // 전장 가운데 알림 (v4 banner)
-    showBanner (str)
+    showBanner (str, ms = 1800)
     {
         const b = this.banner;
 
@@ -1892,7 +1896,7 @@ export class Game extends Scene
         this.tweens.addCounter({
             from: 0,
             to: 1,
-            duration: 1800,
+            duration: ms,
             onUpdate: (tw) =>
             {
                 const p = Math.floor(tw.getValue() * 12) / 12;
@@ -1942,7 +1946,7 @@ export class Game extends Scene
         if (!S.paused && !S.over)
         {
             // 알 보너스 중(알 고르기·부화·무료 스핀)에는 전투를 멈춘다
-            if (!S.egg) for (let i = 0; i < S.speed && !S.over; i++) this.battle.step(dt);
+            if (!S.egg) for (let i = 0; i < S.speed && !S.over && !S.paused; i++) this.battle.step(dt); // 도중에 멈추면(부활 묻기) 그 자리에서
         }
 
         // 알 보너스 무료 스핀을 다 돌렸고 당첨 줄·배치·창이 끝났으면 총 보상
@@ -3510,11 +3514,14 @@ export class Game extends Scene
             ? `일일 보스 보상 · 버틴 웨이브 ${DR.map((x, i) => `${i + 1}: ${x.gold}`).join(' / ')}`
             : parts.join(' + ') + (n.mult !== 1 ? ` (×${n.mult})` : '');
 
-        line(`둥지 골드 +${n.gold}${n.forestGold ? ` (숲 버프 +${n.forestGold})` : ''}  → 보유 ${SV.nestGold}`, 15, C.amb, 22);
+        const dbl = r.doubled ? AD_PLACES.double.mult : 1; // 광고 2배를 받았으면 (기획서 10.23)
+        const dblTag = dbl > 1 ? ` ×${dbl} = +${n.gold * dbl} (광고)` : '';
+
+        line(`둥지 골드 +${n.gold}${n.forestGold ? ` (숲 버프 +${n.forestGold})` : ''}${dblTag}  → 보유 ${SV.nestGold}`, 15, C.amb, 22);
         line(formula, 12, C.mut, 20, 16);
         const sfNote = n.daily ? `일일 보스 · 버틴 웨이브 ${DR.map((x, i) => `${i + 1}: ${x.sf}`).join(' / ')}` : `보스 ${NR.sfPerBoss}개씩${n.win ? ` + 승리 ${NR.sfWin}개` : ''}${en ? ` + 무한 ${en.sf}개` : ''}`;
 
-        line(`둥지 슈퍼푸드 +${n.sf}  → 보유 ${SV.nestSf}   (${sfNote})`, 13, '#ff8fc0', 22);
+        line(`둥지 슈퍼푸드 +${n.sf}${dbl > 1 ? ` ×${dbl} = +${n.sf * dbl}` : ''}  → 보유 ${SV.nestSf}   (${sfNote})`, 13, '#ff8fc0', 22);
         line('판 안에서 남긴 골드·슈퍼푸드는 둥지로 가져가지 않아요.', 12, C.mut, 22);
 
         if (r.gift) line(`성체 달성! 모프 슬롯이 열렸어요 · 선물 둥지 슈퍼푸드 +${r.gift}`, 13, '#9be36b', 22);
@@ -3531,14 +3538,115 @@ export class Game extends Scene
         // 버튼은 마지막 칸 아래 (두 칸이면 오른쪽 칸 아래)
         const bh = tapSize(this, 48);
         const by = y + 18;
+        // [광고 보고 2배] (기획서 10.23): 받은 둥지 골드·슈퍼푸드가 있을 때만. 판마다 1회, 하루 횟수는 ads.json
+        const showDbl = n.gold + n.sf > 0;
+        const dh = showDbl ? bh + 10 : 0;
 
-        this.fitModal(m, Math.max(colBottom, by + bh) - m.y + 18);
+        this.fitModal(m, Math.max(colBottom, by + dh + bh) - m.y + 18);
         const bY = m.y + m.h - 18 - bh;
+
+        if (showDbl) this.doubleButton(r, m, cx, bY - dh, 372, bh);
 
         this.button(cx, bY, 200, bh, '둥지로', () => this.scene.start('Nest'), { parent: m.c, size: 17, color: '#2a1700', bg: 0xffc04a });
         if (!dl) this.button(cx + 212, bY, 160, bh, '다시 하기', () => this.restart(), { parent: m.c, size: 15 }); // 일일 보스는 둥지에서 다시 도전
 
         if (!again && r.after > r.before) this.time.delayedCall(300, () => sfx.lvl());
+    }
+
+    // 정산 화면 [광고 보고 2배]: 끝까지 보면 이번 판 둥지 골드·둥지 슈퍼푸드를 (배수 - 1)번 더 준다. 크레 경험치는 그대로
+    doubleButton (r, m, x, y, w, h)
+    {
+        const AP = AD_PLACES.double;
+        const n = r.nest;
+
+        if (r.doubled)
+        {
+            this.button(x, y, w, h, `${AP.mult}배 받았어요!`, () => {}, { parent: m.c, size: 16, color: '#1d2a10', bg: 0x9be36b }).setEnabled(false, '이 판은 이미 받았어요');
+
+            return;
+        }
+
+        const can = adLeft('double') > 0;
+        const label = can ? `광고 보고 ${AP.mult}배 (골드 +${n.gold * (AP.mult - 1)} · 슈퍼푸드 +${n.sf * (AP.mult - 1)})` : SOLD_OUT;
+        let size = 16;
+
+        while (size > 12 && this.textW(label, size) > w - 16) size--;
+        const b = this.button(x, y, w, h, label, async () =>
+        {
+            initSound(this);
+            if (r.doubled) return;
+            const ok = await showRewarded('double');
+
+            if (!ok || r.doubled || this.lastEnd !== r || !this.sys.isActive()) return;
+            r.doubled = true;
+            SV.nestGold += n.gold * (AP.mult - 1);
+            SV.nestSf += n.sf * (AP.mult - 1);
+            saveSV();
+            this.showEnd(r, true);
+            sfx.coin();
+        }, can ? { parent: m.c, size, color: '#1d2a10', bg: 0x9be36b, up: true } : { parent: m.c, size, color: '#8a7a66', bg: 0x241b14, up: true });
+
+        if (can) b.t.setText(`${label}\n${leftTag('double')}`).setAlign('center').setFontSize(`${fs(this, Math.min(size, 13))}px`);
+        if (!can) b.setEnabled(false, `${SOLD_OUT} · 광고 2배는 하루 ${AP.perDay}번`);
+    }
+
+    // 둥지가 무너졌을 때 (battle.js 둥지 체력 0): 광고 부활을 물을 수 있으면 전투를 멈추고 창을 띄우고 true.
+    // 일일 보스 · 이번 판에 이미 부활함 → false (battle.js가 바로 정산)
+    openRevive ()
+    {
+        const S = this.S;
+        const AP = AD_PLACES.revive;
+
+        if (!S || S.over || S.daily || S.revives >= AP.perRun) return false;
+
+        this.stopAutoSpin(null);
+        if (this.modal) { this.modal.destroy(); this.modal = null; }
+        S.paused = true;
+
+        const small = SMALL;
+        const MW = small ? Math.min(this.L.W - 40, 900) : 600;
+        const m = this.openModal(MW, 420);
+        const x0 = m.x + 32;
+        const hp = Math.max(1, Math.round(S.nestStart * AP.nestRatio));
+        let y = m.y + 26;
+
+        y += this.text(m.c, x0, y, '둥지가 무너졌어요', 26, C.amb, { big: true, shadow: 2 }).height + 14;
+        y += this.text(m.c, x0, y, `광고를 끝까지 보면 다시 일어나요.\n· 둥지 체력 ${hp}으로 회복\n· 전장의 잡몹은 사라지고, 보스는 입구 끝으로 밀려나요\n· 부활은 한 판에 ${AP.perRun}번`, 15, C.ink, { shadow: 0, wrap: MW - 64 }).height + 20;
+
+        const bh = tapSize(this, 56);
+        const bw = Math.floor((MW - 64 - 14) / 2);
+
+        this.fitModal(m, y + bh + 26 - m.y);
+        const by = m.y + m.h - 26 - bh;
+        const can = adLeft('revive') > 0;
+        const settle = () =>
+        {
+            if (S.over || this.S !== S) return;
+            this.closeModal();
+            S.downed = false;
+            S.paused = false;
+            this.battle.endRun(false);
+        };
+
+        const b = this.button(x0, by, bw, bh, can ? `광고 보고 부활\n${leftTag('revive')}` : SOLD_OUT, async () =>
+        {
+            initSound(this);
+            const ok = await showRewarded('revive');
+
+            if (!ok || this.S !== S || S.over || !S.downed) return;
+            this.closeModal();
+            this.battle.revive(AP.nestRatio);
+            S.paused = !!this.userPaused;
+            this.flash(0x9be36b, 0.35);
+            this.showBanner(`부활! 둥지 체력 ${Math.ceil(S.nest)}`, AP.bannerSeconds * 1000);
+            sfx.lvl();
+        }, can ? { parent: m.c, size: 16, color: '#1d2a10', bg: 0x9be36b, up: true } : { parent: m.c, size: 16, color: '#8a7a66', bg: 0x241b14, up: true });
+
+        if (can) b.t.setAlign('center');
+        else b.setEnabled(false, `${SOLD_OUT} · 광고 부활은 하루 ${AP.perDay}번`);
+        this.button(x0 + bw + 14, by, bw, bh, '정산하기', settle, { parent: m.c, size: 17 });
+
+        return true;
     }
 
     // 정산의 [다시 하기]: 출발 준비가 열렸으면 둥지에서처럼 준비 창을 거쳐 같은 스테이지를 다시 시작

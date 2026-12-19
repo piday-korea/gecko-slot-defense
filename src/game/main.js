@@ -6,6 +6,9 @@ import { Game as GameScene } from './scenes/Game';
 import { setupScreen, attachGame, showA2hsGuide, currentGameSize } from './screen';
 import { startSeenClock } from './daily/dailyLogic';
 import { settleLeftRun } from './battle/battle';
+import { setAdGame, setAdTestSkip } from '../ads/adService';
+import { resetAdDay, claimAdOutfits } from '../ads/adLimits';
+import { saveSV } from './save';
 
 // 게임 설정 안내: https://docs.phaser.io/api-documentation/typedef/types-core#gameconfig
 const config = {
@@ -39,6 +42,17 @@ const StartGame = (parent) => {
     const game = new Game({ ...config, width: w, height: h, parent });
 
     attachGame(game);
+    setAdGame(game); // 보상형 광고(src/ads/adService.js)가 영상을 보는 동안 게임을 멈출 때 씀
+    if (claimAdOutfits().length) saveSV(); // 누적 시청 수로 받을 광고 옷이 남아 있으면 (예전 저장·불러온 저장)
+
+    // 확인용 주소 ?test=ads (개발 화면에서만): 광고 하루 횟수를 초기화 + 영상 화면에 [영상 건너뛰기(확인용)] 버튼.
+    // 새로고침할 때마다 다시 초기화되도록 주소에 남겨 둔다
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('test') === 'ads')
+    {
+        resetAdDay();
+        setAdTestSkip(true);
+    }
+
     if (import.meta.env.DEV) window.__game = game; // 개발 화면에서만: 화면 크기별 확인 도구가 씬을 열 때 쓴다
     showA2hsGuide();
 

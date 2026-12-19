@@ -193,6 +193,18 @@ export function mate (aId, bId, rng = Math.random)
 
 export const eggLeft = (e) => Math.max(0, e.hatch - now());
 
+// 광고 보상(기획서 10.23): 알 하나의 남은 부화 시간을 hours시간 줄인다 (남은 시간보다 크면 바로 부화 가능). 저장함
+export function cutEgg (eggId, hours)
+{
+    const e = SV.eggs.find((x) => x.id === eggId);
+
+    if (!e || eggLeft(e) <= 0) return false;
+    e.hatch = Math.max(now(), e.hatch - hours * HOUR);
+    saveSV();
+
+    return true;
+}
+
 // 알 깨기: { ok, lethal, cre(view), newMorph } 또는 { why }
 export function hatchEgg (eggId)
 {
