@@ -1,5 +1,5 @@
 // 만든 사람 표시와 [블로그] [인스타그램] 버튼, [만든 사람] 창(배너 그림 포함).
-// 타이틀 화면과 둥지 화면 아래쪽에만 그린다. 전투 화면(Game 씬)에서는 쓰지 않는다.
+// 링크 버튼 줄은 타이틀 화면에, [만든 사람] 창은 둥지 오른쪽 세로 줄의 [만든 사람]에서 띄운다. 전투 화면(Game 씬)에서는 쓰지 않는다.
 // 홍보·광고 배너 팝업은 따로: ../bannerPopup.js
 // 문구·링크·배너 경로는 src/data/promo.json에 있다.
 // 버튼은 UI_KIT의 button(손가락을 뗄 때 실행)을 쓴다. 폰 브라우저는 "손가락을 뗄 때"에만 새 탭 열기를 허락하기 때문.
@@ -87,7 +87,8 @@ export function linkButtons (scene, layer, x, y, w, h, opts = {})
 }
 
 // 버튼 글자 왼쪽에 작은 아이콘(2배, art/uiArt.js pb-…)을 붙이고 둘을 함께 가운데로. 자리가 모자라면 아이콘은 빼고 글자만
-function iconLeft (scene, b, w, h, key)
+// (둥지 오른쪽 세로 줄 [배너] [만든 사람]도 이것을 쓴다)
+export function iconLeft (scene, b, w, h, key)
 {
     const im = scene.add.image(0, h / 2, key).setScale(2);
     const gap = 4;
@@ -97,61 +98,6 @@ function iconLeft (scene, b, w, h, key)
     im.x = (w - span) / 2 + im.displayWidth / 2;
     b.t.x = im.x + im.displayWidth / 2 + gap + b.t.width / 2;
     b.c.addAt(im, 1);
-}
-
-// 오른쪽 아래 홍보 칸: 아래에 [블로그] [인스타그램] [만든 사람] 한 줄, 그 위 오른쪽에 작은 [배너] 버튼(opts.banners).
-// 영역 { x, y, w, h } 안에 그린다. 위에 자리가 모자라면 [배너]도 아래 줄에 함께 넣는다.
-// (예전에 여기 있던 배너 그림은 배너 팝업으로 옮겼다: bannerPopup.js)
-// opts.column = 네 버튼([배너] [블로그] [인스타그램] [만든 사람])을 세로로 쌓기 (작은 화면, 버튼 높이 btnH)
-export function promoBlock (scene, layer, area, opts = {})
-{
-    const BH = opts.btnH || 44;
-
-    if (opts.column)
-    {
-        const items = [];
-
-        if (opts.banners) items.push({ label: PROMO.bannerButton, run: opts.banners, bg: 0x2f4a3a, icon: 'pb-banner' });
-        for (const l of PROMO.links) items.push({ label: l.label, run: () => openLink(l.url) });
-        if (opts.credits) items.push({ label: PROMO.creditsButton, run: opts.credits, bg: 0x2f4a3a, icon: 'pb-credits' });
-
-        const gap = 8;
-        const bh = Math.min(BH * 1.5, Math.floor((area.h - gap * (items.length - 1)) / items.length));
-
-        items.forEach((it, i) =>
-        {
-            const b = scene.button(area.x, area.y + i * (bh + gap), area.w, Math.max(BH, bh), it.label, () =>
-            {
-                initSound(scene);
-                if (scene.modal) return; // 다른 창이 떠 있으면 무시
-                it.run();
-            }, { parent: layer, size: opts.size || 15, up: true, bg: it.bg ?? 0x3b2c20 });
-
-            if (it.icon) iconLeft(scene, b, area.w, Math.max(BH, bh), it.icon);
-        });
-
-        return;
-    }
-
-    const by = area.y + area.h - BH;
-    const SB_W = 110; // [배너] 버튼 크기
-    const SB_H = 40;
-    const roomAbove = opts.banners && area.h - BH - 8 >= SB_H;
-    const inRow = opts.banners && !roomAbove ? opts.banners : null;
-
-    linkButtons(scene, layer, area.x, by, area.w, BH, { ...opts, banners: inRow });
-
-    if (roomAbove)
-    {
-        const b = scene.button(area.x + area.w - SB_W, by - 8 - SB_H, SB_W, SB_H, PROMO.bannerButton, () =>
-        {
-            initSound(scene);
-            if (scene.modal) return; // 다른 창이 떠 있으면 무시
-            opts.banners();
-        }, { parent: layer, size: 15, up: true, bg: 0x2f4a3a });
-
-        iconLeft(scene, b, SB_W, SB_H, 'pb-banner');
-    }
 }
 
 // [만든 사람] 창: 개발자 이름 + 배너 + [블로그] [인스타그램] + [닫기]. 둥지(UI_KIT 씬)에서 띄운다

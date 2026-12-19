@@ -24,7 +24,7 @@ import WAVES from '../../data/waves.json';
 import { openDaily, openOffline } from './dailyScreen';
 import { openDeco } from './decoScreen';
 import { drawRoom, drawGoldBorder } from './nestRoom';
-import { promoBlock, openCredits } from './promo';
+import { iconLeft, openCredits, PROMO } from './promo';
 import { openBanners } from '../bannerPopup';
 import { mateOpen, topCount, UNLOCK, nestIndividual, nestCreView, EGGS as MATE_EGGS } from '../mating/creLogic';
 import { nameParts } from '../mating/genetics';
@@ -42,14 +42,17 @@ import { BOND, BOND_MAX, bondLv, todayCount, bondToNext, pet, reactions, claimAc
 import { DAILY, DECO, refreshDay, dailyOpen, missionsOpen, bossOpen, bossLeft, claimableCount, hasDailyAlert, decoOpen, decoOwned, decoOn, offlinePending } from '../daily/dailyLogic';
 
 // 둥지(로비) 씬: 판과 판 사이에 머무는 곳 (기획서 10.1).
-// 가운데에 지금 키우는 크레(모프·등급·레벨·성장 단계·경험치), 아래에 버튼 줄.
-// 위 바 오른쪽에 둥지 지갑(둥지 골드·둥지 슈퍼푸드).
+// 배치(#44): 위 바 = "둥지" 제목 + 작은 [도감] [설명서] + 오른쪽 둥지 지갑(둥지 골드·둥지 슈퍼푸드).
+// 가운데 크레 판 = 왼쪽 크레 그림, 가운데 글자 줄(모프·레벨·경험치·교감·성장·수집 보너스·먹이 버프),
+// 오른쪽 세로 줄 [배너] [기록] [만든 사람]. 오른쪽 아래 모서리에 큰 [출격](아래 버튼 줄보다 위로 올라옴, 폰을 가로로 쥔 오른손 엄지 자리).
+// 아래 버튼 줄 7개: [모프 슬롯] [슬롯 강화] [먹이주기] [일일] [메이팅] [숲] [꾸미기]. 버튼 아래 작은 글은 한 줄(버튼 폭에 맞는 가장 긴 문구).
 // [출격]은 스테이지 고르기 → (열렸으면) 출발 준비 → 게임, [도감]·[모프 슬롯]·[설명서]는 기존 창을 그대로 띄운다.
+// [기록]은 스테이지별 최고 기록·무한 모드 최고 기록 창(openRecords)을 띄운다. [블로그] [인스타그램]은 [만든 사람] 창 안에 있다.
 // [먹이주기]는 보스를 처음 잡으면 열리고 먹이주기 창(feedScreen.js)을 띄운다. 받은 버프는 크레 정보 아래에 보인다.
 // [슬롯 강화]는 출발 준비와 같은 조건(웨이브 5 도달)에 열리고 슬롯 강화 창(upgradeScreen.js)을 띄운다.
 // [일일]은 크레 Lv5(미션) 또는 숲 첫 클리어(일일 보스)에 열리고 일일 창(dailyScreen.js)을 띄운다. 받을 게 있으면 빨간 점.
 // [메이팅]은 Lv.100 크레 2마리에 열리고 메이팅·인큐베이터·내 크레 창(matingScreen.js)을 띄운다. 잠겨 있으면 "Lv100 성체 2마리 필요 (현재 n/2)".
-// [뉴칼레도니아]는 메이팅 알이 처음 부화하면 열리고 숲 창(forestScreen.js, 기획서 10.21)을 띄운다. 잠겨 있으면 "첫 해칭 시 해제". 처음 열리면 알림 한 번.
+// [숲](뉴칼레도니아 숲)은 메이팅 알이 처음 부화하면 열리고 숲 창(forestScreen.js, 기획서 10.21)을 띄운다. 잠겨 있으면 "첫 해칭 시 해제". 처음 열리면 알림 한 번.
 // 둥지 크레가 부화한 크레면(기획서 10.20) 그 개체 무늬 그림(creArt.js)과 개체 이름을 보여 준다.
 // 크레 판 위쪽 [옷장] [이름] [사진](기획서 10.22): 옷입히기(dressScreen.js) · 이름 짓기(HTML 입력칸, namePopup.js) · 사진 카드(photoCard.js).
 // 크레를 누르거나 문지르면 쓰다듬기: 하트 + 눈 감기, 교감 단계가 오르면 꼬리 살랑·폴짝·비비기·반짝 반응이 늘어난다. 교감 줄은 경험치 막대 아래.
@@ -60,13 +63,14 @@ import { DAILY, DECO, refreshDay, dailyOpen, missionsOpen, bossOpen, bossLeft, c
 // 높이는 늘 720, 가로는 1280~1680. 가로가 바뀌면 바탕 화면을 다시 그린다.
 
 const PAD = 6;
-const TOP_H = 52;
-// 아래 버튼 높이 (손가락으로 누르기 쉽게, 기획서 최소 64). 작은 화면(폰)은 글씨가 커서 [아이콘 이름] 한 줄 + 설명 두 줄이 들어가게 120
+const TOP_H = 52; // 위 바 높이 (작은 화면은 [도감] [설명서]가 손가락 크기라 더 높아짐 → this.topH)
+// 아래 버튼 높이 (손가락으로 누르기 쉽게, 기획서 최소 64). 작은 화면(폰)은 글씨가 커서 [아이콘 이름] 한 줄 + 설명 한 줄이 들어가는 높이
 let ROW_H = 96;
 let ROW_PANEL_H = ROW_H + 36;
 const GAP = 12;
-const PROMO_W = 330; // 둥지 홍보 칸 폭 (버튼 3개 한 줄)
-const PROMO_MAX_H = 100; // 홍보 칸 최대 높이 ([배너] 버튼 + 링크 버튼 줄)
+const SIDE_W = 200; // 오른쪽 세로 줄([배너] [기록] [만든 사람]) 폭. 작은 화면은 SIDE_W_SMALL
+const SIDE_W_SMALL = 260;
+const GO_LIFT = 48; // [출격]이 아래 버튼 줄 판보다 위로 올라오는 높이
 
 const num = (hex) => parseInt(hex.slice(1), 16);
 const stageName0 = (id) => (STAGES.stages.find((s) => s.id === id) || STAGES.stages[0]).name; // 스테이지 이름
@@ -192,30 +196,47 @@ export class Nest extends Scene
         const g = this.add.graphics();
 
         this.small = isSmall(this); // 폰·태블릿처럼 글씨가 커지는 화면이면 배치를 넉넉하게
-        ROW_H = this.small ? Math.max(120, tapSize(this) + 40) : 96;
+        // 작은 화면 아래 버튼 = [아이콘 이름] 한 줄 + 설명 한 줄이 들어가는 높이 (손가락 크기 이상)
+        ROW_H = this.small ? Math.max(tapSize(this), fs(this, 20) + fs(this, 13) + 34) : 96;
         ROW_PANEL_H = ROW_H + (this.small ? 20 : 36);
+        this.topH = Math.max(TOP_H, tapSize(this, 40) + 12); // 위 바: 작은 [도감] [설명서]가 손가락 크기로 들어가게
         this.ui.add(g);
 
-        // 위 바
-        this.panel(g, PAD, PAD, W - PAD * 2, TOP_H);
-        const nt = this.text(this.ui, PAD + 18, PAD + TOP_H / 2, '둥지', 24, C.amb, { big: true }).setOrigin(0, 0.5);
-        const sub = this.text(this.ui, Math.max(PAD + 90, nt.x + nt.width + 18), PAD + TOP_H / 2, '크레가 쉬는 곳 · 준비가 되면 출격!', 15, C.mut, { shadow: 0 }).setOrigin(0, 0.5);
-        const wl = this.drawWallet(W - PAD - 20, PAD + TOP_H / 2);
+        // 오른쪽 세로 줄 자리(sideX~) · [출격] 자리 (크레 판·아래 버튼 줄이 같이 쓴다)
+        const H = sceneH(this); // 보통 720, 태블릿(4:3)은 더 큼 → 가운데 크레 판이 길어진다
+        const sideW = this.small ? SIDE_W_SMALL : SIDE_W;
 
-        if (sub.x + sub.width > wl - 12) sub.setVisible(false); // 지갑과 겹치면 설명 글은 뺀다
+        this.sideX = W - PAD - 24 - sideW;
+        this.sideW = sideW;
+
+        const rowY = H - PAD - ROW_PANEL_H;
+        const goX = this.sideX;
+        const goY = rowY - GO_LIFT;
+
+        this.goY = goY;
+
+        // 위 바: "둥지" + 작은 [도감] [설명서] ··· 지갑
+        const TH = this.topH;
+
+        this.panel(g, PAD, PAD, W - PAD * 2, TH);
+        const nt = this.text(this.ui, PAD + 18, PAD + TH / 2, '둥지', 24, C.amb, { big: true }).setOrigin(0, 0.5);
+
+        this.drawWallet(W - PAD - 20, PAD + TH / 2);
+        this.drawTopButtons(nt.x + nt.width + 20, PAD + TH / 2);
 
         // 가운데 크레 판
-        const H = sceneH(this); // 보통 720, 태블릿(4:3)은 더 큼 → 가운데 크레 판이 길어진다
-        const rowY = H - PAD - ROW_PANEL_H;
-        const heroY = PAD + TOP_H + PAD;
+        const heroY = PAD + TH + PAD;
         const heroH = rowY - PAD - heroY;
 
         this.panel(g, PAD, heroY, W - PAD * 2, heroH, [ 0x2f3a22, 0x2b2119 ]);
         this.drawHero(g, heroY, heroH);
 
-        // 아래 버튼 줄
-        this.panel(g, PAD, rowY, W - PAD * 2, ROW_PANEL_H);
-        this.drawButtons(rowY + (ROW_PANEL_H - ROW_H) / 2);
+        // 아래 버튼 줄 ([출격] 왼쪽까지)
+        this.panel(g, PAD, rowY, goX - 8 - PAD, ROW_PANEL_H);
+        this.drawButtons(rowY + (ROW_PANEL_H - ROW_H) / 2, PAD, goX - 8);
+
+        // 오른쪽 아래 모서리 큰 [출격]
+        this.drawGo(goX, goY, W - PAD - goX, H - PAD - goY);
 
         // 둥지 꾸미기 [황금 테두리]: 화면 전체 둘레 (판 바깥 여백)
         if (decoOn('gold')) drawGoldBorder(this, this.ui, W, H);
@@ -253,12 +274,10 @@ export class Nest extends Scene
         const sc = Math.max(1, Math.floor(Math.min(boxW / adult.width, boxH / adult.height)));
         const floorY = mid + boxH / 2 - 10;
 
-        // 오른쪽 글자 줄 자리 (사육장 그림이 글자를 가리지 않게 먼저 계산)
-        // 작은 화면은 홍보 버튼을 판 오른쪽에 세로로 세우고(손가락 크기), 글자 줄은 그 왼쪽까지
+        // 가운데 글자 줄 자리 (사육장 그림이 글자를 가리지 않게 먼저 계산). 오른쪽 세로 줄 왼쪽까지
         const x = PAD + 60 + boxW;
-        const PW = small ? 260 : PROMO_W;
-        const px = W - PAD - 24 - PW;
-        const barW = Math.min(620, (small ? px - 24 : W - PAD - 40) - x);
+        const px = this.sideX;
+        const barW = Math.min(620, px - 24 - x);
 
         // 사육장(벽·바닥재·은신처·그릇·나뭇가지 + 켜 둔 장식). 크레·글자보다 뒤
         const room = drawRoom(this, this.ui, { x: PAD + 9, y: top + 9, w: W - PAD * 2 - 18, h: h - 18 }, { heroX: hx, floorY, textX: x, textR: x + barW });
@@ -380,29 +399,17 @@ export class Nest extends Scene
 
         if (bonus) line(small ? bonus.replace(/ {2}· {2}$/, '') : `${bonus}${SV.runs}판째`, 15, C.mut);
         else if (!small) line(`${SV.runs}판째`, 15, C.mut);
+        // (최고 기록·무한 모드 최고 기록은 오른쪽 [기록] 창으로 옮겼다, #44)
 
-        // 최고 기록 = 끝까지 버틴 마지막 웨이브 (waveRecord, 모든 화면 같은 문구)
-        line(`최고 기록  ${STAGES.stages.filter((st) => stageOpen(st.id)).map((st) => `${st.name} ${waveRecord(stageBest(st.id))}`).join('  ·  ')}`, 15, C.cream);
-
-        // 무한 모드 최고 기록 (열린 스테이지만, 기획서 10.9)
-        const eb = endlessBestList();
-
-        if (eb.length) line(`무한 모드 최고  ${eb.map((e) => `${e.name} ${waveRecord(e.wave)}`).join('  ·  ')}`, 15, C.amb);
-
-        // 홍보 칸(판 오른쪽 아래): 작은 [배너] 버튼(배너 팝업 다시 열기) + [블로그] [인스타그램] [만든 사람]. 글 아래 남는 높이만 씀
-        // 작은 화면: 판 오른쪽에 네 버튼을 세로로 (손가락 크기)
-        const pBottom = top + h - 20;
-        const promoOpts = { credits: () => openCredits(this), banners: () => openBanners(this.game) };
-
-        if (small) promoBlock(this, this.ui, { x: px, y: top + 20, w: PW, h: h - 40 }, { ...promoOpts, column: true, btnH: tapSize(this, 44) });
-        else promoBlock(this, this.ui, { x: px, y: y + 6, w: PW, h: Math.min(PROMO_MAX_H, pBottom - y - 6) }, promoOpts);
+        // 오른쪽 세로 줄: [배너] [기록] [만든 사람] (손가락 크기, [출격] 위까지)
+        this.drawSide(px, top + 20, this.sideW, this.goY - 16 - (top + 20));
 
         // 다음 판 먹이 버프 (판 아래쪽에 고정, 홍보 칸 왼쪽까지). 칩 높이는 글씨에 맞춤
         if (feedOpen())
         {
             const chipH = Math.max(40, fs(this, 14) + 14);
             const by = top + h - 24 - chipH;
-            const right = (small ? px - 24 : px - 16) - x;
+            const right = px - 24 - x;
 
             const bt = this.text(this.ui, x, by - 6, `다음 판 버프 ${buffList().length}/${MAX_BUFFS}  ·  다음 판이 시작되면 모두 쓰여요`, 14, C.cream, { shadow: 0 }).setOrigin(0, 1);
 
@@ -412,31 +419,148 @@ export class Nest extends Scene
         }
     }
 
-    drawButtons (y)
+    // 위 바 "둥지" 옆 작은 [도감] [설명서] (cx = 왼쪽 끝, cy = 가운데). 높이는 손가락 크기(tapSize)
+    drawTopButtons (x, cy)
     {
-        const W = this.L.W;
-        // [출격]은 다른 버튼의 1.6배 폭. 넓은 화면에서는 너무 커지지 않게 한도를 두고 가운데 정렬
-        // 버튼 10개. 작은 화면(폰)은 글씨가 커서 [출격]을 다른 버튼과 같은 폭으로 줄이고 간격을 좁혀 다른 버튼의 설명이 두 줄 안에 들어가게
-        const inner = W - PAD * 2 - 36;
+        const bh = tapSize(this, 40);
+        const list = [
+            [ '도감', 'nb-dex', () => openDex(this, { canSwap: true, back: () => this.closeModal() }) ],
+            [ '설명서', 'nb-manual', () => openManual(this) ]
+        ];
+
+        for (const [ label, ic, fn ] of list)
+        {
+            const sc = bh >= 60 ? 2 : 1; // 아이콘(20×20): 버튼이 낮은 큰 화면은 1배, 손가락 크기로 커진 작은 화면은 2배
+            const bw = Math.max(bh, this.textW(label, 16) + 20 * sc + 6 + 24); // 글자 + 아이콘 + 여백
+            const b = this.button(x, cy - bh / 2, bw, bh, label, () => { initSound(this); if (!this.modal) fn(); }, { size: 16, bg: 0x2f4a3a });
+            const im = this.add.image(0, bh / 2, ic).setScale(sc);
+            const span = im.displayWidth + 6 + b.t.width;
+
+            im.x = (bw - span) / 2 + im.displayWidth / 2;
+            b.t.x = im.x + im.displayWidth / 2 + 6 + b.t.width / 2;
+            b.c.addAt(im, 1);
+            x += bw + 8;
+        }
+
+        return x;
+    }
+
+    // 오른쪽 세로 줄 [배너] [기록] [만든 사람]: 영역(x, y, w, h) 위쪽부터 손가락 크기로 쌓는다
+    drawSide (x, y, w, h)
+    {
+        const items = [
+            { label: PROMO.bannerButton, run: () => openBanners(this.game), icon: 'pb-banner' },
+            { label: '기록', run: () => this.openRecords() },
+            { label: PROMO.creditsButton, run: () => openCredits(this), icon: 'pb-credits' }
+        ];
+        const gap = 10;
+        const min = tapSize(this, 44);
+        const bh = Math.max(min, Math.min(Math.round(min * 1.3), Math.floor((h - gap * (items.length - 1)) / items.length)));
+
+        items.forEach((it, i) =>
+        {
+            const b = this.button(x, y + i * (bh + gap), w, bh, it.label, () =>
+            {
+                initSound(this);
+                if (!this.modal) it.run(); // 다른 창이 떠 있으면 무시
+            }, { size: 16, up: true, bg: 0x2f4a3a });
+
+            if (it.icon) iconLeft(this, b, w, bh, it.icon);
+        });
+    }
+
+    // 오른쪽 아래 모서리 큰 [출격] (눈에 제일 띄는 금색, 아이콘 3배 + 큰 글씨)
+    drawGo (x, y, w, h)
+    {
+        const b = this.button(x, y, w, h, '출격', () => { initSound(this); if (!this.modal) this.openStages(); }, {
+            size: 38, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ]
+        });
+        const im = this.add.image(0, h / 2, 'nb-go').setScale(this.small ? 3 : 4).setOrigin(0.5);
+        const span = im.displayWidth + 12 + b.t.width;
+
+        if (span <= w - 12)
+        {
+            im.x = (w - span) / 2 + im.displayWidth / 2;
+            b.t.x = im.x + im.displayWidth / 2 + 12 + b.t.width / 2;
+            b.c.addAt(im, 1);
+        }
+        else im.destroy();
+    }
+
+    // [기록] 창: 스테이지별 최고 기록(열린 스테이지만) + 무한 모드 최고 기록 (기획서 10.9, 10.14)
+    // 기록 = 끝까지 버틴 마지막 웨이브 (waveRecord, 모든 화면 같은 문구)
+    openRecords ()
+    {
+        const small = isSmall(this);
+        const MW = small ? 900 : 600;
+        const m = this.openModal(MW, 400);
+        const c = m.c;
+        const bh = tapSize(this, 52);
+        const L = m.x + 32;
+        const below = (t, gap) => t.y + t.height + gap;
+
+        const title = this.text(c, L, m.y + 24, '기록', 26, C.amb, { big: true });
+
+        this.button(m.x + MW - 32 - 150, m.y + 18, 150, bh, '닫기', () => this.closeModal(), { parent: c, size: 18 });
+        let y = Math.max(below(title, 0), m.y + 18 + bh) + 18;
+
+        // 이름 칸 폭을 맞춰 두 칸으로 (이름 · 기록)
+        const rows = (list, color) =>
+        {
+            const nameW = Math.max(...list.map((r) => this.textW(r.name, 17))) + 28;
+
+            for (const r of list)
+            {
+                const n = this.text(c, L + 12, y, r.name, 17, C.ink, { shadow: 0 });
+
+                this.text(c, L + 12 + nameW, y, r.rec, 17, color, { shadow: 0, wrap: MW - 64 - 12 - nameW });
+                y = below(n, 10);
+            }
+        };
+
+        y = below(this.text(c, L, y, '최고 기록', 20, C.cream, { big: true }), 10);
+        rows(STAGES.stages.filter((st) => stageOpen(st.id)).map((st) => ({ name: st.name, rec: waveRecord(stageBest(st.id)) })), C.cream);
+
+        y += 14;
+        y = below(this.text(c, L, y, '무한 모드 최고 기록', 20, C.amb, { big: true }), 10);
+        const eb = endlessBestList();
+
+        if (eb.length) rows(eb.map((e) => ({ name: e.name, rec: waveRecord(e.wave) })), C.amb);
+        else y = below(this.text(c, L + 12, y, '스테이지를 처음 깨면 무한 모드가 열려요', 16, C.mut, { shadow: 0, wrap: MW - 76 }), 10);
+
+        this.fitModal(m, y + 20 - m.y);
+    }
+
+    // 아래 버튼 줄 7개: left~right(판 안쪽 여백 18) 안에 가운데로
+    drawButtons (y, left, right)
+    {
         const gap = this.small ? 6 : GAP;
-        const goK = this.small ? 1 : 1.6;
-        const unit = Math.min(190, Math.floor((inner - gap * 9) / (9 + goK)));
-        const goW = Math.floor(unit * goK);
-        const total = goW + unit * 9 + gap * 9;
-        let x = Math.round((W - total) / 2);
+        const N = 7;
+        const inner = right - left - 36;
+        const unit = Math.min(190, Math.floor((inner - gap * (N - 1)) / N));
+        const total = unit * N + gap * (N - 1);
+        let x = Math.round(left + (right - left - total) / 2);
         const open = slotOpen();
 
-        // 버튼: 위에 아이콘(2배, 잠겨 있으면 자물쇠), 가운데 이름, 아래 작은 설명. [출격]은 아이콘을 이름 왼쪽에 3배로
-        // 작은 화면(폰): 글씨가 커서 [아이콘 이름]을 한 줄로 위에, 설명은 그 아래 두 줄까지 (버튼 폭 안에서 줄바꿈)
+        // 버튼: 위에 아이콘(2배, 잠겨 있으면 자물쇠), 가운데 이름, 아래 작은 설명 한 줄. 
+        // 작은 화면(폰): 글씨가 커서 [아이콘 이름]을 한 줄로 위에, 설명은 그 아래 한 줄
+        // sub = 설명 문구 또는 [긴 문구, 짧은 문구, ...] → 버튼 폭에 들어가는 가장 앞(긴) 문구를 고른다
         const small = this.small;
-        // style.stack = 큰 화면에서도 작은 화면처럼 [아이콘 이름] 한 줄 + 설명 두 줄 (설명이 긴 잠긴 [메이팅])
-        const btn = (w, label, onPress, style = {}, sub, ic, locked) =>
+        const subSize = 13;
+        const pickSub = (sub, w) =>
         {
-            const small = this.small || style.stack;
-            const ty = small ? (style.wide || !sub ? ROW_H / 2 : 30) : ic && !style.wide ? (sub ? 60 : 66) : sub ? ROW_H / 2 - 12 : undefined;
+            if (!sub) return null;
+            const list = Array.isArray(sub) ? sub : [ sub ];
+
+            return list.find((s) => this.textW(s, subSize) <= w - 10) || list[list.length - 1];
+        };
+        const btn = (w, label, onPress, style = {}, subIn, ic, locked) =>
+        {
+            const sub = pickSub(subIn, w);
+            const ty = small ? (sub ? ROW_H / 2 - fs(this, subSize) / 2 - 4 : ROW_H / 2) : ic ? (sub ? 60 : 66) : sub ? ROW_H / 2 - 12 : undefined;
             const b = this.button(x, y, w, ROW_H, label, () => { initSound(this); if (!this.modal) onPress(); }, { size: 20, ty, ...style });
 
-            if (ic && small && !style.wide)
+            if (ic && small)
             {
                 const im = this.add.image(0, ty, locked ? 'lock' : ic).setScale(locked ? 2 : style.icScale || 2).setOrigin(0.5);
                 const span = im.displayWidth + 8 + b.t.width;
@@ -449,28 +573,17 @@ export class Nest extends Scene
                 }
                 else im.destroy(); // 이름이 길면 아이콘은 빼고 이름만
             }
-            else if (ic && style.wide)
-            {
-                const im = this.add.image(0, ROW_H / 2, ic).setScale(3).setOrigin(0.5);
-                const span = im.displayWidth + 12 + b.t.width;
-
-                im.x = (w - span) / 2 + im.displayWidth / 2;
-                b.t.x = im.x + im.displayWidth / 2 + 12 + b.t.width / 2;
-                b.c.addAt(im, 1);
-            }
-            else if (ic && !small)
+            else if (ic)
             {
                 b.c.addAt(this.add.image(w / 2, 26, locked ? 'lock' : ic).setScale(locked ? 2 : style.icScale || 2), 1);
             }
 
-            if (sub && small)
+            if (sub)
             {
-                b.c.add(this.add.text(w / 2, 30 + fs(this, 20) / 2 + 6, sub, {
-                    fontFamily: b.t.style.fontFamily, fontSize: `${fs(this, 13)}px`, color: C.mut, align: 'center', lineSpacing: 0,
-                    wordWrap: { width: w - 6, useAdvancedWrap: true }
-                }).setOrigin(0.5, 0));
+                const sy = small ? ty + fs(this, 20) / 2 + 4 : ic ? 82 : ROW_H / 2 + 18;
+
+                b.c.add(this.add.text(w / 2, sy, sub, { fontFamily: b.t.style.fontFamily, fontSize: `${fs(this, subSize)}px`, color: C.mut }).setOrigin(0.5, small ? 0 : 0.5));
             }
-            else if (sub) b.c.add(this.add.text(w / 2, ic ? 82 : ROW_H / 2 + 18, sub, { fontFamily: b.t.style.fontFamily, fontSize: `${fs(this, 13)}px`, color: C.mut }).setOrigin(0.5));
 
             x += w + gap;
 
@@ -478,33 +591,33 @@ export class Nest extends Scene
         };
         const dim = { bg: 0x241b14, color: '#8a7a66' };
 
-        btn(goW, '출격', () => this.openStages(), { size: 30, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ], wide: true }, null, 'nb-go');
-        btn(unit, '도감', () => openDex(this, { canSwap: true, back: () => this.closeModal() }), { bg: 0x2f4a3a }, null, 'nb-dex');
         btn(unit, '모프 슬롯', () =>
         {
             if (slotOpen()) openMorphSlot(this, () => this.closeModal());
             else { sfx.no(); this.toast(`성체(Lv.${UNLOCK_LV})가 되면 열려요`); }
         }, open ? { bg: 0x7a2e5a, color: '#ffffff' } : dim, open ? null : '성체에 열림', 'nb-morph', !open);
-        btn(unit, '설명서', () => openManual(this), { bg: 0x2f4a3a }, null, 'nb-manual');
         const uOpen = upgradeOpen();
+        const dLv = slotLv('dealer');
+        const sLv = slotLv('skill');
 
         btn(unit, '슬롯 강화', () =>
         {
             if (upgradeOpen()) openUpgrade(this);
             else { sfx.no(); this.toast(`아무 판에서나 웨이브 ${NEST.prep.unlockWave}에 도달하면 열려요`); }
-        }, uOpen ? { bg: 0x2e4a7a, color: '#ffffff' } : dim, uOpen ? `딜러 Lv${slotLv('dealer')} · 스킬 Lv${slotLv('skill')}` : `웨이브 ${NEST.prep.unlockWave}에 열림`, 'nb-upgrade', !uOpen);
+        }, uOpen ? { bg: 0x2e4a7a, color: '#ffffff' } : dim,
+        uOpen ? [ `딜러 Lv${dLv} · 스킬 Lv${sLv}`, `딜러${dLv} · 스킬${sLv}`, `딜러 Lv${dLv}` ] : [ `웨이브 ${NEST.prep.unlockWave}에 열림`, `웨이브 ${NEST.prep.unlockWave}` ], 'nb-upgrade', !uOpen);
         const fOpen = feedOpen();
 
         btn(unit, '먹이주기', () =>
         {
             if (feedOpen()) openFeed(this);
             else { sfx.no(); this.toast('보스를 처음 잡으면 열려요'); }
-        }, fOpen ? { bg: 0x7a4a1e, color: '#ffffff' } : dim, fOpen ? `버프 ${buffList().length}/${MAX_BUFFS}` : '보스 처치로 열림', 'nb-feed', !fOpen);
+        }, fOpen ? { bg: 0x7a4a1e, color: '#ffffff' } : dim, fOpen ? `버프 ${buffList().length}/${MAX_BUFFS}` : [ '보스 처치로 열림', '보스 처치' ], 'nb-feed', !fOpen);
         // 일일: 미션(크레 Lv5) 또는 일일 보스(숲 첫 클리어)가 열리면. 받을 게 있으면 빨간 점 (기획서 10.8)
         const dOpen = dailyOpen();
         const BD = DAILY.boss;
-        const dSub = !dOpen ? `Lv.${DAILY.missions.unlockLv}에 열림`
-            : [ missionsOpen() && claimableCount() ? `보상 ${claimableCount()}개` : null, bossOpen() ? `보스 ${bossLeft()}/${BD.perDay}` : null ].filter(Boolean).join(' · ') || '미션 진행 중';
+        const dParts = [ missionsOpen() && claimableCount() ? `보상 ${claimableCount()}개` : null, bossOpen() ? `보스 ${bossLeft()}/${BD.perDay}` : null ].filter(Boolean);
+        const dSub = !dOpen ? `Lv.${DAILY.missions.unlockLv}에 열림` : dParts.length ? [ dParts.join(' · '), ...dParts ] : '미션 진행 중';
         const db = btn(unit, '일일', () =>
         {
             if (dailyOpen()) openDaily(this, { onBoss: (boss) => this.scene.start('Game', { daily: boss }) });
@@ -513,28 +626,30 @@ export class Nest extends Scene
 
         if (dOpen && hasDailyAlert()) this.redDot(db.c, unit);
 
-        // 메이팅: Lv.100 크레 2마리에 열림 (기획서 10.20). 잠겨 있으면 몇 마리 모았는지
+        // 메이팅: Lv.100 크레 2마리에 열림 (기획서 10.20). 잠겨 있으면 몇 마리 모았는지 (자세한 조건은 누르면 알림)
         const mOpen = mateOpen();
-        const mLock = `Lv${UNLOCK.level} 성체 ${UNLOCK.count}마리 필요 (현재 ${Math.min(topCount(), UNLOCK.count)}/${UNLOCK.count})`;
+        const have = Math.min(topCount(), UNLOCK.count);
+        const mLock = `Lv${UNLOCK.level} 성체 ${UNLOCK.count}마리 필요 (현재 ${have}/${UNLOCK.count})`;
         const eggsReady = SV.eggs.filter((e) => e.hatch <= Date.now()).length;
         const mb = btn(unit, '메이팅', () =>
         {
             if (mateOpen()) openMating(this);
             else { sfx.no(); this.toast(`${mLock} — Lv.${UNLOCK.level} 크레가 ${UNLOCK.count}마리 있으면 열려요`); }
-        }, mOpen ? { bg: 0x7a3a3a, color: '#ffffff', icScale: 1.5 } : { ...dim, stack: true }, mOpen ? (SV.eggs.length ? `알 ${SV.eggs.length}/${MATE_EGGS.incubatorMax}` : `내 크레 ${SV.cres.length}`) : (this.small ? `Lv${UNLOCK.level}\n현재 ${Math.min(topCount(), UNLOCK.count)}/${UNLOCK.count}` : mLock.replace(' (', '\n(')), 'egg-lilly', !mOpen);
+        }, mOpen ? { bg: 0x7a3a3a, color: '#ffffff', icScale: 1.5 } : dim,
+        mOpen ? (SV.eggs.length ? `알 ${SV.eggs.length}/${MATE_EGGS.incubatorMax}` : `내 크레 ${SV.cres.length}`) : [ `Lv${UNLOCK.level} 성체 ${have}/${UNLOCK.count}`, `Lv${UNLOCK.level} ${have}/${UNLOCK.count}`, `${have}/${UNLOCK.count}` ], 'egg-lilly', !mOpen);
 
         if (mOpen && eggsReady) this.redDot(mb.c, unit);
 
-        // 뉴칼레도니아: 메이팅 알이 처음 부화하면 열림 (기획서 10.21)
+        // 숲(뉴칼레도니아 숲): 메이팅 알이 처음 부화하면 열림 (기획서 10.21). 버튼 이름은 짧게 "숲", 여는 화면 제목은 "뉴칼레도니아 숲"
         const nOpen = forestOpen();
 
         ensureForestIcon(this);
-        btn(unit, '뉴칼레도니아', () =>
+        btn(unit, '숲', () =>
         {
             if (forestOpen()) openForest(this);
             else { sfx.no(); this.toast(`${FOREST.unlock.lockText} — 메이팅 알이 처음 부화하면 열려요`); }
-        }, nOpen ? { bg: 0x2f5a2a, color: '#ffffff', size: 16 } : { ...dim, size: 16 },
-        nOpen ? `버프 ${habitatList().filter((h) => h.tier > 0).length}/${MORPH_IDS.length}` : (this.small ? '첫 해칭 시\n해제' : FOREST.unlock.lockText), 'nb-forest', !nOpen);
+        }, nOpen ? { bg: 0x2f5a2a, color: '#ffffff' } : dim,
+        nOpen ? `버프 ${habitatList().filter((h) => h.tier > 0).length}/${MORPH_IDS.length}` : [ FOREST.unlock.lockText, '첫 해칭' ], 'nb-forest', !nOpen);
 
         // 꾸미기: 숲 첫 클리어에 열림 (기획서 10.2-1)
         const kOpen = decoOpen();
@@ -543,7 +658,7 @@ export class Nest extends Scene
         {
             if (decoOpen()) openDeco(this);
             else { sfx.no(); this.toast(`${stageName0(DAILY.deco.unlockClear)} ${WAVES.totalWaves}웨이브를 클리어하면 열려요`); }
-        }, kOpen ? { bg: 0x5a3a7a, color: '#ffffff' } : dim, kOpen ? `장식 ${DECO.filter((d) => decoOwned(d.id)).length}/${DECO.length}` : (this.small ? '숲 클리어\n에 열림' : '숲 클리어에 열림'), 'nb-deco', !kOpen);
+        }, kOpen ? { bg: 0x5a3a7a, color: '#ffffff' } : dim, kOpen ? `장식 ${DECO.filter((d) => decoOwned(d.id)).length}/${DECO.length}` : [ `${stageName0(DAILY.deco.unlockClear)} 클리어에 열림`, `${stageName0(DAILY.deco.unlockClear)} 클리어` ], 'nb-deco', !kOpen);
     }
 
     // 버튼 오른쪽 위 빨간 점 (받을 게 있음). 살짝 커졌다 작아짐
