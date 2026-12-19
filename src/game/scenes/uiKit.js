@@ -311,7 +311,7 @@ export const UI_KIT = {
 
     // 누르는 버튼(터치·마우스 모두). 반환값의 setEnabled / setLabel로 상태를 바꾼다.
     // setEnabled(false, 이유)로 흐리게 하면, 눌렀을 때 버튼 위에 그 이유를 잠깐 띄운다(blockedTap).
-    // style: size 글자 크기, color 글자 색, bg 바탕색, grad 바탕 그라데이션, parent 넣을 곳, up 뗄 때 실행, ty 글자 세로 자리(기본 가운데)
+    // style: size 글자 크기, color 글자 색, bg 바탕색, grad 바탕 그라데이션, parent 넣을 곳, up 뗄 때 실행, ty 글자 세로 자리(기본 가운데), quiet 누르는 소리 없음
     button (x, y, w, h, label, onPress, style = {})
     {
         const c = this.add.container(x, y);
@@ -348,6 +348,7 @@ export const UI_KIT = {
             if (!enabled) { if (why) blockedTap(this, c, w, why); return; }
             down = true;
             draw();
+            if (!style.quiet) sfx.tap(); // 판 밖 버튼 누르는 소리 (기획서 10.24, 아주 짧고 작게)
             if (!style.up) onPress();
         });
         hit.on('pointerup', () =>

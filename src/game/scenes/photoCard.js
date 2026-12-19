@@ -325,6 +325,6 @@ export function openPhoto (scene, opts = {})
     const closeY = m.y + MH - 24 - bh;
     const saveY = Math.max(y + 10, closeY - 12 - sbh);
 
-    scene.button(x, saveY, w, sbh, '저장', () => { sfx.merge(); saveCard(scene); }, { parent: c, size: 22, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ], up: true });
+    scene.button(x, saveY, w, sbh, '저장', () => { sfx.shutter(); saveCard(scene); }, { parent: c, size: 22, color: '#3a1d00', grad: [ 0xffd36b, 0xe09b1d ], up: true });
     scene.button(x, Math.max(closeY, saveY + sbh + 10), w, bh, '닫기', () => { initSound(scene); scene.closeModal(); if (opts.onClose) opts.onClose(); }, { parent: c, size: 18 });
 }

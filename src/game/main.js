@@ -9,6 +9,7 @@ import { settleLeftRun } from './battle/battle';
 import { setAdGame, setAdTestSkip } from '../ads/adService';
 import { resetAdDay, claimAdOutfits } from '../ads/adLimits';
 import { saveSV } from './save';
+import { setupAudio } from './audio/audioCore';
 
 // 게임 설정 안내: https://docs.phaser.io/api-documentation/typedef/types-core#gameconfig
 const config = {
@@ -18,6 +19,8 @@ const config = {
     parent: 'game-container',
     backgroundColor: '#1d2b1f',
     pixelArt: true,
+    // 소리는 Phaser 소리 기능 대신 audio/audioCore.js가 직접 만든다(음원 파일 없이 코드로, 기획서 10.24)
+    audio: { noAudio: true },
     // 게임 크기(정수)는 screen.js가 화면 비율에 맞춰 정하고(16:9보다 넓으면 가로, 좁으면 세로를 늘림),
     // 그 크기를 칸에 꼭 맞게 확대·축소한다(FIT). 노치·홈바 피하기는 screen.js와 index.html이 맡는다.
     scale: {
@@ -35,6 +38,7 @@ const config = {
 
 const StartGame = (parent) => {
     setupScreen();
+    setupAudio(); // 첫 터치에 소리 켜기 · 탭을 바꾸면 소리 멈춤 (기획서 10.24)
     startSeenClock(); // 오프라인 보상용: 게임이 켜져 있는 시간을 남김 (기획서 10.8)
     settleLeftRun(); // 지난번에 판 도중 페이지를 떠났으면 그때까지의 보상을 정산 (둥지 화면이 한 번 알려 줌)
 

@@ -45,6 +45,7 @@ export function startEggBonus (scene, eggs)
     S.egg = { phase: 'wait', eggs, after: S.fs };
     S.fs = 0;
     scene.jackpot('알 보너스!');
+    scene.time.delayedCall(500, () => sfx.eggBonus()); // 잭팟 소리 뒤에 알이 굴러오는 소리
     scene.refreshHud();
     scene.time.delayedCall(1400, () => { if (scene.S === S && !S.over && S.egg) openEggPick(scene); });
 }

@@ -8,7 +8,7 @@ import DEALERS from '../../data/dealers.json';
 import SKILLS from '../../data/skills.json';
 import BATTLE from '../../data/battle.json';
 import { SLOT, setEggWeightMult } from '../slot/slotLogic';
-import { sfx } from '../audio/sfx';
+import { sfx, skillSfx, dealerAttackSfx } from '../audio/sfx';
 import { SV, saveSV, addExp, stageName } from '../save';
 import { grantAdultGift, recordBest } from '../morph/morphLogic';
 import { totals as colTotals, claimFor, pctStr } from '../morph/collection';
@@ -360,7 +360,7 @@ export class Battle
 
         for (let i = 0; i < n; i++) this.spawnAt(o.t, o.m, o.mm || o.m, SPAWNX + i * 6, lane);
 
-        if (T.boss) this.h.banner('보스 ' + T.name + ' 등장!');
+        if (T.boss) { this.h.banner('보스 ' + T.name + ' 등장!'); sfx.bossWarn(); }
         else if (T.runsAway) this.h.banner(T.name + '!');
     }
 
@@ -415,6 +415,7 @@ export class Battle
 
         if (!q.length) return;
         S.wave++;
+        sfx.wave();
         S.queue = q;
         S.active = true;
         S.spawnT = 0;
@@ -617,6 +618,8 @@ export class Battle
         SV.seenBug[e.t] = (SV.seenBug[e.t] || 0) + 1; // 벌레 도감: 잡은 수 (판이 끝날 때 저장)
         S.fl.push({ x: cx(e) + 4, y: e.y - 4, txt: '+' + g, c: '#ffc02e', t: 0.8 });
         sfx.coin();
+        if (e.boss && !e.child) sfx.bossDown();
+        else sfx.kill();
 
         S.fx.push({ k: 'die', b: e.t, x: e.x, y: e.y, t: 0.4, T: 0.4 }); // 죽는 그림 2칸(화면 연출만)
 
@@ -629,7 +632,7 @@ export class Battle
         {
             S.sf += e.drop;
             S.fl.push({ x: cx(e), y: e.y - e.h - 8, txt: '슈퍼푸드+' + e.drop, c: '#ff8fc0', t: 1.4 });
-            sfx.drop();
+            sfx.superfood();
             this.h.banner('슈퍼푸드 +' + e.drop + ' · 스킬 카드를 열어요');
         }
     }
@@ -838,7 +841,7 @@ export class Battle
             if (S.chewT <= 0)
             {
                 S.chewT = 0.6;
-                sfx.chew();
+                sfx.nestHit();
                 if (S.barrier <= 0) this.h.flash(0xff5a4a, 0.12);
             }
 
@@ -930,6 +933,8 @@ export class Battle
             const star = DEALERS.starMult[d.star - 1];
             const dmg = st.dmg * (tg.boss && D.bossMult ? D.bossMult : 1);
             const P = { dmg, slow: D.slow, poison: D.poison ? D.poison * star : 0, stun: D.stun, splash: D.splash, c: D.shotColor, pierce: !!D.armorPierce };
+
+            if (D.family !== 'lg') dealerAttackSfx(D); // 딜러 공격 소리 (종류별, 리키에너스는 아래 쿵)
 
             if (D.snipe)
             {
@@ -1064,14 +1069,12 @@ export class Battle
             S.fx.push({ k: 'ring', x, y: cy(tg), r: K.radius, c: K.color, t: K.time, T: K.time });
             this.hit(tg, K.damage * s.lv * P);
             for (const e of [ ...S.en ]) if (e !== tg && Math.abs(cx(e) - x) < K.radius) this.hit(e, K.splashDamage * s.lv * P);
-            sfx.thump();
             this.h.shake(true);
         }
         else if (s.k === 'tongue')
         {
             S.fx.push({ k: 'tongue', x2: cx(tg), y2: cy(tg), t: 0.3, T: 0.3, w: 2 });
             this.hit(tg, K.damage * s.lv * P, { goldX: K.goldX });
-            sfx.slurp();
         }
         else if (s.k === 'lash')
         {
@@ -1082,12 +1085,10 @@ export class Battle
             }
 
             this.h.flash(0xfff8c0, 0.5);
-            sfx.sparkle();
         }
         else if (s.k === 'egg')
         {
             this.layEgg(s.lv, P);
-            sfx.drop();
             this.h.shake(true);
             this.h.banner(`알 낳기! 새끼 크레 ${K.babies[s.lv - 1]}마리 돌격`);
         }
@@ -1105,7 +1106,6 @@ export class Battle
 
             S.fire = { t: sec, T: sec, spd: K.speed[s.lv - 1] };
             this.h.flash(0xff5a2a, 0.35);
-            sfx.awake();
             this.h.banner(`파이어업! ${sec}초간 딜러 공격 속도 +${Math.round(K.speed[s.lv - 1] * 100)}%`);
         }
         else if (s.k === 'tail')
@@ -1121,10 +1121,10 @@ export class Battle
             s.used = 1;
             this.h.flash(0xff4f8b, 0.6);
             this.h.shake(false);
-            sfx.jackpot();
             this.h.banner('꼬리 자르기! 프로그버트로 변신');
         }
 
+        skillSfx(s.k); // 스킬마다 다른 소리 (sound.json skill_스킬id)
         S.casts++; // 일일 미션: 스킬 사용 (자동 포함)
         s.cdT = (K.cd || 0) * (this.SY.as ? SYN.asSkillCooldown : 1) * (this.SY.nc >= 4 ? SYN.ncSkillCooldown4 : 1) * Math.max(MIN_SKILL_CD, 1 - S.buff.skillCd - (S.forest ? S.forest.skillCd : 0)); // 먹이 버프 + 숲 버프(초초): 대기시간
     }
@@ -1564,8 +1564,7 @@ export class Battle
         S.dragonUsed = true;
         S.dragon = { pow, cd: DRAGON.firstDelay, hold: true, breaths: 0 };
         this.SY = this.synergy();
-        sfx.merge();
-        if (this.h.dragon) this.h.dragon({ from });
+        if (this.h.dragon) this.h.dragon({ from }); // 합체 소리는 연출(dragonUi.js)이 낸다
 
         return true;
     }
@@ -1610,7 +1609,7 @@ export class Battle
         G.cd = DRAGON.cooldown;
         G.breaths++;
         S.fx.push({ k: 'breath', x0, x1, t: 0.8, T: 0.8 });
-        sfx.thump();
+        sfx.dragonBreath();
         for (const e of hits) this.hit(e, each);
     }
 

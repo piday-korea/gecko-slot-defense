@@ -1,5 +1,6 @@
 import { Scene } from 'phaser';
 import { initSound, sfx } from '../audio/sfx';
+import { playBgm, bgmFor } from '../audio/bgm';
 import { SV, saveSV, need, stageName, stageIndex } from '../save';
 import { heroKey, HERO_FRAME } from '../art/morphArt';
 import { morphName, gradeOf, slotOpen, UNLOCK_LV } from '../morph/morphLogic';
@@ -94,11 +95,13 @@ export class Nest extends Scene
         this.buildFx();
         this.buildToast();
         this.draw();
+        playBgm(bgmFor('nest')); // 둥지 곡 (기획서 10.24)
 
         // 창을 닫으면(도감에서 모프를 바꿨을 수도 있으니) 둥지를 다시 그린다.
         // 수집 보너스 알림을 닫은 뒤에 오프라인 보상이 남아 있으면 이어서 띄운다
         this.onModalClosed = () =>
         {
+            playBgm(bgmFor('nest')); // 뉴칼레도니아 숲 창을 닫으면 둥지 곡으로 (같은 곡이면 그대로 이어짐)
             closeNamePopup();
             this.draw();
             this.checkOutfitAchieve(); // 창 안에서 첫 해칭 등을 이뤘을 수도
@@ -164,7 +167,7 @@ export class Nest extends Scene
         const below = (t, gap) => t.y + t.height + gap;
         let y = m.y + 24;
 
-        sfx.jackpot();
+        sfx.forestOpen();
         this.flash(0xc8ffb0, 0.35);
         y = below(this.text(m.c, m.x + 28, y, FOREST.unlock.notice, 26, '#9be36b', { big: true }), 10);
         y = below(this.text(m.c, m.x + 28, y, '부화한 크레들이 뉴칼레도니아 숲에 살기 시작했어요. 모프마다 크레가 많이 살수록(1·3·5·10마리) 그 모프의 숲 버프가 세져요. 숲 버프는 본게임·무한 모드·일일 보스에 모두 들어가요.', 15, C.ink, { shadow: 0, wrap: W - 56 }), 16);
@@ -905,7 +908,7 @@ export class Nest extends Scene
 
         this.hearts(r.kind === 'gain' ? (lv >= 4 ? 5 : 3) : 1, r.lvUp > 0);
         if (r.kind === 'full' && (!this.fullTold || Date.now() - this.fullTold > 4000)) { this.fullTold = Date.now(); this.bubble('오늘은 충분히 교감했어요'); }
-        if (r.kind === 'gain') sfx.place();
+        if (r.kind === 'gain') sfx.pet(); // 뽀용 (하트)
         this.refreshBond();
 
         this.reactHero((done) =>

@@ -184,7 +184,7 @@ export function openDress (scene, opts = {})
         }
         else if (own)
         {
-            scene.button(bx, by, bw, cbh, '입기', () => { initSound(scene); putOn(cre.id, it.id); sfx.merge(); state.off = sv.offset(); changed(); reopen(); },
+            scene.button(bx, by, bw, cbh, '입기', () => { initSound(scene); putOn(cre.id, it.id); sfx.dress(); state.off = sv.offset(); changed(); reopen(); },
                 { parent: R, size: 17, color: '#1d2a10', bg: 0x9be36b, up: true });
         }
         else if (it.how === 'shop')
@@ -195,7 +195,8 @@ export function openDress (scene, opts = {})
 
                 if (!r.ok) { sfx.no(); if (scene.toast && r.why === 'gold') scene.toast('둥지 골드가 모자라요'); return; }
                 putOn(cre.id, it.id); // 사면 바로 입혀 줌
-                sfx.merge();
+                sfx.buy();
+                scene.time.delayedCall(250, () => sfx.dress());
                 state.off = sv.offset();
                 changed();
                 reopen();

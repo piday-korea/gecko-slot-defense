@@ -327,7 +327,8 @@ function doMate (scene)
     const eggs = mate(state.a, state.b);
 
     if (!eggs.length) { sfx.no(); return; }
-    sfx.egg();
+    sfx.mate(); // 두근두근 → 뽕(알 낳기)
+    scene.time.delayedCall(1100, () => sfx.lay());
     scene.flash(0xfff3c0, 0.35);
     if (scene.toast) scene.toast(`알 ${eggs.length}개를 낳았어요! ${EGGS.hatchHours}시간 뒤에 부화해요`);
     openMating(scene);
@@ -350,7 +351,7 @@ function doHatch (scene, eggId)
 
     const v = r.cre;
 
-    sfx.jackpot();
+    sfx.hatch();
     scene.flash(0xffe066, 0.5);
     scene.cameras.main.shake(300, 0.005);
     infoBox(scene, '팡! 부화했어요!', [
