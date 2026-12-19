@@ -224,7 +224,7 @@ export function startDragonIntro (scene, m)
     scene.dragonIntro = { from: m.from, t0: scene.lastT || 0, S: scene.S, burst: false };
     scene.dragonPos = null;
     scene.shake();
-    sfx.awake();
+    sfx.dragonMerge();
     scene.showBanner('하늘의 용 합체!');
 }
 
@@ -427,7 +427,7 @@ function drawGather (scene, I, k, gx, gy, a2)
             I.burst = true;
             scene.flash('#ffffff', 0.55);
             scene.fieldCam.shake(300, 0.008);
-            sfx.merge();
+            sfx.dragonBurst();
         }
 
         const g = (k - GATHER) / (BURST + 0.35 - GATHER);

@@ -100,7 +100,7 @@ export function openDeco (scene, opts = {})
 
                 if (!r.ok) { sfx.no(); if (scene.toast && r.why === 'gold') scene.toast('둥지 골드가 모자라요'); return; }
 
-                sfx.merge();
+                sfx.buy();
                 if (scene.refreshBack) scene.refreshBack(); // 창 뒤 둥지 화면의 골드·장식도 바로 바꿈
                 openDeco(scene, opts);
                 if (scene.jackpot) scene.jackpot(it.name, { x: x + CW / 2, y: py + ph / 2 });

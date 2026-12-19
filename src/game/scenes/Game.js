@@ -1,6 +1,9 @@
 import { Scene } from 'phaser';
 import { FONT, FONT_BIG } from '../fonts';
 import { initSound, isMuted, setMuted, sfx, startTick, stopTick } from '../audio/sfx';
+import { setPauseDuck } from '../audio/audioCore';
+import { playBgm, bgmFor } from '../audio/bgm';
+import { openSettings } from './settingsScreen';
 import { SLOT, genGrid, evalGrid, isFamily, resolveSpin, spinCost, symbolLabel, randomSymbol } from '../slot/slotLogic';
 import { Battle, DL, SK, EN, FW, FH, LANE, COLX, HXC, FRONT, cx, speciesName } from '../battle/battle';
 import { bugColor, bugFrameOffset } from '../art/bugArt';
@@ -299,6 +302,7 @@ export class Game extends Scene
         this.scale.on('resize', onResize);
         this.events.once('shutdown', () => this.scale.off('resize', onResize));
         this.events.once('shutdown', closeAd); // 화면이 바뀌면 떠 있는 광고 영상을 멈추고 없앤다
+        this.events.once('shutdown', () => setPauseDuck(false)); // 멈춘 채 화면을 떠나도 소리는 원래대로
 
         // 판 도중 페이지를 떠나면(새로고침·창 닫기·다른 앱으로 전환) 지금까지의 판 기록을 저장해 둔다.
         // 다음에 켜면 그 기록으로 정산한다(battle.js saveLeftRun·settleLeftRun). 첫 웨이브 전이면 아무것도 쓰지 않은 채로 남는다
@@ -412,6 +416,8 @@ export class Game extends Scene
         this.infoSig = null;
         this.skSig = null;
         this.userPaused = false;
+        setPauseDuck(false);
+        this.lostSfx = false; // 이번 판에 패배 소리를 냈는지 (둥지가 무너질 때 한 번)
         this.drawPauseUi();
         this.pauseBtn.setLabel('멈춤');
         this.disarm();
@@ -620,11 +626,12 @@ export class Game extends Scene
 
         this.endBtn = top(88, '판 끝내기', () => this.endPress());
         this.fullBtn = top(88, '전체 화면', () => this.toggleFull(), { up: true });
-        this.muteBtn = top(72, '소리 켬', () =>
+        // [소리 켬/끔]: 배경음악·효과음을 함께 끄고 켠다. [설정]의 켜짐/꺼짐과 같은 값이라 저장된다 (기획서 10.24)
+        this.muteBtn = top(72, isMuted() ? '소리 끔' : '소리 켬', () =>
         {
             initSound(this);
             setMuted(!isMuted());
-            this.muteBtn.setLabel(isMuted() ? '소리 끔' : '소리 켬');
+            this.drawMuteBtn();
         });
         this.manualBtn = top(72, '설명서', () => { initSound(this); if (!this.modal) openManual(this); }, { bg: 0x2f4a3a });
         this.dexBtn = top(60, '도감', () => { initSound(this); if (!this.modal) openDex(this); }, { bg: 0x2f4a3a });
@@ -1031,6 +1038,7 @@ export class Game extends Scene
         initSound(this);
         this.userPaused = on;
         S.paused = on;
+        setPauseDuck(on); // 멈춘 동안 배경음악은 작게, 효과음은 멈춤 (기획서 10.24)
         this.pauseBtn.setLabel(on ? '계속' : '멈춤');
         this.drawPauseUi();
         if (!on) this.autoNext();
@@ -1050,11 +1058,43 @@ export class Game extends Scene
 
         c.add(back);
         this.text(c, W / 2, H / 2 - 70, '일시정지', 56, C.amb, { big: true, shadow: 4 }).setOrigin(0.5);
-        this.button(Math.round(W / 2 - 130), H / 2 + 10, 260, tapSize(this, 76), '계속하기', () => this.setPause(false), {
+        const cb = tapSize(this, 76);
+
+        this.button(Math.round(W / 2 - 130), H / 2 + 10, 260, cb, '계속하기', () => this.setPause(false), {
             parent: c, size: 24, color: '#3a1d00', grad: SPIN_GRAD
         });
+        // [설정]: 타이틀 화면과 같은 설정 창 (배경음악·효과음 볼륨, 기획서 10.24)
+        const sb = tapSize(this, 56);
+
+        this.button(Math.round(W / 2 - 100), H / 2 + 10 + cb + 14, 200, sb, '설정', () =>
+        {
+            if (this.modal) return;
+            openSettings(this, { onClose: () => this.drawMuteBtn() });
+        }, { parent: c, size: 19, up: true });
         this.modalLayer.add(c);
         this.pauseUi = c;
+    }
+
+    // [소리 켬/끔] 글자를 지금 설정에 맞게
+    drawMuteBtn ()
+    {
+        if (this.muteBtn) this.muteBtn.setLabel(isMuted() ? '소리 끔' : '소리 켬');
+    }
+
+    // 배경음악: 스테이지 곡(일일 보스는 일일 보스 곡), 보스가 전장에 있으면 보스전 곡, 판이 끝나면 멈춤 (기획서 10.24)
+    updateBgm ()
+    {
+        const S = this.S;
+        let id = null;
+
+        if (!S.over)
+        {
+            if (S.daily) id = bgmFor('daily');
+            else if (S.en.some((e) => e.boss && !e.dead)) id = bgmFor('boss');
+            else id = bgmFor(this.stageId);
+        }
+
+        if (id !== this.bgmNow) { this.bgmNow = id; playBgm(id); }
     }
 
     // 스킬 자동 사용 켜기/끄기
@@ -1942,6 +1982,8 @@ export class Game extends Scene
     {
         const S = this.S;
         const dt = Math.min(0.05, delta / 1000);
+
+        this.updateBgm();
 
         if (!S.paused && !S.over)
         {
@@ -3406,6 +3448,13 @@ export class Game extends Scene
     // 모프 슬롯·도감에서 돌아올 때도 다시 부른다(again = true면 소리 없이)
     showEnd (r, again)
     {
+        // 승리·패배 소리 (다시 보여 줄 때는 안 냄). 패배는 둥지가 무너질 때(부활 묻기) 이미 났으면 다시 안 냄
+        if (!again)
+        {
+            if (r.win) sfx.victory();
+            else if (r.lost && !this.lostSfx) sfx.defeat();
+        }
+
         this.stopAutoSpin(null);
         if (this.modal) { this.modal.destroy(); this.modal = null; }
         this.lastEnd = r;
@@ -3599,6 +3648,8 @@ export class Game extends Scene
 
         if (!S || S.over || S.daily || S.revives >= AP.perRun) return false;
 
+        sfx.defeat();
+        this.lostSfx = true;
         this.stopAutoSpin(null);
         if (this.modal) { this.modal.destroy(); this.modal = null; }
         S.paused = true;
@@ -3636,6 +3687,7 @@ export class Game extends Scene
             if (!ok || this.S !== S || S.over || !S.downed) return;
             this.closeModal();
             this.battle.revive(AP.nestRatio);
+            this.lostSfx = false;
             S.paused = !!this.userPaused;
             this.flash(0x9be36b, 0.35);
             this.showBanner(`부활! 둥지 체력 ${Math.ceil(S.nest)}`, AP.bannerSeconds * 1000);

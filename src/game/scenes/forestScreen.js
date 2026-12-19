@@ -5,6 +5,7 @@
 // 그림은 art/forestArt.js(코드로 찍은 픽셀, 바탕은 한 장으로 구워 둠). 움직이는 것은 덩굴(살짝 흔들림)·햇살(천천히 밝아졌다 어두워짐)·크레뿐.
 // 규칙·숫자는 forest/forestLogic.js, data/forest.json. 씬에 text·button·openModal·closeModal·toast(uiKit.js, Nest.js)가 있어야 한다.
 import { initSound, sfx } from '../audio/sfx';
+import { playBgm, bgmFor } from '../audio/bgm';
 import { SV } from '../save';
 import { C, isSmall, sceneH, tapSize, scrollView, fs } from './uiKit';
 import { morphName } from '../morph/morphLogic';
@@ -44,6 +45,7 @@ function pips (g, cx, y, s, tier)
 export function openForest (scene)
 {
     if (scene.modal) { scene.modal.destroy(); scene.modal = null; }
+    playBgm(bgmFor('newcal')); // 숲 곡 (창을 닫으면 둥지가 둥지 곡으로 되돌림, 기획서 10.24)
 
     const W = scene.L.W;
     const H = sceneH(scene);
@@ -366,6 +368,7 @@ function openBuffPanel (scene, parent)
 export function openForestList (scene, morph)
 {
     if (scene.modal) { scene.modal.destroy(); scene.modal = null; }
+    playBgm(bgmFor('newcal'));
 
     const h = habitatList().find((x) => x.id === morph);
 

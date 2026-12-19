@@ -1,92 +1,136 @@
-// 효과음: 파일 없이 코드로 소리를 만든다(v4 프로토타입과 같은 소리).
-// Phaser가 쓰는 Web Audio를 함께 쓰므로, 첫 터치 뒤에 소리가 난다.
-let ctx = null;
-let muted = false;
-let tickTimer = null;
-let lastCoin = 0;
+// 효과음 (기획서 10.24): 파일 없이 코드로 만드는 8비트 소리. 소리 모양(높이·길이·크기)은 src/data/sound.json의 sfx.
+// 쓰는 법: sfx.win(), sfx.stop(릴 번호) 처럼 sound.json의 이름을 그대로 부른다.
+// - 같은 소리는 sfx마다 max개까지만 동시에, 전체는 limit.total개까지 (많이 겹쳐도 시끄럽지 않게)
+// - gap(ms)보다 빨리 또 부르면 건너뜀
+// - 효과음 끔·볼륨 0·탭 바꿈·광고 중에는 아예 만들지 않는다. [멈춤] 중에는 ui 소리(버튼·삑)만
+import { SOUND, getCtx, sfxIn, noise as noiseBuf, sfxAllowed, isMuted, setMuted } from './audioCore';
 
-export function initSound (scene)
+export { isMuted, setMuted };
+
+// 예전 코드 호환: 버튼마다 부르던 "소리 깨우기". 이제 첫 터치 처리는 audioCore가 화면 전체에서 맡는다
+export function initSound () { getCtx(); }
+
+const S = SOUND.sfx;
+const playing = {}; // 이름 → 지금 울리는 소리들이 끝나는 시각 목록
+let all = []; // 전체 효과음이 끝나는 시각 목록
+const lastAt = {}; // 이름 → 마지막으로 낸 시각(ms)
+
+// 음 하나: f 높이, d 길이, w 파형, v 크기, slide 끝 높이 배율, t 시작 시각
+function tone (ac, out, f, d, w, v, slide, t)
 {
-    if (!ctx && scene.sound && scene.sound.context) ctx = scene.sound.context;
-}
+    const o = ac.createOscillator();
+    const g = ac.createGain();
 
-export const isMuted = () => muted;
-export const setMuted = (m) => { muted = m; };
-
-// 삑 소리 하나: f = 높이(Hz), d = 길이(초), slide = 끝 높이 배율, delay = 늦게 시작(초)
-function tone (f, d, type, v, slide, delay)
-{
-    if (!ctx || muted) return;
-    if (ctx.state === 'suspended') ctx.resume();
-
-    const t = ctx.currentTime + (delay || 0);
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-
-    o.type = type || 'square';
+    o.type = w || 'square';
     o.frequency.setValueAtTime(f, t);
-    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + d);
-    g.gain.setValueAtTime(v || 0.05, t);
+    if (slide && slide !== 1) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + d);
+    g.gain.setValueAtTime(v, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g).connect(ctx.destination);
+    o.connect(g).connect(out);
     o.start(t);
     o.stop(t + d + 0.03);
 }
 
-// 치익 하는 잡음
-function noise (d, v, delay)
+// 치익 잡음: d 길이, v 크기, hp 이보다 낮은 소리를 깎음(0이면 그대로)
+function hiss (ac, out, d, v, t, hp)
 {
-    if (!ctx || muted) return;
+    const s = ac.createBufferSource();
+    const g = ac.createGain();
 
-    const t = ctx.currentTime + (delay || 0);
-    const b = ctx.createBuffer(1, Math.floor(ctx.sampleRate * d), ctx.sampleRate);
-    const a = b.getChannelData(0);
+    s.buffer = noiseBuf();
+    g.gain.setValueAtTime(v, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
 
-    for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length);
+    if (hp)
+    {
+        const f = ac.createBiquadFilter();
 
-    const s = ctx.createBufferSource();
-    const g = ctx.createGain();
+        f.type = 'highpass';
+        f.frequency.value = hp;
+        s.connect(f).connect(g);
+    }
+    else s.connect(g);
 
-    s.buffer = b;
-    g.gain.value = v;
-    s.connect(g).connect(ctx.destination);
-    s.start(t);
+    g.connect(out);
+    s.start(t, Math.random() * 0.5);
+    s.stop(t + d + 0.02);
 }
 
-export const sfx = {
-    tick: () => tone(1300 + Math.random() * 400, 0.025, 'square', 0.02),
-    lever: () => { tone(220, 0.08, 'square', 0.08, 0.6); noise(0.08, 0.08); },
-    stop: (i) => { tone(220 - i * 20, 0.12, 'triangle', 0.2, 0.5); noise(0.05, 0.07); },
-    egg: () => tone(1200, 0.12, 'triangle', 0.08, 1.5),
-    reach: () => { for (let i = 0; i < 10; i++) tone(380 + i * 70, 0.13, 'sawtooth', 0.035, 1, i * 0.14); },
-    win: () => [523, 659, 784].forEach((f, i) => tone(f, 0.16, 'square', 0.05, 1, i * 0.08)),
-    jackpot: () =>
-    {
-        [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.2, 'square', 0.06, 1, i * 0.09));
-        for (let i = 0; i < 14; i++) tone(2000 + Math.random() * 2500, 0.05, 'sine', 0.03, 1, 0.7 + i * 0.05);
-        noise(0.4, 0.06, 0.7);
-    },
-    awake: () => { for (let i = 0; i < 12; i++) tone(200 + i * 90, 0.1, 'sawtooth', 0.05, 1, i * 0.05); },
-    no: () => tone(160, 0.12, 'square', 0.05, 0.8),
-    // 아래는 전투 소리 (v4와 같음)
-    coin: () =>
-    {
-        const n = performance.now();
+// 효과음 이름 → 소리 내기. i = 번호(릴 순서 등, sound.json semi만큼 음이 올라감)
+export function play (name, i)
+{
+    const P = S[name];
 
-        if (n - lastCoin < 60) return;
-        lastCoin = n;
-        tone(1900, 0.06, 'square', 0.018, 1.4);
-    },
-    drop: () => [880, 1175, 1568, 2093].forEach((f, i) => tone(f, 0.14, 'triangle', 0.08, 1, i * 0.07)),
-    chew: () => tone(110, 0.12, 'sawtooth', 0.06, 0.6),
-    thump: () => { tone(90, 0.2, 'triangle', 0.25, 0.4); noise(0.12, 0.1); },
-    slurp: () => tone(300, 0.18, 'sine', 0.12, 3),
-    sparkle: () => { for (let i = 0; i < 7; i++) tone(1400 + i * 220, 0.09, 'sine', 0.05, 1, i * 0.04); },
-    place: () => tone(330, 0.09, 'triangle', 0.14, 1.7),
-    merge: () => [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, 0.12, 'triangle', 0.08, 1, i * 0.05)),
-    lvl: () => [523, 784, 1047, 1568].forEach((f, i) => tone(f, 0.25, 'triangle', 0.08, 1, i * 0.12))
-};
+    if (!P || !sfxAllowed(P.ui)) return;
+
+    const now = performance.now();
+
+    if (P.gap && now - (lastAt[name] || -1e9) < P.gap) return;
+
+    const ac = getCtx();
+    const t0 = ac.currentTime;
+
+    // 겹침 제한: 이미 끝난 것은 지우고 센다
+    all = all.filter((e) => e > t0);
+    const mine = (playing[name] || []).filter((e) => e > t0);
+
+    if (mine.length >= (P.max || SOUND.limit.perSound) || all.length >= SOUND.limit.total) { playing[name] = mine; return; }
+
+    lastAt[name] = now;
+    const out = sfxIn();
+    const k = P.semi && i ? Math.pow(2, (P.semi * i) / 12) : 1;
+    let end = 0;
+
+    for (const [ f, d, w, v, slide, t = 0, rnd = 0 ] of P.tones || [])
+    {
+        tone(ac, out, (f + Math.random() * rnd) * k, d, w, v, slide, t0 + t);
+        end = Math.max(end, t + d);
+    }
+
+    for (const q of P.seq || [])
+    {
+        const list = [];
+
+        for (let r = 0; r < (q.repeat || 1); r++) list.push(...q.n);
+        list.forEach((f, j) =>
+        {
+            const t = (q.t || 0) + j * q.gap;
+
+            tone(ac, out, (f + Math.random() * (q.rnd || 0)) * k, q.d, q.w, q.v, q.slide, t0 + t);
+            end = Math.max(end, t + q.d);
+        });
+    }
+
+    for (const [ d, v, t = 0, hp = 0 ] of P.noise || [])
+    {
+        hiss(ac, out, d, v, t0 + t, hp);
+        end = Math.max(end, t + d);
+    }
+
+    mine.push(t0 + end);
+    playing[name] = mine;
+    all.push(t0 + end);
+}
+
+// sfx.이름(번호) 으로 부를 수 있게 sound.json의 이름마다 만든다
+export const sfx = {};
+
+for (const name of Object.keys(S)) sfx[name] = (i) => play(name, i);
+
+// 크레 스킬 사용 소리 (스킬마다 다르게: sound.json skill_스킬id, 없으면 반짝)
+export const skillSfx = (k) => play(S['skill_' + k] ? 'skill_' + k : 'sparkle');
+
+// 딜러 공격 소리: 딜러 능력(dealers.json)에 맞춰 sound.json dealerAttack 순서대로
+export function dealerAttackSfx (D)
+{
+    for (const [ flag, name ] of SOUND.dealerAttack)
+    {
+        if (flag === 'default' || D[flag]) { play(name); return; }
+    }
+}
 
 // 릴이 도는 동안 따다닥 소리
+let tickTimer = null;
+
 export const startTick = () => { if (!tickTimer) tickTimer = setInterval(sfx.tick, 75); };
 export const stopTick = () => { clearInterval(tickTimer); tickTimer = null; };

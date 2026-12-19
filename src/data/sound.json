@@ -1,0 +1,230 @@
+{
+  "_설명": "효과음·배경음악 (기획서 10.24). 음원 파일 없이 코드(Web Audio)로 만드는 8비트 소리. 높이·길이·크기·악보·볼륨을 모두 여기서 조절한다.",
+  "_볼륨": "settings = 설정 기본값(0~100, 켜짐). master = 슬라이더 100일 때 실제 크기. curve = 슬라이더 → 크기 곡선(2면 작은 쪽을 더 섬세하게). fade = 배경음악이 바뀔 때 겹쳐 넘어가는 초. pauseDuck = 일시정지 중 배경음악 크기 배율",
+  "settings": { "bgmVol": 60, "sfxVol": 80, "bgmOn": true, "sfxOn": true },
+  "master": { "bgm": 0.5, "sfx": 0.9 },
+  "curve": 2,
+  "fade": 0.6,
+  "pauseDuck": 0.3,
+  "_겹침": "같은 효과음은 sfx마다 max개까지만 동시에(없으면 limit.perSound), 전체 효과음은 limit.total개까지. 넘치면 새 소리를 건너뛴다. compressor = 소리가 많이 겹쳐도 깨지지 않게 큰 소리를 눌러 주는 장치",
+  "limit": { "perSound": 3, "total": 18 },
+  "compressor": { "threshold": -18, "knee": 12, "ratio": 6, "attack": 0.003, "release": 0.2 },
+
+  "_효과음": "tones = [높이Hz, 길이초, 파형, 크기, 끝높이배율(1=그대로), 시작늦춤초, 높이무작위폭Hz]. seq = 차례로 나는 음 { n 높이들, d 길이, w 파형, v 크기, gap 음 사이 초, t 시작늦춤, repeat 반복, rnd 무작위폭 }. noise = [길이, 크기, 시작늦춤, 고음만 남기기Hz(0=그대로)]. max 동시 수, gap 같은 소리 최소 간격(ms), semi 번호(릴 순서 등)마다 올릴 반음, ui = 일시정지 중에도 나는 소리",
+  "sfx": {
+    "tick":      { "max": 2, "gap": 40, "ui": true, "tones": [[1300, 0.025, "square", 0.02, 1, 0, 400]] },
+    "tap":       { "max": 2, "gap": 50, "ui": true, "tones": [[1500, 0.03, "square", 0.022, 0.75]] },
+    "no":        { "max": 1, "gap": 80, "ui": true, "tones": [[160, 0.12, "square", 0.05, 0.8]] },
+    "preview":   { "max": 1, "gap": 120, "ui": true, "seq": [{ "n": [784, 1047], "d": 0.08, "w": "square", "v": 0.04, "gap": 0.07 }] },
+
+    "lever":     { "max": 1, "tones": [[220, 0.08, "square", 0.08, 0.6]], "noise": [[0.08, 0.08]] },
+    "stop":      { "max": 2, "semi": 2, "tones": [[220, 0.12, "triangle", 0.2, 0.5], [880, 0.03, "square", 0.025, 1]], "noise": [[0.05, 0.07]] },
+    "egg":       { "max": 2, "tones": [[1200, 0.12, "triangle", 0.08, 1.5]] },
+    "reach":     { "max": 1, "seq": [{ "n": [380, 450, 520, 590, 660, 730, 800, 870, 940, 1010], "d": 0.13, "w": "sawtooth", "v": 0.035, "gap": 0.14 }] },
+    "win":       { "max": 1, "seq": [{ "n": [523, 659, 784], "d": 0.16, "w": "square", "v": 0.05, "gap": 0.08 }] },
+    "jackpot":   { "max": 1, "seq": [
+                    { "n": [523, 659, 784, 1047, 784, 1047, 1319, 1568], "d": 0.2, "w": "square", "v": 0.06, "gap": 0.09 },
+                    { "n": [2000], "repeat": 14, "rnd": 2500, "d": 0.05, "w": "sine", "v": 0.03, "gap": 0.05, "t": 0.7 }],
+                  "noise": [[0.4, 0.06, 0.7]] },
+    "eggBonus":  { "max": 1, "tones": [[200, 0.25, "triangle", 0.12, 2]],
+                  "seq": [{ "n": [784, 988, 1175, 1568, 1319, 1568, 2093], "d": 0.1, "w": "triangle", "v": 0.07, "gap": 0.06, "t": 0.1 }] },
+    "superfood": { "max": 1, "tones": [[400, 0.08, "square", 0.06, 2]],
+                  "seq": [{ "n": [1047, 1319, 1568, 2093], "d": 0.12, "w": "triangle", "v": 0.08, "gap": 0.06, "t": 0.06 }] },
+    "awake":     { "max": 1, "seq": [{ "n": [200, 290, 380, 470, 560, 650, 740, 830, 920, 1010, 1100, 1190], "d": 0.1, "w": "sawtooth", "v": 0.05, "gap": 0.05 }] },
+
+    "place":     { "max": 2, "tones": [[330, 0.09, "triangle", 0.14, 1.7]] },
+    "merge":     { "max": 1, "seq": [
+                    { "n": [392, 523, 659, 784, 1047], "d": 0.12, "w": "triangle", "v": 0.08, "gap": 0.05 },
+                    { "n": [1568, 2093, 2637], "d": 0.08, "w": "sine", "v": 0.04, "gap": 0.04, "t": 0.28 }] },
+    "atkShot":   { "max": 3, "gap": 45, "tones": [[1100, 0.03, "square", 0.011, 0.6]] },
+    "atkBite":   { "max": 2, "gap": 70, "tones": [[180, 0.05, "square", 0.028, 0.5]], "noise": [[0.03, 0.02, 0, 1500]] },
+    "atkBoom":   { "max": 2, "gap": 90, "tones": [[140, 0.12, "triangle", 0.07, 0.4]], "noise": [[0.08, 0.025]] },
+    "kill":      { "max": 3, "gap": 50, "tones": [[700, 0.04, "square", 0.018, 1.6]] },
+    "coin":      { "max": 2, "gap": 60, "tones": [[1900, 0.06, "square", 0.018, 1.4]] },
+    "bossWarn":  { "max": 1, "seq": [{ "n": [988, 740, 988, 740], "d": 0.18, "w": "square", "v": 0.05, "gap": 0.22 }],
+                  "tones": [[110, 0.9, "triangle", 0.12, 0.8]] },
+    "bossDown":  { "max": 1, "tones": [[120, 0.4, "triangle", 0.25, 0.3]], "noise": [[0.35, 0.1]],
+                  "seq": [{ "n": [523, 659, 784, 1047], "d": 0.14, "w": "square", "v": 0.05, "gap": 0.1, "t": 0.3 }] },
+    "nestHit":   { "max": 1, "tones": [[110, 0.12, "sawtooth", 0.06, 0.6], [80, 0.14, "triangle", 0.12, 0.6]], "noise": [[0.05, 0.04]] },
+    "thump":     { "max": 2, "gap": 80, "tones": [[90, 0.2, "triangle", 0.25, 0.4]], "noise": [[0.12, 0.1]] },
+    "wave":      { "max": 1, "seq": [{ "n": [523, 784], "d": 0.08, "w": "square", "v": 0.05, "gap": 0.09 }],
+                  "tones": [[1047, 0.2, "square", 0.05, 1, 0.18], [262, 0.3, "triangle", 0.12, 1, 0.18]] },
+    "victory":   { "max": 1, "seq": [{ "n": [523, 659, 784, 1047], "d": 0.12, "w": "square", "v": 0.06, "gap": 0.1 }],
+                  "tones": [[784, 0.12, "square", 0.05, 1, 0.5], [1047, 0.6, "square", 0.06, 1, 0.62], [262, 0.6, "triangle", 0.15, 1, 0.62]] },
+    "defeat":    { "max": 1, "seq": [{ "n": [523, 415, 330], "d": 0.2, "w": "square", "v": 0.05, "gap": 0.22 }],
+                  "tones": [[262, 0.7, "triangle", 0.12, 0.5, 0.66]] },
+
+    "skill_jump":   { "max": 1, "tones": [[300, 0.2, "square", 0.05, 3], [90, 0.2, "triangle", 0.22, 0.4, 0.18]], "noise": [[0.1, 0.08, 0.18]] },
+    "skill_tongue": { "max": 1, "tones": [[300, 0.18, "sine", 0.12, 3], [1200, 0.05, "triangle", 0.05, 0.5, 0.17]] },
+    "skill_lash":   { "max": 1, "seq": [{ "n": [1400, 1620, 1840, 2060, 2280, 2500, 2720], "d": 0.09, "w": "sine", "v": 0.05, "gap": 0.04 }],
+                     "tones": [[2093, 0.3, "triangle", 0.04, 1, 0.28]] },
+    "skill_egg":    { "max": 1, "tones": [[500, 0.08, "sine", 0.12, 1.8], [600, 0.08, "sine", 0.12, 1.8, 0.1], [700, 0.08, "sine", 0.12, 1.8, 0.2]],
+                     "seq": [{ "n": [880, 1175, 1568], "d": 0.1, "w": "triangle", "v": 0.06, "gap": 0.06, "t": 0.3 }] },
+    "skill_fire":   { "max": 1, "seq": [{ "n": [200, 290, 380, 470, 560, 650, 740, 830, 920, 1010, 1100, 1190], "d": 0.1, "w": "sawtooth", "v": 0.045, "gap": 0.05 }],
+                     "noise": [[0.4, 0.04, 0, 800]] },
+    "skill_tail":   { "max": 1, "tones": [[1400, 0.04, "square", 0.06, 0.3]], "noise": [[0.05, 0.08, 0, 2000]],
+                     "seq": [{ "n": [523, 659, 784, 1047, 1319], "d": 0.12, "w": "square", "v": 0.05, "gap": 0.06, "t": 0.12 }] },
+    "dragonMerge":  { "max": 1, "tones": [[98, 1.0, "triangle", 0.15, 2]],
+                     "seq": [{ "n": [196, 262, 330, 392, 523, 659, 784, 1047, 1319, 1568], "d": 0.12, "w": "square", "v": 0.04, "gap": 0.07 }] },
+    "dragonBurst":  { "max": 1, "noise": [[0.5, 0.07]],
+                     "seq": [{ "n": [523, 784, 1047, 1568, 2093], "d": 0.2, "w": "triangle", "v": 0.07, "gap": 0.05 }] },
+    "dragonBreath": { "max": 1, "tones": [[80, 0.7, "sawtooth", 0.04, 0.5], [160, 0.5, "triangle", 0.1, 0.5]], "noise": [[0.7, 0.06]] },
+
+    "buy":       { "max": 1, "seq": [{ "n": [1319, 1760], "d": 0.07, "w": "square", "v": 0.04, "gap": 0.06 }], "tones": [[2637, 0.14, "triangle", 0.04, 1, 0.12]] },
+    "lvl":       { "max": 1, "seq": [{ "n": [523, 784, 1047, 1568], "d": 0.25, "w": "triangle", "v": 0.08, "gap": 0.12 }] },
+    "drop":      { "max": 1, "seq": [{ "n": [880, 1175, 1568, 2093], "d": 0.14, "w": "triangle", "v": 0.08, "gap": 0.07 }] },
+    "sparkle":   { "max": 1, "seq": [{ "n": [1400, 1620, 1840, 2060, 2280, 2500, 2720], "d": 0.09, "w": "sine", "v": 0.05, "gap": 0.04 }] },
+    "chew":      { "max": 1, "tones": [[110, 0.12, "sawtooth", 0.06, 0.6]] },
+    "slurp":     { "max": 1, "tones": [[300, 0.18, "sine", 0.12, 3]] },
+    "pet":       { "max": 2, "gap": 120, "tones": [[600, 0.15, "sine", 0.1, 1.6], [900, 0.15, "sine", 0.07, 1.5, 0.1]] },
+    "dress":     { "max": 1, "noise": [[0.12, 0.04, 0, 3000]], "tones": [[1200, 0.08, "triangle", 0.04, 1.5, 0.06]] },
+    "shutter":   { "max": 1, "noise": [[0.03, 0.12, 0, 2500], [0.05, 0.08, 0.08, 1500]], "tones": [[2000, 0.02, "square", 0.03, 1]] },
+
+    "mate":       { "max": 1, "tones": [[90, 0.1, "triangle", 0.25, 0.7], [80, 0.14, "triangle", 0.22, 0.7, 0.16], [90, 0.1, "triangle", 0.25, 0.7, 0.6], [80, 0.14, "triangle", 0.22, 0.7, 0.76]],
+                   "seq": [{ "n": [1319, 1568, 2093], "d": 0.12, "w": "sine", "v": 0.05, "gap": 0.08, "t": 0.95 }] },
+    "lay":        { "max": 1, "tones": [[500, 0.12, "sine", 0.14, 1.8], [250, 0.1, "triangle", 0.1, 0.6, 0.08]] },
+    "hatch":      { "max": 1, "noise": [[0.03, 0.08, 0, 2000], [0.03, 0.08, 0.12, 2000], [0.04, 0.1, 0.26, 1500]],
+                   "seq": [{ "n": [784, 1047, 1319, 1568], "d": 0.12, "w": "triangle", "v": 0.07, "gap": 0.07, "t": 0.35 }] },
+    "forestOpen": { "max": 1, "tones": [[262, 1.4, "triangle", 0.1, 1]],
+                   "seq": [{ "n": [523, 659, 784, 988, 1175, 1319, 1568, 1976], "d": 0.3, "w": "sine", "v": 0.06, "gap": 0.1 }] },
+    "adReward":   { "max": 1, "ui": true, "seq": [
+                     { "n": [1319, 1568, 1319, 1568, 2093], "d": 0.07, "w": "square", "v": 0.045, "gap": 0.06 },
+                     { "n": [1568, 2093, 2637], "d": 0.08, "w": "sine", "v": 0.04, "gap": 0.04, "t": 0.32 }] }
+  },
+
+  "sfxNames": {"tick": "릴 따다닥", "tap": "버튼", "no": "못 함(삑)", "preview": "볼륨 미리듣기", "lever": "슬롯 돌리기", "stop": "릴 멈춤", "egg": "알 심볼", "reach": "리치", "win": "작은 당첨", "jackpot": "큰 당첨", "eggBonus": "알 보너스", "superfood": "슈퍼푸드", "awake": "크레 각성", "place": "딜러 배치", "merge": "합성(★)", "atkShot": "공격: 탄", "atkBite": "공격: 물기", "atkBoom": "공격: 범위", "kill": "적 처치", "coin": "골드", "bossWarn": "보스 등장", "bossDown": "보스 처치", "nestHit": "둥지 피해", "thump": "쿵", "wave": "웨이브 시작", "victory": "승리", "defeat": "패배", "skill_jump": "점프 덮치기", "skill_tongue": "혀 날름", "skill_lash": "속눈썹 반짝임", "skill_egg": "알 낳기(스킬)", "skill_fire": "파이어업", "skill_tail": "꼬리 자르기", "dragonMerge": "용 합체", "dragonBurst": "용 번쩍", "dragonBreath": "용 브레스", "buy": "구매", "lvl": "레벨업", "drop": "보상", "sparkle": "반짝", "chew": "냠냠", "slurp": "후루룩", "pet": "쓰다듬기", "dress": "옷 입기", "shutter": "사진 찰칵", "mate": "메이팅", "lay": "알 낳기", "hatch": "부화", "forestOpen": "숲 열림", "adReward": "광고 보상"},
+
+  "_딜러공격": "딜러가 공격할 때 나는 소리. 딜러 능력(dealers.json)에 아래 이름이 있으면 그 소리, 없으면 default. 위에서부터 먼저 맞는 것",
+  "dealerAttack": [["melee", "atkBite"], ["splash", "atkBoom"], ["big", "atkBoom"], ["default", "atkShot"]],
+
+  "_배경음악": "tracks = 장면별 반복 곡. bpm 빠르기, 한 칸 = 8분음표. inst = 악기 { w 파형, v 크기, gate 한 칸 중 소리 나는 비율, decay 끝 크기 비율, echo [몇 칸 뒤, 크기] 메아리 }. pat = 마디 묶음(16칸). 칸 글자: C5·F#4·Bb3 = 음, - = 앞 음 늘이기, . = 쉼. 드럼: k 쿵, s 착, h 츠. 줄이 16칸보다 짧으면 되풀이. order = 마디 묶음 순서(끝나면 처음부터)",
+  "drums": {
+    "k": { "f": 150, "to": 45, "d": 0.12, "v": 0.22 },
+    "s": { "d": 0.08, "v": 0.06, "hp": 1500 },
+    "h": { "d": 0.03, "v": 0.03, "hp": 7000 }
+  },
+  "scenes": { "title": "title", "nest": "nest", "forest": "forest", "desert": "desert", "cave": "cave", "boss": "boss", "daily": "daily", "newcal": "newcal" },
+  "trackNames": { "title": "타이틀", "nest": "둥지", "forest": "숲 전투", "desert": "사막 전투", "cave": "동굴 전투", "boss": "보스전", "daily": "일일 보스", "newcal": "뉴칼레도니아 숲" },
+  "tracks": {
+    "title": {
+      "bpm": 132,
+      "inst": {
+        "lead": { "w": "square", "v": 0.035, "gate": 0.8, "decay": 0.4 },
+        "bass": { "w": "triangle", "v": 0.1, "gate": 0.7, "decay": 0.6 },
+        "drum": { "v": 0.6 }
+      },
+      "pat": {
+        "A": { "lead": "E5 . G5 . C6 - G5 . D5 . G5 . B5 - G5 .", "bass": "C3 . G3 . C3 . G3 . G2 . D3 . G2 . D3 .", "drum": "k . h . s . h ." },
+        "B": { "lead": "C6 . B5 . A5 - E5 . F5 . A5 . C6 - A5 .", "bass": "A2 . E3 . A2 . E3 . F2 . C3 . F2 . C3 .", "drum": "k . h . s . h ." },
+        "C": { "lead": "A5 - G5 - F5 . E5 . D5 . E5 . G5 - - .", "bass": "F2 . C3 . F2 . C3 . G2 . D3 . G2 . B2 .", "drum": "k . h . s . h ." },
+        "D": { "lead": "E5 . D5 . C5 - - - C5 . E5 . G5 - . .", "bass": "C3 . G3 . C3 . G3 . C3 . G3 . E3 . G3 .", "drum": "k . h . s . h . k . h . s . s ." }
+      },
+      "order": ["A", "B", "A", "C", "A", "B", "C", "D", "A", "D"]
+    },
+    "nest": {
+      "bpm": 92,
+      "inst": {
+        "lead": { "w": "triangle", "v": 0.09, "gate": 0.9, "decay": 0.3 },
+        "bass": { "w": "sine", "v": 0.1, "gate": 0.9, "decay": 0.5 },
+        "arp": { "w": "square", "v": 0.012, "gate": 0.5, "decay": 0.2 }
+      },
+      "pat": {
+        "A": { "lead": "A5 - C6 - A5 - F5 - G5 - E5 - C5 - - -", "bass": "F2 - - - C3 - - - C2 - - - G2 - - -", "arp": "F4 A4 C5 A4 F4 A4 C5 A4 E4 G4 C5 G4 E4 G4 C5 G4" },
+        "B": { "lead": "F5 - A5 - D6 - C6 - Bb5 - A5 - G5 - F5 -", "bass": "D2 - - - A2 - - - Bb1 - - - F2 - - -", "arp": "D4 F4 A4 F4 D4 F4 A4 F4 D4 F4 Bb4 F4 D4 F4 Bb4 F4" },
+        "C": { "lead": "G5 - Bb5 - A5 - G5 - E5 - G5 - C6 - - -", "bass": "G2 - - - D3 - - - C2 - - - G2 - - -", "arp": "G4 Bb4 D5 Bb4 G4 Bb4 D5 Bb4 E4 G4 C5 G4 E4 G4 Bb4 G4" },
+        "D": { "lead": "A5 - G5 - F5 - - - . . C5 - F5 - - -", "bass": "F2 - - - C3 - - - F2 - - - C3 - - -", "arp": "F4 A4 C5 A4" }
+      },
+      "order": ["A", "B", "C", "D", "A", "B", "C", "D"]
+    },
+    "forest": {
+      "bpm": 140,
+      "inst": {
+        "lead": { "w": "square", "v": 0.03, "gate": 0.7, "decay": 0.4 },
+        "bass": { "w": "triangle", "v": 0.1, "gate": 0.6, "decay": 0.6 },
+        "drum": { "v": 0.55 }
+      },
+      "pat": {
+        "A": { "lead": "B4 . D5 . G5 . D5 . A4 . D5 . F#5 . D5 .", "bass": "G2 . G3 . G2 . G3 . D2 . D3 . D2 . D3 .", "drum": "k . h . s . h ." },
+        "B": { "lead": "G5 . F#5 . E5 . B4 . C5 . E5 . G5 - E5 .", "bass": "E2 . E3 . E2 . E3 . C2 . C3 . C2 . C3 .", "drum": "k . h . s . h ." },
+        "C": { "lead": "E5 - D5 - C5 . E5 . D5 . C5 . B4 . A4 .", "bass": "C2 . C3 . C2 . C3 . D2 . D3 . D2 . F#2 .", "drum": "k . h . s . h ." },
+        "D": { "lead": "G4 . B4 . D5 . G5 . . . D5 . G5 - - .", "bass": "G2 . D3 . G2 . D3 . G2 . D3 . G2 . G2 .", "drum": "k . h . s . h . k . h . s s s ." }
+      },
+      "order": ["A", "A", "B", "C", "A", "A", "B", "C", "B", "D"]
+    },
+    "desert": {
+      "bpm": 110,
+      "inst": {
+        "lead": { "w": "triangle", "v": 0.09, "gate": 0.85, "decay": 0.4 },
+        "bass": { "w": "triangle", "v": 0.09, "gate": 0.6, "decay": 0.5 },
+        "drum": { "v": 0.5 }
+      },
+      "pat": {
+        "A": { "lead": "D5 - E5 F5 E5 - D5 C#5 D5 - - - A4 - - -", "bass": "D2 . . D2 A2 . . . D2 . . D2 A2 . . .", "drum": "k . . k s . h ." },
+        "B": { "lead": "G5 - F5 E5 F5 - E5 D5 E5 - - - C#5 - A4 -", "bass": "G2 . . G2 D3 . . . A2 . . A2 E3 . . .", "drum": "k . . k s . h ." },
+        "C": { "lead": "F5 - G5 A5 Bb5 - A5 G5 A5 - - - - - . .", "bass": "Bb2 . . Bb2 F2 . . . A2 . . A2 E2 . . .", "drum": "k . . k s . h ." },
+        "D": { "lead": "D5 F5 E5 D5 C#5 - D5 - - - . . A4 - D5 -", "bass": "D2 . . D2 A2 . . . D2 . . D2 A2 . A2 .", "drum": "k . . k s . h . k . . k s . s ." }
+      },
+      "order": ["A", "B", "A", "C", "A", "B", "C", "D"]
+    },
+    "cave": {
+      "bpm": 96,
+      "inst": {
+        "lead": { "w": "triangle", "v": 0.08, "gate": 0.7, "decay": 0.25, "echo": [3, 0.35] },
+        "bass": { "w": "triangle", "v": 0.1, "gate": 0.9, "decay": 0.5 },
+        "drum": { "v": 0.4 }
+      },
+      "pat": {
+        "A": { "lead": "E5 . . G5 . . B5 . A5 . . G5 . . F#5 .", "bass": "E2 - - - B2 - - - E2 - - - B2 - - -", "drum": "k . . . . . h . k . . . s . . ." },
+        "B": { "lead": "G5 . . E5 . . C5 . D5 . . F#5 . . A5 .", "bass": "C2 - - - G2 - - - D2 - - - A2 - - -", "drum": "k . . . . . h . k . . . s . . ." },
+        "C": { "lead": "C6 . . B5 . . A5 . B5 . . D#5 . . F#5 .", "bass": "A2 - - - E2 - - - B1 - - - F#2 - - -", "drum": "k . . . . . h . k . . . s . . ." },
+        "D": { "lead": "E5 . G5 . F#5 . D5 . E5 - - - . . . .", "bass": "E2 - - - B2 - - - E2 - - - E2 - - -", "drum": "k . . . . . h . k . . . s . h ." }
+      },
+      "order": ["A", "B", "A", "C", "A", "B", "C", "D"]
+    },
+    "boss": {
+      "bpm": 160,
+      "inst": {
+        "lead": { "w": "square", "v": 0.03, "gate": 0.7, "decay": 0.4 },
+        "bass": { "w": "triangle", "v": 0.1, "gate": 0.5, "decay": 0.5 },
+        "drum": { "v": 0.55 }
+      },
+      "pat": {
+        "A": { "lead": "A4 . C5 . E5 . A5 . G5 . E5 . C5 . E5 .", "bass": "A2 A3", "drum": "k h s h k k s h" },
+        "B": { "lead": "F5 . A5 . C6 . A5 . G5 . B5 . D6 . B5 .", "bass": "F2 F3 F2 F3 F2 F3 F2 F3 G2 G3 G2 G3 G2 G3 G2 G3", "drum": "k h s h k k s h" },
+        "C": { "lead": "E6 - D6 - C6 - B5 - C6 . B5 . G#5 - E5 -", "bass": "A2 A3 A2 A3 A2 A3 A2 A3 E2 E3 E2 E3 E2 E3 E2 E3", "drum": "k h s h k k s h" },
+        "D": { "lead": "A5 . . A5 C6 . A5 . G#5 . . G#5 B5 . E5 .", "bass": "F2 F3 F2 F3 F2 F3 F2 F3 E2 E3 E2 E3 E2 E3 E2 E3", "drum": "k h s h k k s h k h s h s s s s" }
+      },
+      "order": ["A", "A", "B", "C", "A", "A", "B", "D", "A", "B", "C", "D"]
+    },
+    "daily": {
+      "bpm": 150,
+      "inst": {
+        "lead": { "w": "square", "v": 0.03, "gate": 0.75, "decay": 0.4 },
+        "bass": { "w": "triangle", "v": 0.1, "gate": 0.5, "decay": 0.5 },
+        "drum": { "v": 0.5 }
+      },
+      "pat": {
+        "A": { "lead": "D5 . F#5 . A5 . F#5 . G5 . E5 . C5 . E5 .", "bass": "D2 D3 D2 D3 D2 D3 D2 D3 C2 C3 C2 C3 C2 C3 C2 C3", "drum": "k . s . k k s ." },
+        "B": { "lead": "B5 . A5 . G5 . D5 . E5 . F#5 . A5 - - .", "bass": "G2 G3 G2 G3 G2 G3 G2 G3 A2 A3 A2 A3 A2 A3 A2 A3", "drum": "k . s . k k s ." },
+        "C": { "lead": "F#5 - D5 - B4 - D5 - G5 - B5 - D6 - B5 -", "bass": "B1 B2 B1 B2 B1 B2 B1 B2 G2 G3 G2 G3 G2 G3 G2 G3", "drum": "k . s . k k s ." },
+        "D": { "lead": "C#6 . B5 . A5 . E5 . D5 . . . D6 . . .", "bass": "A2 A3 A2 A3 A2 A3 A2 A3 D2 D3 D2 D3 D2 D3 D2 D3", "drum": "k . s . k k s . k . s . s s s ." }
+      },
+      "order": ["A", "B", "A", "C", "A", "B", "C", "D", "A", "B", "C", "D"]
+    },
+    "newcal": {
+      "bpm": 84,
+      "inst": {
+        "lead": { "w": "sine", "v": 0.07, "gate": 0.6, "decay": 0.2 },
+        "bass": { "w": "sine", "v": 0.1, "gate": 0.9, "decay": 0.5 },
+        "arp": { "w": "triangle", "v": 0.035, "gate": 0.6, "decay": 0.3 }
+      },
+      "pat": {
+        "A": { "lead": "E6 . C#6 E6 . . . . F#6 . D6 F#6 . . . .", "bass": "A2 - - - E3 - - - D2 - - - A2 - - -", "arp": "A4 C#5 E5 C#5 A4 C#5 E5 C#5 D4 F#4 A4 F#4 D4 F#4 A4 F#4" },
+        "B": { "lead": "C#6 - B5 - A5 - . . G#5 - B5 - E6 - . .", "bass": "F#2 - - - C#3 - - - E2 - - - B2 - - -", "arp": "F#4 A4 C#5 A4 F#4 A4 C#5 A4 E4 G#4 B4 G#4 E4 G#4 B4 G#4" },
+        "C": { "lead": "A6 . F#6 . . . D6 . B5 . . E6 . G#6 . .", "bass": "D2 - - - A2 - - - E2 - - - B2 - - -", "arp": "D4 F#4 A4 F#4 D4 F#4 A4 F#4 E4 G#4 B4 G#4 E4 G#4 B4 G#4" },
+        "D": { "lead": "E6 - C#6 - A5 - - - . . . . . . . .", "bass": "A2 - - - E3 - - - A2 - - - E3 - - -", "arp": "A4 C#5 E5 C#5" }
+      },
+      "order": ["A", "B", "A", "C", "A", "B", "C", "D"]
+    }
+  }
+}

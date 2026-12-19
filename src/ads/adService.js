@@ -25,6 +25,8 @@
 // - 영상(HTML video)은 닫을 때·화면이 바뀔 때(closeAd) 확실히 멈추고 없앤다.
 import ADS from '../data/ads.json';
 import { adLeft, recordView, settings, PLACES } from './adLimits';
+import { holdAudio, releaseAudio } from '../game/audio/audioCore';
+import { sfx } from '../game/audio/sfx';
 
 const V = ADS.video;
 
@@ -39,14 +41,17 @@ export function setAdTestSkip (on) { testSkip = !!on; }
 export const isAdOpen = () => !!current;
 
 // ---------- 게임 일시정지 ----------
+// 영상이 나오는 동안 게임 소리(효과음·배경음악)도 멈춘다 (기획서 10.24)
 function pauseGame ()
 {
+    holdAudio('ad');
     if (game && !game.isPaused) game.pause();
 }
 
 function resumeGame ()
 {
     if (game && game.isPaused) game.resume();
+    releaseAudio('ad');
 }
 
 // ---------- 밖에서 부르는 것 ----------
@@ -64,6 +69,7 @@ export async function showRewarded (place)
 
     if (ok)
     {
+        sfx.adReward();
         const got = recordView(place); // 오늘 횟수 +1, 누적 +1, 광고 보상 옷
 
         if (got.length) toast(`새 옷을 받았어요: ${got.map((i) => i.name).join(', ')}! (옷장에서 입어 보세요)`);
