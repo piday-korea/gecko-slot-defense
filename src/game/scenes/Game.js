@@ -576,24 +576,35 @@ export class Game extends Scene
         };
 
         // 자원 자리: 큰 화면은 예전 자리 그대로, 작은 화면은 실제 글자 폭(가장 긴 값 기준)만큼 차례로 띄운다
+        // 둥지 칸은 체력 + 거북 보호막(파란 "+100")까지 들어가게 넉넉히 잡는다 (예전: "38 +100진형"처럼 붙어 보임)
+        const nestW = this.textW('999', 15) + 6 + this.textW('+999', 13);
         let rx = [ 190, 280, 385, 465, 585 ];
 
         if (SMALL)
         {
             let x = 18;
 
-            rx = [ [ 32, '99999' ], [ 32, '100 +99' ], [ this.textW('진형', 15), '9/9' ], [ 32, '99' ], [ this.textW('웨이브', 15), '20/20' ] ].map(([ lw, v ]) =>
+            rx = [ [ 32, '99999' ], [ 32, null ], [ this.textW('진형', 15), '9/9' ], [ 32, '99' ], [ this.textW('웨이브', 15), '20/20' ] ].map(([ lw, v ]) =>
             {
                 const at = x;
 
-                x += lw + 6 + this.textW(v, 15) + 14;
+                x += lw + 6 + (v === null ? nestW : this.textW(v, 15)) + 14;
 
                 return at;
             });
         }
+        else
+        {
+            // 큰 화면: 예전 자리 그대로 두되, 둥지 칸이 모자라면 오른쪽 칸들을 그만큼 민다
+            const push = rx[1] + 32 + 6 + nestW + 18 - rx[2];
+
+            if (push > 0) for (let i = 2; i < rx.length; i++) rx[i] += push;
+        }
 
         this.goldText = res(this.L.TOP.x + rx[0], '골드', 'cur-gold');
         this.nestText = res(this.L.TOP.x + rx[1], '둥지', 'cur-nestHp');
+        // 거북 보호막 (둥지 체력 옆, 파란색 작은 글씨)
+        this.barText = this.text(this.ui, 0, cy, '', 13, '#78c8ff', { shadow: 0 }).setOrigin(0, 0.5);
         this.dlText = res(this.L.TOP.x + rx[2], '진형');
         this.sfText = res(this.L.TOP.x + rx[3], '슈퍼푸드', 'cur-sf');
         this.waveText = res(this.L.TOP.x + rx[4], '웨이브');
@@ -2596,7 +2607,9 @@ export class Game extends Scene
         const set = (t, v) => { v = String(v); if (t.text !== v) t.setText(v); };
 
         set(this.goldText, S.gold);
-        set(this.nestText, Math.ceil(S.nest) + (S.barrier > 0 ? ` +${Math.ceil(S.barrier)}` : ''));
+        set(this.nestText, Math.ceil(S.nest));
+        set(this.barText, S.barrier > 0 ? `+${Math.ceil(S.barrier)}` : '');
+        this.barText.x = this.nestText.x + this.nestText.width + 6;
         this.nestText.setColor(S.nest <= BATTLE.nestLowWarn ? '#ff5a4a' : C.amb);
         set(this.dlText, `${S.dl.length}/${DEALERS.maxDealers}`);
         set(this.sfText, S.sf);
