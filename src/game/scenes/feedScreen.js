@@ -141,7 +141,10 @@ export function openFeed (scene, anim = null)
 
     const floorY = ly + LH - 90;
     const hero = scene.add.image(lx + LW / 2, floorY, heroKey(SV.morph, stageIndex(SV.lv), 0, 0)).setOrigin(0.5, 1);
+    // 크기는 예전처럼 도감 그림 칸으로 정하고, 그림은 둥지와 같은 둥지 크레 그림(입은 옷·개체 무늬 그대로, 기획서 10.22)
     const sc = Math.max(1, Math.floor(Math.min((LW - 60) / hero.width, (LH - 140) / hero.height)));
+
+    if (scene.heroTex) hero.setTexture(scene.heroTex(stageIndex(SV.lv), 0));
 
     g.fillStyle(0x000000, 0.25).fillEllipse(lx + LW / 2, floorY, LW * 0.6, 20);
     hero.setScale(sc);
