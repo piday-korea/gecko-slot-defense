@@ -13,7 +13,7 @@ const GOLD = [ 0xffd36b, 0xe09b1d ];
 const OFF = [ 0x3b2c20, 0x3b2c20 ];
 
 // 합체 연출 시간 (화면 시간, 배속·멈춤과 상관없이 같은 길이)
-const GLOW = 0.45; // ① 5마리가 제자리에서 빛남
+const GLOW = 0.45; // ① 합칠 딜러들(battle.json dragon.need마리)이 제자리에서 빛남
 const GATHER = 1.0; // ② 한 점으로 모임
 const BURST = 1.25; // ③ 번쩍
 const RISE = 2.1; // ④ 용이 위로 솟음 → 끝
@@ -111,7 +111,7 @@ export function updateDragonBtn (scene)
     scene.synRow.setVisible(!pick); // 고르는 동안은 [취소] 자리
 }
 
-// 합체 버튼을 눌렀을 때: 3성이 딱 5마리면 확인 창, 더 많으면 필드에서 5마리 고르기
+// 합체 버튼을 눌렀을 때: 3성이 딱 need마리(battle.json dragon.need)면 확인 창, 더 많으면 필드에서 need마리 고르기
 function pressDragon (scene)
 {
     const S = scene.S;
@@ -140,7 +140,7 @@ function pressDragon (scene)
         return;
     }
 
-    // 딱 5마리: 확인하고 합체 (되돌릴 수 없으니 한 번 묻는다). 확인 창이 떠 있는 동안 전투는 멈춤
+    // 딱 need마리: 확인하고 합체 (되돌릴 수 없으니 한 번 묻는다). 확인 창이 떠 있는 동안 전투는 멈춤
     const was = S.paused;
     const names = cands.map((d) => speciesName(d.t)).join(', ');
     const box = confirmBox(scene, scene.modalLayer, {
@@ -389,7 +389,7 @@ function drawPick (scene, t, a2)
     }
 }
 
-// 합체 연출 ①~③: 5마리가 제자리에서 빛나고 → 한 점으로 모이고 → 번쩍
+// 합체 연출 ①~③: 합칠 딜러들이 제자리에서 빛나고 → 한 점으로 모이고 → 번쩍
 function drawGather (scene, I, k, gx, gy, a2)
 {
     const go = scene.gTop;
