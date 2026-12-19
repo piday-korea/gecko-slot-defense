@@ -135,9 +135,25 @@ export function evalGrid (grid)
 }
 
 // 계열 안에서 소환될 종류 뽑기 (딜러 슬롯 레벨의 등급 배수·잠금 적용)
-function pickSpecies (family, rng)
+// field = 딜러 칸이 가득 찼을 때 필드에서 아직 합체할 수 있는 종류 id 목록(#46, slot.json fullBoard). 주면 그 종류 중에서만:
+//   당첨 계열 안에 있으면 그중에서 비중대로, 없으면 필드 종류 중 고르게 하나
+function pickSpecies (family, rng, field = null)
 {
-    const list = summonTable(family);
+    let list = summonTable(family);
+
+    if (field && field.length)
+    {
+        const mine = list.filter((s) => field.includes(s.id) && s.weight > 0);
+
+        if (mine.length) list = mine;
+        else
+        {
+            const id = field[Math.floor(rng() * field.length)];
+
+            return { id, name: speciesNameOf(id) };
+        }
+    }
+
     const table = {};
 
     list.forEach((s, i) => { table[i] = s; });
@@ -145,8 +161,33 @@ function pickSpecies (family, rng)
     return list[+pickWeighted(table, rng)];
 }
 
+// 딜러 종류 id → 이름 (slot.json summon)
+function speciesNameOf (id)
+{
+    for (const f in SLOT.summon)
+    {
+        const s = SLOT.summon[f].find((x) => x.id === id);
+
+        if (s) return s.name;
+    }
+
+    return id;
+}
+
+// 딜러 칸이 가득 찼을 때 소환 후보(#46): 필드 딜러 중 ★이 최고 아래인 종류 id 목록 (끄면·칸이 남으면 null)
+// dl = 필드 딜러 [{ t, star }], max = 칸 수, maxStar = 최고 ★
+export function fullBoardField (dl, max, maxStar)
+{
+    if (!SLOT.fullBoard || !SLOT.fullBoard.onlyField || dl.length < max) return null;
+
+    const ids = [ ...new Set(dl.filter((d) => d.star < maxStar).map((d) => d.t)) ];
+
+    return ids.length ? ids : null;
+}
+
 // 한 번 돌린 결과를 정리한다: 소환·골드·먹이·알 보너스·각성과 화면에 띄울 문구
 // opts.free = 무료 스핀(각성 없음), opts.mult = 무료 스핀 보상 배수(골드·먹이에만, 딜러 소환에는 안 곱함)
+// opts.field = 딜러 칸이 가득 찼을 때 나올 수 있는 필드 종류 id 목록(fullBoardField, #46)
 export function resolveSpin (grid, rng = Math.random, opts = {})
 {
     const free = !!opts.free;
@@ -191,7 +232,7 @@ export function resolveSpin (grid, rng = Math.random, opts = {})
 
     if (best)
     {
-        const sp = pickSpecies(best.symbol, rng);
+        const sp = pickSpecies(best.symbol, rng, opts.field);
         const star = best.count - 2;
 
         summon = { id: sp.id, name: sp.name, family: best.symbol, star, count: best.count };
@@ -211,6 +252,26 @@ export function resolveSpin (grid, rng = Math.random, opts = {})
     const jackpot = !!best && (best.count === SLOT.jackpotCount || best.symbol === SLOT.jackpotFamily);
 
     return { ...r, free, mult, best, summon, gold, food, eggBonus, jackpot, messages };
+}
+
+// 알 보너스 마지막 스핀 보장(#46, egg.json lastSpinPity): 딜러가 안 나온 결과 r에 ★1 딜러 1마리를 더한다(골드·먹이는 그대로).
+// 계열은 릴 심볼 비중대로, 그 안의 종류는 평소 소환 비중대로(칸이 가득 찼으면 field 규칙). r을 바꿔서 돌려줌
+export function addPitySummon (r, rng = Math.random, field = null)
+{
+    const W = reelWeights();
+    const fam = {};
+
+    for (const f of FAMILIES) fam[f] = W[f];
+
+    const f = pickWeighted(fam, rng);
+    const sp = pickSpecies(f, rng, field);
+
+    r.best = { line: -1, symbol: f, count: 3 };
+    r.summon = { id: sp.id, name: sp.name, family: f, star: 1, count: 3 };
+    r.jackpot = f === SLOT.jackpotFamily;
+    r.messages = [ `마지막 스핀 보장! ${sp.name} ★`, ...r.messages.filter((m) => !m.startsWith('꽝')) ];
+
+    return r;
 }
 
 // 지금 한 번 돌리는 가격: 돌린 횟수와 지금 웨이브에 따라 오른다

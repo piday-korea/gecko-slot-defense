@@ -4,7 +4,7 @@ import { initSound, isMuted, setMuted, sfx, startTick, stopTick } from '../audio
 import { setPauseDuck } from '../audio/audioCore';
 import { playBgm, bgmFor } from '../audio/bgm';
 import { openSettings } from './settingsScreen';
-import { SLOT, genGrid, evalGrid, isFamily, resolveSpin, spinCost, symbolLabel, randomSymbol } from '../slot/slotLogic';
+import { SLOT, genGrid, evalGrid, isFamily, resolveSpin, spinCost, symbolLabel, randomSymbol, fullBoardField, addPitySummon } from '../slot/slotLogic';
 import { Battle, DL, SK, EN, FW, FH, LANE, COLX, HXC, FRONT, cx, speciesName } from '../battle/battle';
 import { bugColor, bugFrameOffset } from '../art/bugArt';
 import { SV, saveSV, need, stageName, stageIndex, TEST } from '../save';
@@ -19,7 +19,7 @@ import { openDex } from './morphScreens';
 import { totalsLine, gainLine } from '../morph/collection';
 import { openManual } from './manualScreen';
 import { startEggBonus, openEggSummary } from './eggScreen';
-import { EGG, retriggerSpins } from '../slot/eggLogic';
+import { EGG, retriggerSpins, lastSpinPity } from '../slot/eggLogic';
 import { openPrep, prepCost } from './prepScreen';
 import { blockedTap, fs, sceneH, tapSize, isSmall } from './uiKit';
 import { buffChip } from './feedScreen';
@@ -1557,10 +1557,13 @@ export class Game extends Scene
         this.refreshHud();
 
         // 꽝 보정(slot.json pity): 딜러가 안 나온 유료 스핀이 pity번 이어졌으면 이번 유료 스핀은 딜러가 나오는 결과로
-        const forced = !free && SLOT.pity > 0 && S.miss >= SLOT.pity;
+        // 알 보너스 마지막 스핀 보장(egg.json lastSpinPity, #46): 파이드 알 무료 스핀이 모두 꽝이었으면 마지막 스핀에 딜러가 안 나와도 ★1 딜러 1마리 (showResult)
+        const egg = free && S.egg && S.egg.phase === 'spin' ? S.egg : null;
+        const eggPity = lastSpinPity(egg, S.fs);
+        const forced = eggPity ? 'egg' : !free && SLOT.pity > 0 && S.miss >= SLOT.pity;
         let grid = genGrid();
 
-        if (forced) for (let i = 0; i < 1000 && !evalGrid(grid).hits.some((h) => isFamily(h.symbol)); i++) grid = genGrid();
+        if (forced === true) for (let i = 0; i < 1000 && !evalGrid(grid).hits.some((h) => isFamily(h.symbol)); i++) grid = genGrid();
 
         this.time.delayedCall(150, () => this.spinReels(grid, () =>
         {
@@ -1575,13 +1578,21 @@ export class Game extends Scene
     showResult (grid, free, forced = false)
     {
         const S = this.S;
-        const r = resolveSpin(grid, Math.random, { free, mult: S.fsMult });
+        // 딜러 칸이 가득 찼으면 필드에 있는 종류 중에서만 소환 (합체 재료가 되게, slot.json fullBoard, #46)
+        const field = fullBoardField(S.dl, DEALERS.maxDealers, DEALERS.maxStar);
+        const r = resolveSpin(grid, Math.random, { free, mult: S.fsMult, field });
+
+        // 알 보너스 마지막 스핀 보장(forced === 'egg', egg.json lastSpinPity): 스핀은 평소대로 돌리고, 딜러가 안 나왔으면 ★1 딜러 1마리를 더 준다(최소 보상)
+        const eggPity = forced === 'egg' && !r.best;
+
+        if (eggPity) addPitySummon(r, Math.random, field);
         const AW = BATTLE.awake;
 
         // 꽝 보정 세기: 딜러가 나오면(무료 스핀 포함) 0으로, 딜러 없는 유료 스핀이면 +1
         if (r.best) S.miss = 0;
         else if (!free) S.miss++;
-        if (forced && r.best) this.showBanner('꽝 보정! 딜러가 나왔어요');
+        if (eggPity) this.showBanner('마지막 스핀 보장! ★1 딜러가 나왔어요');
+        else if (forced === true && r.best) this.showBanner('꽝 보정! 딜러가 나왔어요');
 
         S.gold += r.gold;
         S.food += r.food;
