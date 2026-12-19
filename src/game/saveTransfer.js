@@ -121,9 +121,10 @@ export function decode (code)
 {
     try
     {
-        // 카톡 등에서 줄바꿈·띄어쓰기가 끼어들 수 있어서 빈칸은 모두 뺀다
-        const s = String(code || '').replace(/\s+/g, '');
-        const m = /^CRE(\d+)\.([A-Za-z0-9_-]+)\.([0-9a-f]{8})$/i.exec(s);
+        // 카톡 등에서 줄바꿈·띄어쓰기·보이지 않는 글자(폭 없는 빈칸)가 끼어들 수 있어서 모두 뺀다.
+        // 코드 앞뒤에 다른 글(예: "내 저장 코드:")이 붙어 와도 코드 부분만 찾아 읽는다
+        const s = String(code || '').replace(/[\s\u200b-\u200d\u2060\ufeff]+/g, '');
+        const m = /CRE(\d+)\.([A-Za-z0-9_-]+)\.([0-9a-f]{8})(?![0-9a-z])/i.exec(s);
 
         if (!m) return { ok: false, why: 'bad' };
 

@@ -251,6 +251,7 @@ export function openImport (done = null)
     const area = el('textarea', 'sp-code');
     const msg = el('div', 'sp-msg');
 
+    area.style.height = '150px'; // 위에 [붙여넣기] 줄이 있어서 내보내기 칸보다 조금 낮게 (폰 가로 화면에 다 들어가게)
     area.placeholder = '여기에 저장 코드를 붙여 넣으세요 (칸을 길게 누르면 "붙여넣기"가 나와요)';
     area.spellcheck = false;
     area.autocomplete = 'off';
@@ -262,24 +263,36 @@ export function openImport (done = null)
     if (isTouch()) area.setAttribute('inputmode', 'none');
     area.addEventListener('input', () => setMsg(msg, ''));
 
-    const row = el('div', 'sp-row');
-
-    // [붙여넣기]: 클립보드에서 바로 읽기 (되는 브라우저만. 안 되면 길게 눌러 붙여넣기)
-    if (navigator.clipboard && navigator.clipboard.readText && window.isSecureContext)
+    // 위 줄: [붙여넣기] + 안내. 클립보드를 못 읽는 브라우저·권한을 막은 경우에도 버튼은 늘 보이고,
+    // 누르면 "아래 칸에 직접 붙여넣어 주세요"로 안내한다(입력칸은 늘 보임, 길게 눌러 붙여넣기)
+    const pasteRow = el('div', 'sp-row');
+    const hint = el('div', 'sp-msg');
+    const pasteFail = () =>
     {
-        row.append(btn('붙여넣기', '', async () =>
+        setMsg(hint, '바로 붙여넣기가 안 돼요. 아래 칸을 길게 눌러 직접 붙여넣어 주세요.', 'bad');
+        try { area.focus(); }
+        catch (e) { /* 그대로 */ }
+    };
+
+    pasteRow.append(btn('붙여넣기', '', async () =>
+    {
+        let text = '';
+
+        try
         {
-            try
-            {
-                area.value = await navigator.clipboard.readText();
-                setMsg(msg, '붙여 넣었어요. [불러오기]를 누르세요.');
-            }
-            catch (e)
-            {
-                setMsg(msg, '바로 붙여넣기가 안 돼요. 위 칸을 길게 눌러 붙여 넣어 주세요.', 'bad');
-            }
-        }));
-    }
+            if (navigator.clipboard && navigator.clipboard.readText && window.isSecureContext) text = await navigator.clipboard.readText();
+        }
+        catch (e) { text = ''; }
+
+        if (!text || !text.trim()) { pasteFail(); return; }
+        area.value = text.trim();
+        setMsg(hint, '붙여 넣었어요. 아래 [불러오기]를 누르세요.', 'good');
+        setMsg(msg, '');
+    }));
+    area.addEventListener('input', () => setMsg(hint, ''));
+    setMsg(hint, '[붙여넣기]가 안 되면 아래 칸을 길게 눌러 직접 붙여 넣을 수 있어요.');
+
+    const row = el('div', 'sp-row');
 
     row.append(btn('불러오기', 'sp-main', () =>
     {
@@ -322,7 +335,7 @@ export function openImport (done = null)
     else if (done === 'undo') setMsg(msg, '불러오기 전 진행도로 되돌렸어요.', 'good');
     else setMsg(msg, '다른 기기에서 [저장 내보내기]로 만든 코드를 붙여 넣으세요.');
 
-    panel.append(area, row, msg);
+    panel.append(pasteRow, hint, area, row, msg);
 }
 
 // 창 닫기 (입력칸까지 통째로 없앤다). 떠 있지 않으면 아무것도 안 함
