@@ -2645,7 +2645,11 @@ export class Game extends Scene
         const endlessTag = S.endless ? '무한 모드 · ' : '';
         const dy = S.endless ? 22 : 0; // 무한 모드 기록 줄만큼 보스 줄을 내림
 
-        set(this.endlessText, S.endless ? `무한 최고 ${eb ? waveRecord(eb) : '기록 없음 · 첫 도전!'}` : '');
+        // 무한 모드: "지금 n웨이브 / 최고 m웨이브". 최고 기록은 판이 끝날 때 저장(지금처럼)하므로 여기서는 저장된 값을 보여 주고,
+        // 끝까지 버틴 웨이브가 그보다 많아지면 "기록 경신 중!"을 붙인다
+        set(this.endlessText, S.endless
+            ? `지금 ${S.wave}웨이브 / ${eb ? `최고 ${eb}웨이브` : '최고 기록 없음 · 첫 도전!'}${eb && S.wave - (S.active ? 1 : 0) > eb ? ' · 기록 경신 중!' : ''}`
+            : '');
         this.bossName.y = this.L.SY + 30 + dy;
 
         const stName = S.daily ? `일일 보스 ${S.daily.name}` : stageById(S.stage).name; // 지금 스테이지 이름 (늘 보이게, 일일 보스면 보스 이름)
