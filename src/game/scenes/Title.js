@@ -11,6 +11,9 @@ import { takeTransferDone } from '../saveTransfer';
 import { openSettings } from './settingsScreen';
 import { playBgm, bgmFor } from '../audio/bgm';
 import { openSoundTest } from './soundTest';
+import { nestCreView } from '../mating/creLogic';
+import { wearForArt } from '../dress/dressLogic';
+import { ensureTitleHero } from '../art/creArt';
 
 // 제목 화면: 아무 곳이나 탭(또는 클릭)하면 둥지로 넘어간다.
 // 단, 한 판도 안 해 본 첫 실행은 바로 숲 1판(맛보기)으로 들어가고, 그 판이 끝나면 둥지로 간다(기획서 10.1).
@@ -18,7 +21,7 @@ import { openSoundTest } from './soundTest';
 // 아래쪽: [블로그] [인스타그램] 버튼(promo.js), 맨 아래 작은 글씨로 "개발자: k.pi_day".
 // 버튼을 누르면 시작하지 않는다(버튼은 링크만 새 탭으로 연다).
 // 들어오면 홍보·광고 배너 팝업이 한 번 뜬다(bannerPopup.js). 팝업이 떠 있는 동안에는 시작하지 않는다.
-// 가운데: "크레 슬롯 디펜스" 글자 아래에 크레(노멀 성체) 도트 그림을 크게(숨쉬기 동작), 코르크 받침 위에.
+// 가운데: "크레 슬롯 디펜스" 글자 아래에 크레(노멀 성체) 도트 그림을 크게(숨쉬기 동작), 코르크 받침 위에. 둥지 크레가 입은 옷도 같이.
 // 오른쪽 위: [저장 내보내기] [저장 불러오기] (다른 기기로 진행도 옮기기, savePopup.js). 판 밖인 이 화면에서만 연다.
 // 왼쪽 위: [설정] (배경음악·효과음 볼륨, 광고 영상 소리 기본 켜기, 기획서 10.23·10.24).
 // 배경음악: 타이틀 곡 (기획서 10.24). 개발 화면에서 주소 뒤에 ?test=sound → 모든 효과음·배경음악을 들어 보는 창
@@ -41,10 +44,14 @@ export class Title extends Scene
         // 크레(노멀 성체) + 코르크 받침
         const HERO_SC = 8;
         const perch = this.add.image(0, 0, 'title-perch').setScale(4).setOrigin(0.5, 0);
-        const hero = this.add.image(0, 0, heroKey('normal', 3, 0, HERO_FRAME.idle0)).setScale(HERO_SC).setOrigin(0.5, 1);
+        // 옷: 지금 둥지 크레가 입은 옷차림을 그대로 입힌다(옷장·둥지·전투와 같게). 안 입었으면 도감 그림 그대로
+        const nest = nestCreView();
+        const dressed = nest ? ensureTitleHero(this, 3, wearForArt(nest.id)) : null;
+        const heroTex = (b) => (dressed ? dressed(b) : heroKey('normal', 3, 0, b ? HERO_FRAME.idle1 : HERO_FRAME.idle0));
+        const hero = this.add.image(0, 0, heroTex(0)).setScale(HERO_SC).setOrigin(0.5, 1);
         let breath = 0;
 
-        this.time.addEvent({ delay: 520, loop: true, callback: () => { breath ^= 1; hero.setTexture(heroKey('normal', 3, 0, breath ? HERO_FRAME.idle1 : HERO_FRAME.idle0)); } });
+        this.time.addEvent({ delay: 520, loop: true, callback: () => { breath ^= 1; hero.setTexture(heroTex(breath)); } });
 
         const title = this.add.text(0, 0, '크레 슬롯 디펜스', {
             fontFamily: FONT_BIG, fontSize: fs(this, 76), color: '#ffc04a',

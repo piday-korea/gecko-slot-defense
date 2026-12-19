@@ -20,7 +20,7 @@ export const creIconKey = (id, st) => `creicon-${id}-${st}-${sigOf(id)}`; // 목
 
 const boxes = new Map(); // 그림 키 앞부분 → 자른 상자 (반응 칸도 같은 상자로 잘라 흔들리지 않게)
 
-function bounds (bmps)
+export function bounds (bmps)
 {
     let x0 = CELL, y0 = CELL, x1 = -1, y1 = -1;
 
@@ -118,4 +118,31 @@ export function creCanvas (cre, st, sc = 1, wear = null, frame = 'idle0')
     const c = dressedCell(cre, st, frame, wear);
 
     return cut(c, bounds([ c ]), sc);
+}
+
+// 타이틀 화면 크레(노멀 성체, 8배) 옷 입힌 그림: 그림은 늘 노멀이고 옷은 지금 둥지 크레 옷차림을 그대로 입힌다.
+// 둥지 크레가 옷을 안 입었으면 null (도감 그림 heroKey를 그대로 씀). 대기 2칸은 같은 상자로 잘라 숨쉴 때 흔들리지 않게,
+// 가운데·바닥은 옷 벗은 그림 기준(도감 그림과 같은 자리에 서게)
+export function ensureTitleHero (scene, st, wear)
+{
+    const sig = Object.keys(wear).sort().map((k) => `${k}:${wear[k]}`).join('.');
+
+    if (!sig) return null;
+    const key = (f) => `titlehero-${st}-${sig}-${f}`;
+
+    if (!scene.textures.exists(key(1)))
+    {
+        const base = { founder: true, look: 'normal' };
+        const naked = drawCell(lookOfCre(base), st, 'idle0', false);
+        const cells = [ 'idle0', 'idle1' ].map((f) => dressedCell(base, st, f, wear));
+        const u = bounds(cells);
+        const idle = bounds([ naked ]);
+        const mid = idle.x + idle.w / 2;
+        const half = Math.ceil(Math.max(mid - u.x, u.x + u.w - mid));
+        const box = { x: Math.floor(mid - half), y: u.y, w: half * 2, h: idle.y + idle.h - u.y };
+
+        cells.forEach((c, f) => { if (!scene.textures.exists(key(f))) scene.textures.addCanvas(key(f), cut(c, box)); });
+    }
+
+    return key;
 }

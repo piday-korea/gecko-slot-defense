@@ -28,8 +28,10 @@ export function buffChip (scene, id, n, opts = {})
 
     ic.setScale(Math.max(1, Math.floor((h - 8) / ic.height)));
 
-    // iconOnly = 자리가 아주 좁을 때 아이콘(+ 겹친 수)만
-    const label = opts.iconOnly ? (n > 1 ? `×${n}` : '') : opts.short ? `${b.name}${n > 1 ? ` ×${n}` : ''}` : buffDesc(id, n);
+    // iconOnly = 자리가 아주 좁을 때 아이콘(+ 겹친 수)만. 같은 버프 여러 개는 칩 하나로 묶고(효과는 더한 값) 어느 모양이든 "×2"를 붙인다
+    // (긴 설명에 ×가 없으면 버프 3/3인데 칩이 2개라 하나가 빠진 것처럼 보였다)
+    const many = n > 1 ? ` ×${n}` : '';
+    const label = opts.iconOnly ? many.trim() : opts.short ? `${b.name}${many}` : `${buffDesc(id, n)}${many}`;
     const t = scene.add.text(6 + ic.displayWidth + 8, h / 2, label, { fontFamily: FONT, fontSize: `${fs(scene, size)}px`, color: C.ink }).setOrigin(0, 0.5);
     const w = label ? Math.ceil(t.x + t.width + 10) : Math.ceil(6 + ic.displayWidth + 6);
 
