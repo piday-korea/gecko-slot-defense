@@ -28,9 +28,10 @@ export function buffChip (scene, id, n, opts = {})
 
     ic.setScale(Math.max(1, Math.floor((h - 8) / ic.height)));
 
-    const label = opts.short ? `${b.name}${n > 1 ? ` ×${n}` : ''}` : buffDesc(id, n);
+    // iconOnly = 자리가 아주 좁을 때 아이콘(+ 겹친 수)만
+    const label = opts.iconOnly ? (n > 1 ? `×${n}` : '') : opts.short ? `${b.name}${n > 1 ? ` ×${n}` : ''}` : buffDesc(id, n);
     const t = scene.add.text(6 + ic.displayWidth + 8, h / 2, label, { fontFamily: FONT, fontSize: `${fs(scene, size)}px`, color: C.ink }).setOrigin(0, 0.5);
-    const w = Math.ceil(t.x + t.width + 10);
+    const w = label ? Math.ceil(t.x + t.width + 10) : Math.ceil(6 + ic.displayWidth + 6);
 
     bg.fillStyle(C.edge, opts.alpha ?? 1).fillRect(0, 0, w, h);
     bg.fillStyle(0x2b2119, opts.alpha ?? 1).fillRect(2, 2, w - 4, h - 4);
@@ -76,20 +77,25 @@ export function buffChipRow (scene, layer, x, y, opts = {})
         return x;
     }
 
-    for (const gr of groups)
+    // 버프가 서로 다른 종류로 3개여도 칩이 모두 보이게: 다 들어가면 긴 설명, 아니면 모두 짧은 이름, 그래도 넘치면 아이콘만
+    // (예전에는 칩마다 따로 줄여서, 넘친 마지막 칩이 [출격] 버튼 밑으로 들어가 안 보였다)
+    const GAP = 8;
+    const build = (o) => groups.map((gr) => buffChip(scene, gr.id, gr.n, { ...opts, ...o }));
+    const total = (list) => list.reduce((a, ch) => a + ch.chipW, 0) + GAP * (list.length - 1);
+    let chips = build({});
+
+    for (const o of opts.short ? [ { iconOnly: true } ] : [ { short: true }, { iconOnly: true } ])
     {
-        let chip = buffChip(scene, gr.id, gr.n, opts);
+        if (total(chips) <= maxW) break;
+        chips.forEach((ch) => ch.destroy());
+        chips = build(o);
+    }
 
-        // 자리가 모자라면 짧은 이름으로
-        if (cx + chip.chipW - x > maxW && !opts.short)
-        {
-            chip.destroy();
-            chip = buffChip(scene, gr.id, gr.n, { ...opts, short: true });
-        }
-
+    for (const chip of chips)
+    {
         chip.setPosition(cx, y);
         layer.add(chip);
-        cx += chip.chipW + 8;
+        cx += chip.chipW + GAP;
     }
 
     return cx;
