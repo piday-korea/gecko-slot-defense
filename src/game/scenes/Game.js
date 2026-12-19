@@ -2011,6 +2011,7 @@ export class Game extends Scene
             this.time.delayedCall(700, () => { if (this.S === S && S.egg === E && !S.over) { E.phase = 'spin'; openEggSummary(this); } });
         }
 
+        this.autoCardTick(dt);
         this.drawField(time / 1000);
         this.hud();
 
@@ -2683,7 +2684,7 @@ export class Game extends Scene
         this.waveBtn.setEnabled(!S.active && !S.over && !S.choosing && !(S.daily && (S.wave >= S.lastWave || S.en.length > 0)));
         this.waveBtn.setLabel(S.over ? '종료' : S.active ? '전투 중' : S.choosing ? '고르는 중' : S.wave === 0 ? '첫 웨이브' : `다음 · ${Math.ceil(Math.max(0, S.breakT))}초`);
         // 먹이 버프 "첫 스킬 카드 무료"가 남아 있으면 슈퍼푸드 없이도 열 수 있음
-        this.cardBtn.setLabel(S.freeCards > 0 ? `스킬 카드 무료 ${S.freeCards}` : `스킬 카드 ${S.sf}`);
+        this.cardBtn.setLabel(S.freeCards > 0 ? `스킬 카드 무료 ${S.freeCards}` : `스킬 카드 ${S.sf}/${SKILLS.cardMax}`); // 몇 장까지 모이는지 같이 (#45)
         // 흐릴 때 누르면 이유: 슈퍼푸드가 모자람 / 모든 스킬이 최고 레벨(뽑을 카드가 없음)
         const noCard = !this.battle.hasCards();
         const cardWhy = S.over ? null : noCard ? '모든 스킬이 최고 레벨이에요' : `슈퍼푸드가 ${SKILLS.cardCost - S.sf}개 모자라요`;
@@ -3192,6 +3193,31 @@ export class Game extends Scene
                 this.openCards(true);
             });
         }
+    }
+
+    // 자동 스킬이 켜져 있으면 쌓인 스킬 카드도 한 장씩 차례로 쓴다 (#45, skills.json autoCardGap 간격).
+    // 창이 떠 있거나 멈춤·알 보너스·고르는 중에는 기다린다. 슬롯 자동 돌리기는 멈추지 않는다(창을 띄우지 않으니까)
+    autoCardTick (dt)
+    {
+        const S = this.S;
+
+        if (!SV.autoSkill || S.over || S.paused || S.egg || S.choosing || this.modal || this.eggUi) return;
+        if (!(S.sf >= SKILLS.cardCost || S.freeCards > 0)) { this.autoCardT = Math.min(this.autoCardT || 0, SKILLS.autoCardGap / 2); return; }
+
+        this.autoCardT = (this.autoCardT || 0) - dt;
+        if (this.autoCardT > 0) return;
+        this.autoCardT = SKILLS.autoCardGap;
+        if (!this.battle.hasCards()) return;
+
+        const pick = this.battle.autoCardPick(this.battle.cardChoices());
+
+        // 교체를 직접 골라야 하는 카드만 나왔으면 이번엔 쓰지 않고(값도 안 냄) 조금 뒤에 다시 뽑아 본다
+        if (!pick) { this.autoCardT = SKILLS.autoCardGap * 3; return; }
+
+        if (S.freeCards > 0) S.freeCards--;
+        else S.sf -= SKILLS.cardCost;
+        if (pick.kind === 'gold' || pick.kind === 'rainbow') sfx.lvl();
+        this.showBanner(`자동 스킬 카드 · ${this.battle.giveSkill(pick.k, pick.n)}`);
     }
 
     // 스킬 카드 3장 중 하나 고르기 (v4 openCards). free = 대각성 보상(슈퍼푸드 안 씀)
