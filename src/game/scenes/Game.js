@@ -2697,6 +2697,38 @@ export class Game extends Scene
         this.refreshHud();
         this.renderSkills();
         this.renderInfo();
+        this.placeEggText();
+    }
+
+    // 알 보너스 무료 스핀 글자("무료 스핀 15회", "받은 골드…")를 딜러 정보 판에 가리지 않는 자리로.
+    // 정보 판(오른쪽 위)이 있으면 그 왼쪽 빈 곳 가운데, 왼쪽이 너무 좁으면 판 아래. 글이 자리보다 넓으면 줄을 바꾸고(큰 글자는 줄임)
+    placeEggText ()
+    {
+        const t = this.eggText;
+        const sub = this.eggSub;
+
+        if (!t.text) return;
+
+        const L = this.L;
+        const PAD = 10;
+        const box = this.info ? this.infoBox : null;
+        let x0 = L.SX + PAD;
+        let x1 = L.SX + L.SW - PAD;
+        let y = L.SY + L.SH * 0.1;
+
+        if (box)
+        {
+            if (box.x - PAD - x0 >= 260) x1 = box.x - PAD;
+            else y = box.y + box.h + PAD;
+        }
+
+        const w = x1 - x0;
+
+        t.setScale(1);
+        t.setScale(Math.min(1, w / Math.max(1, t.width)));
+        sub.setWordWrapWidth(w, true);
+        t.setPosition(Math.round((x0 + x1) / 2), Math.round(y));
+        sub.setPosition(t.x, Math.round(y + t.displayHeight + 6));
     }
 
     // 시너지 칩 줄: 아이콘 + 이름·숫자(지금/다음 단계) + 효과. 켜짐 = 밝게·초록 테두리, 하나만 더 = 흐리게.
