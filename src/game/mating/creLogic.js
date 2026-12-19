@@ -8,6 +8,7 @@
 import BATTLE from '../../data/battle.json';
 import { SV, saveSV, stageIndex } from '../save';
 import { UNLOCK_LV, targetLevel, recordBest, morphName } from '../morph/morphLogic';
+import { customName, forgetCre } from '../dress/dressLogic';
 import { MATING as CFG, breed, newSeed, founderGenome, founderPattern, morphOf, lookOf, creName, nameParts, visibleTraits, offspringOdds } from './genetics';
 
 const HOUR = 3600 * 1000;
@@ -69,7 +70,8 @@ function timeStage (born)
 }
 
 // 개체 하나를 화면·규칙에서 쓰기 좋은 모양으로
-// { id, founder, morph(도감 모프), look(그림), g, pat, seed, name, traits, hets, par, parName, born, inNest, level, stage, adult, growLeft }
+// name = 지어 준 이름(기획서 10.22)이 있으면 그 이름, 없으면 원래 이름(autoName: 무늬+모프). custom = 지어 준 이름인지
+// { id, founder, morph(도감 모프), look(그림), g, pat, seed, name, autoName, custom, traits, hets, par, parName, born, inNest, level, stage, adult, growLeft }
 export function view (id)
 {
     if (id.startsWith('f:'))
@@ -83,7 +85,7 @@ export function view (id)
         const g = founderGenome(m);
 
         return {
-            id, founder: true, morph: m, look: m, g, pat: f.pat, seed: f.seed, name: morphName(m), traits: visibleTraits(g), hets: [],
+            id, founder: true, morph: m, look: m, g, pat: f.pat, seed: f.seed, name: customName(id) || morphName(m), autoName: morphName(m), custom: !!customName(id), traits: visibleTraits(g), hets: [],
             par: null, parName: null, born: null, inNest, level, stage: stageIndex(level), adult: level >= UNLOCK_LV, growLeft: 0
         };
     }
@@ -96,7 +98,8 @@ export function view (id)
     const ts = level === null ? timeStage(c.born) : { st: stageIndex(level), left: 0 };
 
     return {
-        id, founder: false, morph: morphOf(c.g), look: lookOf(c.g), g: c.g, pat: c.pat, seed: c.seed, name: creName(c.g, c.pat),
+        id, founder: false, morph: morphOf(c.g), look: lookOf(c.g), g: c.g, pat: c.pat, seed: c.seed, name: customName(id) || creName(c.g, c.pat),
+        autoName: creName(c.g, c.pat), custom: !!customName(id),
         traits: visibleTraits(c.g), hets: nameParts(c.g).hets, par: c.par, parName: c.parName, born: c.born, inNest, level,
         stage: ts.st, adult: ts.st >= ADULT, growLeft: ts.left
     };
@@ -238,6 +241,7 @@ export function release (id)
 
     if (!canRelease(v)) return false;
     SV.cres = SV.cres.filter((c) => c.id !== id);
+    forgetCre(id); // 그 크레의 옷차림·이름·교감 (산 옷은 남음, 기획서 10.22)
     saveSV();
 
     return true;
@@ -298,6 +302,8 @@ export function moveToNest (id)
 
 // 둥지 크레가 부화한 크레면 그 개체 (둥지 화면 그림·이름용), 아니면 null
 export const nestIndividual = () => (SV.nestCre ? view(SV.nestCre) : null);
+// 둥지 크레 (부화한 크레든 도감 크레든) — 옷·이름·교감은 이 크레 id로 (기획서 10.22)
+export const nestCreView = () => nestIndividual() || view(`f:${SV.morph}`);
 
 // ---------- 개발용 확인 (?test=mating, 개발 화면에서만) ----------
 // 도감 크레 여러 마리를 Lv.100으로 + 부화한 성체(헷 등)를 넣는다. 메이팅 창에 [시간 건너뛰기]가 생긴다

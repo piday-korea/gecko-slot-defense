@@ -25,13 +25,18 @@ import { openDeco } from './decoScreen';
 import { drawRoom, drawGoldBorder } from './nestRoom';
 import { promoBlock, openCredits } from './promo';
 import { openBanners } from '../bannerPopup';
-import { mateOpen, topCount, UNLOCK, nestIndividual, EGGS as MATE_EGGS } from '../mating/creLogic';
+import { mateOpen, topCount, UNLOCK, nestIndividual, nestCreView, EGGS as MATE_EGGS } from '../mating/creLogic';
 import { nameParts } from '../mating/genetics';
 import { openMating } from './matingScreen';
 import { openForest } from './forestScreen';
 import { ensureForestIcon } from '../art/forestArt';
 import { FOREST, forestOpen, forestNoticePending, markForestNoticed, habitatList, MORPH_IDS } from '../forest/forestLogic';
-import { ensureCreArt, creTexKey } from '../art/creArt';
+import { ensureCreArt, ensureCreMoods, creTexKey } from '../art/creArt';
+import { ensureHeartTex } from '../art/outfitArt';
+import { openDress } from './dressScreen';
+import { openPhoto } from './photoCard';
+import { openNamePopup, closeNamePopup } from '../namePopup';
+import { BOND, BOND_MAX, bondLv, todayCount, bondToNext, pet, reactions, claimAchievements, customName, setName, OUTFITS } from '../dress/dressLogic';
 import { DAILY, DECO, refreshDay, dailyOpen, missionsOpen, bossOpen, bossLeft, claimableCount, hasDailyAlert, decoOpen, decoOwned, decoOn, offlinePending } from '../daily/dailyLogic';
 
 // 둥지(로비) 씬: 판과 판 사이에 머무는 곳 (기획서 10.1).
@@ -44,6 +49,8 @@ import { DAILY, DECO, refreshDay, dailyOpen, missionsOpen, bossOpen, bossLeft, c
 // [메이팅]은 Lv.100 크레 2마리에 열리고 메이팅·인큐베이터·내 크레 창(matingScreen.js)을 띄운다. 잠겨 있으면 "Lv100 성체 2마리 필요 (현재 n/2)".
 // [뉴칼레도니아]는 메이팅 알이 처음 부화하면 열리고 숲 창(forestScreen.js, 기획서 10.21)을 띄운다. 잠겨 있으면 "첫 해칭 시 해제". 처음 열리면 알림 한 번.
 // 둥지 크레가 부화한 크레면(기획서 10.20) 그 개체 무늬 그림(creArt.js)과 개체 이름을 보여 준다.
+// 크레 판 위쪽 [옷장] [이름] [사진](기획서 10.22): 옷입히기(dressScreen.js) · 이름 짓기(HTML 입력칸, namePopup.js) · 사진 카드(photoCard.js).
+// 크레를 누르거나 문지르면 쓰다듬기: 하트 + 눈 감기, 교감 단계가 오르면 꼬리 살랑·폴짝·비비기·반짝 반응이 늘어난다. 교감 줄은 경험치 막대 아래.
 // [꾸미기]는 숲 첫 클리어에 열리고 꾸미기 창(decoScreen.js)을 띄운다. 켜 둔 장식은 크레 판(사육장, nestRoom.js)에 보이고, 황금 테두리는 화면 둘레에(기획서 10.2-1).
 // 크레 판은 유리 사육장 안(nestRoom.js): 크레가 가끔 좌우로 걷거나 나뭇가지에 올라갔다 내려온다(heroLife).
 // 버튼·지갑·경험치 막대 옆 아이콘은 art/uiArt.js 그림(2배)이다.
@@ -91,7 +98,9 @@ export class Nest extends Scene
         // 수집 보너스 알림을 닫은 뒤에 오프라인 보상이 남아 있으면 이어서 띄운다
         this.onModalClosed = () =>
         {
+            closeNamePopup();
             this.draw();
+            this.checkOutfitAchieve(); // 창 안에서 첫 해칭 등을 이뤘을 수도
             if (this.offlineNext && !this.modal) { this.offlineNext = false; this.showOffline(); }
             if (!this.modal) this.showForestNotice();
         };
@@ -117,6 +126,8 @@ export class Nest extends Scene
 
         this.scale.on('resize', onResize);
         this.events.once('shutdown', () => this.scale.off('resize', onResize));
+        this.events.once('shutdown', closeNamePopup); // 이름 입력칸(HTML)은 화면이 바뀌면 꼭 없앤다
+        this.time.delayedCall(700, () => this.checkOutfitAchieve());
         this.input.on('pointerdown', () => initSound(this));
 
         // 지난번에 판 도중 페이지를 떠났으면 게임을 켤 때 그 판을 정산했다(main.js settleLeftRun). 한 번만 알려 준다
@@ -255,6 +266,25 @@ export class Nest extends Scene
         this.heroImg = this.add.image(hx, floorY, this.heroTex(stageIndex(SV.lv), HERO_FRAME.idle0)).setOrigin(0.5, 1).setScale(sc);
         this.ui.add(this.heroImg);
         this.heroLife({ hx, floorY, sc, climb: room.climb });
+        this.setupPetting();
+
+        // 크레 판 위쪽: [옷장] [이름] [사진] (기획서 10.22). 크레 그림 상자 폭 안, 사육장 위 테 바로 아래
+        {
+            const bh = tapSize(this, 44);
+            const gap = 8;
+            const bw = Math.floor(Math.min(small ? 150 : 130, (boxW - gap * 2) / 3));
+            const by = top + 36;
+            const list = [
+                [ '옷장', () => openDress(this), 0x5a3a7a ],
+                [ '이름', () => this.openNameEdit(), 0x2e4a7a ],
+                [ '사진', () => openPhoto(this), 0x7a4a1e ]
+            ];
+
+            list.forEach(([ label, fn, bg ], i) =>
+            {
+                this.button(PAD + 30 + i * (bw + gap), by, bw, bh, label, () => { initSound(this); if (!this.modal) fn(); }, { size: 17, bg, color: '#ffffff' });
+            });
+        }
 
         // 글자 줄의 판·막대는 사육장 그림 앞에 (g는 사육장보다 먼저 그려져서 따로)
         g = this.add.graphics();
@@ -270,11 +300,24 @@ export class Nest extends Scene
             y += 32;
         }
         const ind = nestIndividual(); // 둥지 크레가 부화한 크레면 개체 이름 (큰 글씨는 그림 모프 이름, 아래 줄에 전체 이름)
-        const nameT = this.text(this.ui, x, y, ind ? nameParts(ind.g).main : morphName(SV.morph), 52, C.ink, { big: true });
+        const cv = nestCreView();
+        const myName = cv ? customName(cv.id) : ''; // 지어 준 이름(기획서 10.22)이 있으면 큰 글씨는 그 이름, 아래 줄에 원래 이름
 
         // 등급 딱지
         const tag = this.text(this.ui, 0, 0, G.name, 20, '#1a120c', { shadow: 0 });
         const tw = tag.width + 24;
+        let nameSize = 52;
+        let nameT = this.text(this.ui, x, y, myName || (ind ? nameParts(ind.g).main : morphName(SV.morph)), nameSize, C.ink, { big: true });
+
+        // 긴 이름은 등급 딱지와 함께 글자 줄 폭에 들어가게 글씨를 줄인다
+        while (nameSize > 28 && nameT.width + 20 + tw > barW)
+        {
+            nameSize -= 4;
+            const str = nameT.text;
+
+            nameT.destroy();
+            nameT = this.text(this.ui, x, y, str, nameSize, C.ink, { big: true });
+        }
         const tx = x + nameT.width + 20;
         const ty = y + nameT.height / 2 - 18;
 
@@ -282,9 +325,11 @@ export class Nest extends Scene
         g.fillStyle(num(G.color)).fillRect(tx + 3, ty + 3, tw - 6, 30);
         tag.setPosition(tx + 12, ty + 18).setOrigin(0, 0.5);
         y += nameT.height + (small ? 4 : 14);
-        if (ind && ind.name !== nameT.text)
+        const subName = myName ? (ind ? ind.autoName : morphName(SV.morph)) : ind ? ind.name : null;
+
+        if (subName && subName !== nameT.text)
         {
-            const it = this.text(this.ui, x, y - (small ? 0 : 8), ind.name, 18, C.cream, { shadow: 0, wrap: barW });
+            const it = this.text(this.ui, x, y - (small ? 0 : 8), subName, 18, C.cream, { shadow: 0, wrap: barW });
 
             y = it.y + it.height + 8;
         }
@@ -304,6 +349,9 @@ export class Nest extends Scene
         this.text(this.ui, x + barW / 2, y + 17, max ? '최고 레벨!' : `경험치 ${Math.floor(SV.exp)} / ${need(SV.lv)}`, 16, C.ink, { shadow: 2 }).setOrigin(0.5);
         this.ui.add(this.add.image(x, y + 17, 'cur-exp').setScale(2)); // 막대 왼쪽 끝에 경험치 아이콘
         y += 50;
+
+        // 교감 줄 (기획서 10.22): "교감 ♥♥♡♡♡ 2단계 · 오늘 3/10"
+        y += this.drawBondLine(x, y, barW) + (small ? 6 : 10);
 
         // 다음 성장 단계 안내
         const si = stageIndex(SV.lv);
@@ -608,14 +656,16 @@ export class Nest extends Scene
     }
 
     // 둥지 크레 그림 키: 부화한 크레면 개체 무늬 그림(만들어 두고), 아니면 도감 모프 그림
+    // 옷을 입었거나 쓰다듬기 반응 칸(f = 'blink' 등)이면 도감 크레도 같은 코드로 그린 그림(옷 포함, 기획서 10.22)
     heroTex (st, f)
     {
-        const ind = nestIndividual();
+        const v = nestCreView();
 
-        if (!ind) return heroKey(SV.morph, st, 0, f);
-        ensureCreArt(this, ind, st);
+        if (!v) return heroKey(SV.morph, st, 0, f);
+        if (typeof f === 'string') ensureCreMoods(this, v, st);
+        else ensureCreArt(this, v, st);
 
-        return creTexKey(ind.id, st, f);
+        return creTexKey(v.id, st, f);
     }
 
     // ---------- 크레 움직임 (사육장 안) ----------
@@ -623,6 +673,7 @@ export class Nest extends Scene
     // 걸을 때는 대기0·대기1 그림을 번갈아 보여 주고 가는 쪽을 본다. 자리는 크레 그림 상자 안(글자 줄을 가리지 않음)
     heroLife ({ hx, floorY, sc, climb })
     {
+        this.lifeArgs = { hx, floorY, sc, climb }; // 쓰다듬기 반응이 끝나면 다시 시작
         const img = this.heroImg;
         const sh = this.heroShadow;
         const st = stageIndex(SV.lv);
@@ -687,6 +738,244 @@ export class Nest extends Scene
         for (const t of this.life.timers) t.remove();
         if (this.life.stepT) this.life.stepT.remove();
         this.life = null;
+    }
+
+    // ---------- 옷 · 쓰다듬기 · 이름 (기획서 10.22) ----------
+    // 업적 옷을 새로 받았으면 알려 준다 (예전 저장에서 이미 이룬 업적도 처음 들어올 때 한 번)
+    checkOutfitAchieve ()
+    {
+        const got = claimAchievements();
+
+        if (!got.length || !this.scene.isActive()) return;
+        sfx.lvl();
+        this.toast(`새 옷을 받았어요! ${got.map((i) => `${i.name}(${OUTFITS.achieve[i.achieve].name})`).join(', ')}`);
+    }
+
+    openNameEdit ()
+    {
+        const v = nestCreView();
+
+        if (!v) return;
+        openNamePopup({
+            current: customName(v.id),
+            autoName: v.autoName,
+            onSave: (n) =>
+            {
+                const saved = setName(v.id, n);
+
+                this.draw();
+                this.toast(saved ? `이름: ${saved}` : '원래 이름으로 돌아왔어요');
+            }
+        });
+    }
+
+    // 교감 줄: "교감 ♥♥♡♡♡ 2단계 · 오늘 3/10". 높이를 돌려준다. 쓰다듬으면 refreshBond()로 그 자리에서 바뀜
+    drawBondLine (x, y, w)
+    {
+        const v = nestCreView();
+
+        if (!v) return 0;
+        ensureHeartTex(this);
+        const hsc = this.small ? 3 : 2;
+        const label = this.text(this.ui, x, y, '교감', 16, C.cream, { shadow: 0 });
+        const cy = y + label.height / 2;
+        const hearts = [];
+        let hx = x + label.width + 10;
+
+        for (let i = 0; i < BOND_MAX; i++)
+        {
+            const im = this.add.image(hx, cy, 'heart').setOrigin(0, 0.5).setScale(hsc);
+
+            this.ui.add(im);
+            hearts.push(im);
+            hx += im.displayWidth + 2;
+        }
+        const t = this.text(this.ui, hx + 8, cy, '', 15, C.cream, { shadow: 0 }).setOrigin(0, 0.5);
+
+        this.bondUi = { hearts, t, w: w - (hx + 8 - x) };
+        this.refreshBond();
+
+        return Math.max(label.height, hearts[0].displayHeight) + 2;
+    }
+
+    refreshBond ()
+    {
+        const v = nestCreView();
+        const b = this.bondUi;
+
+        if (!v || !b || !b.t.active) return;
+        const lv = bondLv(v.id);
+        const n = todayCount(v.id);
+
+        b.hearts.forEach((im, i) => im.setTexture(i < lv ? 'heart' : 'heart-empty'));
+        const next = bondToNext(v.id);
+        const long = `${lv}단계 · 오늘 ${n}/${BOND.perDay}${next ? ` · 다음 단계까지 ${next}` : ' · 최고 단계!'}`;
+
+        b.t.setText(long);
+        if (b.t.width > b.w) b.t.setText(`${lv}단계 · 오늘 ${n}/${BOND.perDay}`);
+    }
+
+    // 크레 그림을 누르거나 문지르면 쓰다듬기. 문지르기는 BOND.rubPx만큼 끌 때마다 한 번 더
+    setupPetting ()
+    {
+        const img = this.heroImg;
+
+        img.setInteractive({ useHandCursor: true });
+        let last = null;
+        let dist = 0;
+
+        img.on('pointerdown', (p) => { if (this.modal) return; last = { x: p.x, y: p.y }; dist = 0; this.petHero(); });
+        img.on('pointermove', (p) =>
+        {
+            if (!last || !p.isDown || this.modal) return;
+            dist += Math.hypot(p.x - last.x, p.y - last.y);
+            last = { x: p.x, y: p.y };
+            if (dist >= BOND.rubPx) { dist = 0; this.petHero(); }
+        });
+        const up = () => { last = null; };
+
+        img.on('pointerup', up);
+        img.on('pointerout', up);
+    }
+
+    // 하트 n개를 크레 머리 위에서 띄움
+    hearts (n, big = false)
+    {
+        const img = this.heroImg;
+
+        ensureHeartTex(this);
+        const dir = img.flipX ? -1 : 1;
+        const hx = img.x + dir * img.displayWidth * 0.28;
+        const hy = img.y - img.displayHeight * 0.9;
+
+        for (let i = 0; i < n; i++)
+        {
+            const h = this.add.image(hx + (Math.random() - 0.5) * 60, hy, 'heart').setScale(big ? 5 : 4);
+
+            this.fx.add(h);
+            this.tweens.add({
+                targets: h, y: hy - 70 - Math.random() * 50, x: h.x + (Math.random() - 0.5) * 40, alpha: 0,
+                delay: i * 90, duration: 900 + Math.random() * 300, ease: 'Sine.easeOut', onComplete: () => h.destroy()
+            });
+        }
+    }
+
+    // 크레 위 말풍선 글 (잠깐 떴다 사라짐)
+    bubble (str)
+    {
+        const img = this.heroImg;
+        const t = this.text(this.fx, img.x, img.y - img.displayHeight - 30, str, 18, '#ffe2a8', { shadow: 0, align: 'center' }).setOrigin(0.5, 1);
+
+        t.setBackgroundColor('#1d150f').setPadding(12, 8, 12, 8);
+        t.x = Math.max(PAD + t.width / 2 + 8, t.x);
+        this.tweens.add({ targets: t, y: t.y - 16, alpha: { from: 1, to: 0 }, delay: 1300, duration: 500, onComplete: () => t.destroy() });
+    }
+
+    // 쓰다듬기 한 번: 교감 기록 + 반응(눈 감기 + 열린 반응 하나). 너무 자주 누르면 쉬고 싶어 함
+    petHero ()
+    {
+        const v = nestCreView();
+        const img = this.heroImg;
+
+        if (!v || !img || !img.active || !this.lifeArgs) return;
+        const r = pet(v.id);
+        const { sc, floorY } = this.lifeArgs;
+        const st = stageIndex(SV.lv);
+
+        if (r.kind === 'stressed' || r.kind === 'rest')
+        {
+            // 고개를 돌리고(반대쪽을 봄) 잠깐 가만히
+            if (r.kind === 'stressed') { sfx.no(); this.restTold = Date.now(); this.bubble('조금 쉬고 싶어 해요'); }
+            else if (!this.restTold || Date.now() - this.restTold > 2500) { this.restTold = Date.now(); this.bubble('지금은 쉬는 중이에요'); }
+            this.reactHero((done) =>
+            {
+                img.setTexture(this.heroTex(st, 0)).setFlipX(!img.flipX);
+                this.tweens.add({ targets: img, x: img.x + (img.flipX ? -8 : 8), duration: 220, yoyo: true });
+                this.time.delayedCall(1600, done);
+            });
+
+            return;
+        }
+
+        const lv = bondLv(v.id);
+        const unlocked = reactions(v.id).filter((k) => k !== 'blink');
+        const extra = unlocked.length ? unlocked[Math.floor(Math.random() * unlocked.length)] : null;
+
+        this.hearts(r.kind === 'gain' ? (lv >= 4 ? 5 : 3) : 1, r.lvUp > 0);
+        if (r.kind === 'full' && (!this.fullTold || Date.now() - this.fullTold > 4000)) { this.fullTold = Date.now(); this.bubble('오늘은 충분히 교감했어요'); }
+        if (r.kind === 'gain') sfx.place();
+        this.refreshBond();
+
+        this.reactHero((done) =>
+        {
+            const blink = () => { img.setTexture(this.heroTex(st, 'blink')); this.time.delayedCall(700, done); };
+
+            img.setScale(sc);
+            if (extra === 'wag')
+            {
+                let k = 0;
+                const ev = this.time.addEvent({ delay: 140, repeat: 4, callback: () => { img.setTexture(this.heroTex(st, k++ % 2 ? 'wag1' : 'wag0')); if (k >= 5) { ev.remove(); blink(); } } });
+
+                this.reactEv = ev;
+            }
+            else if (extra === 'hop')
+            {
+                img.setTexture(this.heroTex(st, 'blink'));
+                this.tweens.add({ targets: img, y: img.y - 22, duration: 170, yoyo: true, ease: 'Quad.easeOut', onComplete: blink });
+            }
+            else if (extra === 'nuzzle')
+            {
+                img.setTexture(this.heroTex(st, 'blink'));
+                this.tweens.add({ targets: img, angle: img.angle + (img.flipX ? 9 : -9), duration: 260, yoyo: true, repeat: 1, ease: 'Sine.easeInOut', onComplete: () => this.time.delayedCall(200, done) });
+            }
+            else if (extra === 'sparkle')
+            {
+                this.hearts(3, true);
+                this.flash(0xffe0f0, 0.15);
+                blink();
+            }
+            else blink();
+        }, floorY);
+
+        if (r.lvUp)
+        {
+            sfx.jackpot();
+            this.flash(0xffc0d8, 0.3);
+            const newReact = { wag: '꼬리 살랑', hop: '폴짝', nuzzle: '고개 비비기', sparkle: '반짝반짝' }[BOND.levels[r.lvUp - 1].react];
+
+            this.time.delayedCall(300, () => this.toast(`교감 ${r.lvUp}단계!${newReact ? ` 새 반응: ${newReact}` : ''}${r.items.length ? ` · 새 옷: ${r.items.map((i) => i.name).join(', ')}` : ''}`));
+        }
+    }
+
+    // 반응 하나를 돌린다: 걷기·숨쉬기를 멈추고 → play(done) → 끝나면 다시 사육장 움직임. 반응 중에 또 쓰다듬으면 앞 반응은 끊고 새로
+    reactHero (play)
+    {
+        const img = this.heroImg;
+        const { sc, floorY } = this.lifeArgs;
+
+        this.stopHeroLife();
+        if (this.reactEv) { this.reactEv.remove(); this.reactEv = null; }
+        if (this.reactT) this.reactT.remove();
+        this.tweens.killTweensOf(img);
+        img.setScale(sc);
+        if (img.y > floorY - 12) img.y = floorY; // 바닥에서 숨쉬던 중이면 바닥으로 (나뭇가지 위면 그대로)
+        const token = {};
+
+        this.reactToken = token;
+        play(() =>
+        {
+            if (this.reactToken !== token || !img.active) return;
+            this.reactToken = null;
+            img.setTexture(this.heroTex(stageIndex(SV.lv), HERO_FRAME.idle0));
+            this.heroLife(this.lifeArgs);
+        });
+        // 혹시 끝 신호가 안 와도 다시 움직이게
+        this.reactT = this.time.delayedCall(3500, () =>
+        {
+            if (this.reactToken !== token || !img.active) return;
+            this.reactToken = null;
+            this.heroLife(this.lifeArgs);
+        });
     }
 
     // ---------- 수집 보너스 소급 알림 ----------

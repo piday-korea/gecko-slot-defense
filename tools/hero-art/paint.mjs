@@ -184,7 +184,21 @@ export function drawCell (look, stageIndex, frame, noTail)
         }
     }
 
-    if (!hit)
+    // 감은 눈(쓰다듬기 반응 'blink'): 눈 자리를 머리 색으로 덮고, 위로 볼록한 웃는 눈선(^)을 외곽선 색으로
+    if (frame === 'blink')
+    {
+        const Hd = tone('head');
+        const y0 = Math.round(eye.cy);
+
+        for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) if (part[y * CELL + x] === PART.EYE) bmp.set(x, y, Hd[y < y0 ? LIGHT : BASE]);
+        for (let x = Math.floor(eye.cx - eye.rx); x <= Math.floor(eye.cx + eye.rx); x++)
+        {
+            const y = y0 + (Math.abs(x + 0.5 - eye.cx) > eye.rx * 0.45 ? 1 : 0);
+
+            if (part[y * CELL + x] === PART.EYE) bmp.set(x, y, Hd[OUTLINE]);
+        }
+    }
+    else if (!hit)
     {
         const hx = Math.floor(eye.cx - eye.rx * 0.45);
         const hy = Math.floor(eye.cy - eye.ry * 0.45);

@@ -70,6 +70,9 @@ function cut (src, cx, cy, r, sc = 1, sil = false)
     return c;
 }
 
+// 모프·단계마다 전투 그림을 칸(48×48)의 어디에서 잘랐는지 { x, y, w, h } (전투 머리 옷을 같은 자리에 겹치려고, outfitArt.js)
+export const HERO_BOX = {};
+
 export function registerMorphTextures (scene)
 {
     const add = (key, canvas) => { if (!scene.textures.exists(key)) scene.textures.addCanvas(key, canvas); };
@@ -99,6 +102,8 @@ export function registerMorphTextures (scene)
             const mid = idle.x + idle.w / 2;
             const half = Math.ceil(Math.max(mid - u.x, u.x + u.w - mid));
             const box = { x: Math.floor(mid - half), y: u.y, w: half * 2, h: u.h };
+
+            HERO_BOX[`${m.id}-${st}`] = box;
 
             for (let frog = 0; frog < 2; frog++)
             {

@@ -198,6 +198,9 @@ export function scrollView (scene, parent, x, y, w, h)
 
             return max;
         },
+        // 지금 끌어 내린 만큼 / 그만큼 내려서 보기 (창을 다시 그려도 보던 자리 그대로 두려고, done 뒤에)
+        offset: () => off,
+        scrollTo: (v) => set(v),
         // 내용 맨 아래 y: 칸 안 글·그림 중 가장 아래 (그래픽은 크기를 몰라 빼고 잰다)
         bottom ()
         {

@@ -9,6 +9,7 @@ import BATTLE from '../../data/battle.json';
 import MATING from '../../data/mating.json';
 import { heroIconKey } from '../art/morphArt';
 import { ensureCreArt, creIconKey } from '../art/creArt';
+import { wearSig } from '../dress/dressLogic';
 import { C, confirmBox, isSmall, sceneH, tapSize, scrollView, fs } from './uiKit';
 import { josa } from '../josa';
 import { morphName } from '../morph/morphLogic';
@@ -25,10 +26,10 @@ const MATE_GROW = MATING.growHours;
 // 상태: tab 0 메이팅 / 1 내 크레, a·b = 고른 부모 id
 const state = { tab: 0, a: null, b: null };
 
-// 개체 아이콘 그림 키 (도감 크레는 도감 그림, 부화한 크레는 개체 무늬 그림)
+// 개체 아이콘 그림 키 (도감 크레는 도감 그림, 부화한 크레는 개체 무늬 그림). 옷을 입었으면 옷 입은 그림(기획서 10.22)
 function iconKey (scene, v)
 {
-    if (v.founder) return heroIconKey(v.morph, v.stage, 0);
+    if (v.founder && !wearSig(v.id)) return heroIconKey(v.morph, v.stage, 0);
     ensureCreArt(scene, v, v.stage);
 
     return creIconKey(v.id, v.stage);
@@ -465,6 +466,7 @@ export function creList (scene, c, A, list, ticks, small, reopen, o = {})
         const badge = v.inNest ? '둥지 크레' : v.founder ? '도감 크레' : null;
 
         ty = nt.y + nt.height + 4;
+        if (v.custom) { const at = scene.text(R, tx, ty - 2, v.autoName, 13, C.mut, { shadow: 0, wrap: TW }); ty = at.y + at.height + 4; } // 지어 준 이름 아래 원래 이름
         if (badge) { const bt = scene.text(R, tx, ty, badge, 13, v.inNest ? C.amb : '#9fd0ff', { shadow: 0 }); ty = bt.y + bt.height + 4; }
         const mt = scene.text(R, tx, ty, `모프 ${v.traits.join(' · ') || '노멀'}`, 14, C.cream, { shadow: 0, wrap: TW });
 
