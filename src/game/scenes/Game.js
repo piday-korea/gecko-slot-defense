@@ -75,7 +75,13 @@ const REEL_GAP = 2;
 const WIN_PAD = 7; // 릴 창 테두리 + 안쪽 여백
 const LEVER_GAP = 6;
 const SYM_FONT = 14; // 심볼 이름 글자 (폰에서도 읽히게 줄이지 않음)
-let AUTOSPIN_W = 112; // [자동] 돌리기 버튼 폭 (돌리기 버튼 오른쪽)
+let AUTOSPIN_W = 112;
+// 자동 돌리기가 잠깐 기다릴 때 결과 문구 자리에 보여 줄 이유 (Game.setAutoHold)
+const AUTO_HOLD_TEXT = {
+    gold: '자동 · 골드 부족으로 대기 중',
+    place: '자동 · 배치 대기 중 (교체하거나 먹이로)',
+    card: '자동 · 스킬 카드 선택 대기 중'
+}; // [자동] 돌리기 버튼 폭 (돌리기 버튼 오른쪽)
 const AUTOSPIN_GAP = 8; // [돌리기]와 [자동] 사이
 
 // 화면 크기에 따라 캐비닛·막대 크기를 정한다 (씬을 만들 때 한 번, 높이가 바뀌면 캐비닛 높이만 다시)
@@ -1634,7 +1640,7 @@ export class Game extends Scene
             S.awakeT = AW.bigSeconds;
             sfx.awake();
             this.jackpot('대각성!');
-            this.stopAutoSpin('스킬 카드를 골라요');
+            S.cardSoon = true; // 카드 창이 뜰 때까지 자동 돌리기는 기다림 (멈추지 않음)
             this.time.delayedCall(900, () => { if (this.S === S) this.openCards(true); });
         }
         else if (!free && r.awake)
@@ -1697,7 +1703,7 @@ export class Game extends Scene
         let y = m.y + 28;
 
         y += this.text(c, m.x + w / 2, y, '자동 돌리기', 22, C.amb, { big: true }).setOrigin(0.5, 0).height + 8;
-        y += this.text(c, m.x + w / 2, y, '몇 번 돌릴까요? 무료 스핀은 따로 돌고 이어서 돌아요.\n골드 부족·칸 가득·알 보너스·스킬 카드가 뜨면 멈춰요.', 13, C.mut, { align: 'center', shadow: 0, wrap: w - 48 }).setOrigin(0.5, 0).height + 16;
+        y += this.text(c, m.x + w / 2, y, '몇 번 돌릴까요? 무료 스핀은 따로 돌고 이어서 돌아요.\n골드 부족·칸 가득·스킬 카드는 기다렸다가 이어서 돌고, 알 보너스가 뜨면 멈춰요.', 13, C.mut, { align: 'center', shadow: 0, wrap: w - 48 }).setOrigin(0.5, 0).height + 16;
 
         A.counts.forEach((n, i) =>
         {
@@ -1721,15 +1727,29 @@ export class Game extends Scene
     {
         SV.autoSpinN = n;
         saveSV();
-        this.autoSpin = { n, done: 0 };
+        this.autoSpin = { n, done: 0, hold: null }; // hold = 잠깐 대기 이유 (gold / place / card), 풀리면 저절로 이어 돎
         this.showAutoSpin();
         this.nextAutoSpin(60);
+    }
+
+    // 자동 돌리기가 잠깐 기다리는 이유. 직접 [멈춤]을 누른 것과 달리 끄지 않고, 이유가 풀리면 저절로 이어서 돈다.
+    // gold = 골드가 스핀 값보다 적음 / place = 딜러 칸이 다 차서 배치(교체·먹이) 대기 / card = 스킬 카드 고르는 중(수동 스킬만)
+    setAutoHold (h)
+    {
+        const A = this.autoSpin;
+
+        if (!A || A.hold === h) return;
+        A.hold = h;
+        this.showAutoSpin();
+        if (h) this.out.setText(AUTO_HOLD_TEXT[h]);
+        else if (Object.values(AUTO_HOLD_TEXT).includes(this.out.text)) this.out.setText('');
     }
 
     // 자동 멈춤. reason = 짧은 이유(빈 글자면 직접 멈춤, null이면 알림 없이)
     stopAutoSpin (reason = null)
     {
         if (!this.autoSpin) return;
+        if (this.autoSpin.hold && Object.values(AUTO_HOLD_TEXT).includes(this.out.text)) this.out.setText('');
         this.autoSpin = null;
         if (this.autoTimer) { this.autoTimer.remove(); this.autoTimer = null; }
         this.showAutoSpin();
@@ -1741,7 +1761,7 @@ export class Game extends Scene
         const A = this.autoSpin;
 
         if (!this.autoSpinBtn) return;
-        this.autoSpinBtn.setLabel(A ? `자동 ${A.done}/${A.n}\n멈춤` : '자동');
+        this.autoSpinBtn.setLabel(A ? `자동 ${A.done}/${A.n}\n${A.hold ? '대기 · 멈춤' : '멈춤'}` : '자동');
         this.autoSpinBtn.setGrad(A ? SPIN_GRAD_FS : SPIN_GRAD, A ? '#ffffff' : '#3a1d00');
     }
 
@@ -1762,14 +1782,22 @@ export class Game extends Scene
         if (!A) return;
         if (S.over) { this.stopAutoSpin(null); return; }
 
-        // 기다림: 릴이 도는 중, 멈춤, 설명서 같은 창
-        if (this.busy || S.paused || this.modal) { wait(); return; }
+        // 기다림: 릴이 도는 중, 멈춤(일시정지·설정), 부활 광고·설명서·스킬 카드 같은 창, 대각성 카드가 곧 뜸.
+        // 창이 닫히면 그대로 이어서 돈다. 스킬 카드 창(수동 스킬)이면 이유를 보여 줌
+        if (this.busy || S.paused || this.modal || S.cardSoon)
+        {
+            if (this.modal && this.modal.autoHold) this.setAutoHold(this.modal.autoHold);
+            wait();
+
+            return;
+        }
         if (S.egg) { this.stopAutoSpin('알 보너스! 알을 직접 골라요'); return; }
 
-        // 새 딜러: 칸이 다 찼으면(교체 창을 띄워야 함) 멈춤, 빈 칸이 있으면 알아서 놓기
+        // 새 딜러: 칸이 다 찼으면 직접 교체·먹이로 바꿀 때까지 기다림(배치 대기), 빈 칸이 있으면 알아서 놓기
         if (S.pending)
         {
-            if (this.battle.full()) { this.stopAutoSpin('딜러 칸이 다 찼어요. 교체하거나 먹이로 바꿔요'); return; }
+            if (this.battle.full()) { this.setAutoHold('place'); wait(); return; }
+            this.setAutoHold(null);
             this.autoPlace();
             this.nextAutoSpin(300 / S.speed);
 
@@ -1780,12 +1808,14 @@ export class Game extends Scene
         if (this.lineTimer && S.speed === 1) { wait(); return; }
 
         // 무료 스핀이 남았으면 그것부터 돌림(횟수에 안 셈). 판 시작 무료 스핀처럼 아직 안 돌기 시작한 것도
-        if (S.fs > 0) { this.pull(); if (!this.busy) wait(); return; }
+        if (S.fs > 0) { this.setAutoHold(null); this.pull(); if (!this.busy) wait(); return; }
 
         if (A.done >= A.n) { this.stopAutoSpin(`${A.n}회 다 돌렸어요`); return; }
 
-        if (S.gold < spinCost(S.spins, S.wave, S.forest ? S.forest.spinDisc : 0) && !SLOT.testFreeSpin) { this.stopAutoSpin('골드가 모자라요'); return; }
+        // 골드가 모자라면 끄지 않고 기다림: 전투로 골드가 스핀 값만큼 모이면 저절로 이어 돎
+        if (S.gold < spinCost(S.spins, S.wave, S.forest ? S.forest.spinDisc : 0) && !SLOT.testFreeSpin) { this.setAutoHold('gold'); wait(); return; }
 
+        this.setAutoHold(null);
         A.done++;
         this.showAutoSpin();
         this.pull();
@@ -2164,17 +2194,16 @@ export class Game extends Scene
 
             this.spr(key, x, y, 10 + LANE[d.r]);
 
-            for (let i = 0; i < d.star; i++)
-            {
-                const sx = COLX[d.c] - d.star * 2 + i * 4;
-                const sy = y - 4;
+            // 등급(★): 그 칸 발밑 가운데에 검은 판 + 노란 점. 모든 그림보다 위 겹(gOver)이라 옆·아래 칸 그림이 커도 가려지지 않고,
+            // 머리 위가 아니라 자기 칸 안(발밑)이라 위 칸 딜러 것과 헷갈리지 않는다. 맨 아래 줄도 전장 안에 들어감
+            const sy = LANE[d.r] - 2;
+            const sx0 = COLX[d.c] - d.star * 2;
 
-                R(go, '#000000', sx - 1, sy - 1, 5, 5);
-                R(go, '#ffd23f', sx, sy, 3, 3);
-            }
+            R(go, '#000000', sx0 - 1, sy - 1, d.star * 4 + 1, 5);
+            for (let i = 0; i < d.star; i++) R(go, '#ffd23f', sx0 + i * 4, sy, 3, 3);
 
             // 파이어업 중: ★ 왼쪽에 작은 불꽃 (공격하는 딜러만)
-            if (S.fire && !D.wall) this.drawFlame(go, COLX[d.c] - d.star * 2 - 7, y - 6, t + d.c * 0.3 + d.r * 0.7);
+            if (S.fire && !D.wall) this.drawFlame(go, sx0 - 7, sy - 2, t + d.c * 0.3 + d.r * 0.7);
 
             if (S.sel === d && D.range) R(go, '#ffc04a88', COLX[d.c], LANE[d.r] + 2, Math.min(FW, D.range), 1);
 
@@ -3234,16 +3263,16 @@ export class Game extends Scene
     // 스킬 카드 3장 중 하나 고르기 (v4 openCards). free = 대각성 보상(슈퍼푸드 안 씀)
     openCards (free)
     {
-        this.stopAutoSpin('스킬 카드를 골라요');
         const S = this.S;
 
+        S.cardSoon = false;
         initSound(this);
         if (S.over) return;
 
         // 대각성 무료 카드가 다른 창과 겹치면 버리지 않고 미뤄 뒀다가 창이 닫히면 띄운다
         if (this.modal)
         {
-            if (free) S.freeCardWait = (S.freeCardWait || 0) + 1;
+            if (free) { S.freeCardWait = (S.freeCardWait || 0) + 1; S.cardSoon = true; }
 
             return;
         }
@@ -3284,6 +3313,9 @@ export class Game extends Scene
         const w = Math.max(460 * kc, ch.length * (cw + 10) + 50);
         const cx0 = Math.round((w - (ch.length * (cw + 10) - 10)) / 2);
         const m = this.openModal(w, head + chH + 30);
+
+        // 자동 돌리기는 끄지 않고 이 창이 닫힐 때까지 기다림. 수동 스킬이면 "스킬 카드 선택 대기 중" (자동 스킬은 카드를 알아서 쓰니 안 띄움)
+        if (!SV.autoSkill) m.c.autoHold = 'card';
         // 카드 종류별 모양 (금 = 스킬 +2레벨, 무지개 = 원하는 스킬 +3레벨, 슬롯 강화)
         const LOOK = {
             normal: { bg: 0x3a3046 },
@@ -3445,7 +3477,6 @@ export class Game extends Scene
     // 스킬 칸이 가득 찼을 때 바꿀 칸 고르기 (v4 openReplace)
     openReplace (k, lv)
     {
-        this.stopAutoSpin('스킬 칸이 다 찼어요');
         const S = this.S;
         const was = S.paused;
         const K = SK[k];
@@ -3455,6 +3486,7 @@ export class Game extends Scene
         const m = this.openModal(MW, 130 + n * 46);
         let y = m.y + 22;
 
+        if (!SV.autoSkill) m.c.autoHold = 'card'; // 스킬 카드 고르기의 이어짐: 자동 돌리기는 기다렸다가 이어 돎
         S.paused = true;
         y += this.text(m.c, m.x + 24, y, '스킬 칸이 가득 찼어요', 23, C.amb, { big: true }).height + 8;
         y += this.text(m.c, m.x + 24, y, `새 스킬 ${josa(K.name, '을')} 어느 칸과 바꿀까요? 버린 스킬은 먹이가 돼요.`, 13, C.ink, { shadow: 0, wrap: MW - 50 }).height + 12;
@@ -3736,7 +3768,7 @@ export class Game extends Scene
 
         sfx.defeat();
         this.lostSfx = true;
-        this.stopAutoSpin(null);
+        // 자동 돌리기는 끄지 않음: 부활 창이 떠 있는 동안 기다렸다가, 부활하면 이어 돎 (정산하면 showEnd에서 꺼짐)
         if (this.modal) { this.modal.destroy(); this.modal = null; }
         S.paused = true;
 
