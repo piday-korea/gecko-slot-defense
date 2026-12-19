@@ -417,7 +417,7 @@ export class Nest extends Scene
 
             if (bt.width > right) bt.setText(`다음 판 버프 ${buffList().length}/${MAX_BUFFS}`); // 좁으면 짧게
             if (bt.y - bt.height < y) bt.setVisible(false); // 위 글과 겹치면 제목은 빼고 칩만 (칩에 버프 이름이 보임)
-            buffChipRow(this, this.ui, x, by, { h: chipH, maxW: right, empty: small ? '아직 없어요' : '아직 없어요 · [먹이주기]에서 먹이를 주면 받아요' });
+            buffChipRow(this, this.ui, x, by, { h: chipH, maxW: right, plate: true, empty: small ? '아직 없어요' : '아직 없어요 · [먹이주기]에서 먹이를 주면 받아요' });
         }
     }
 

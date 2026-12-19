@@ -59,7 +59,19 @@ export function buffChipRow (scene, layer, x, y, opts = {})
 
     if (!groups.length)
     {
-        if (opts.empty) layer.add(scene.add.text(x, y + (opts.h || 40) / 2, opts.empty, { fontFamily: FONT, fontSize: `${fs(scene, 14)}px`, color: C.mut }).setOrigin(0, 0.5));
+        if (opts.empty)
+        {
+            const t = scene.add.text(x + (opts.plate ? 12 : 0), y + (opts.h || 40) / 2, opts.empty, { fontFamily: FONT, fontSize: `${fs(scene, 14)}px`, color: opts.plate ? C.cream : C.mut }).setOrigin(0, 0.5);
+
+            // plate = 잔디·바닥 그림 위에 놓일 때: 글자 뒤에 어두운 판을 깔아 읽히게 (둥지 크레 판)
+            if (opts.plate)
+            {
+                const ph = Math.max(t.height + 10, Math.min(opts.h || 40, t.height + 16));
+
+                layer.add(scene.add.rectangle(x, t.y, Math.min(t.width + 24, maxW), ph, 0x0b0705, 0.8).setOrigin(0, 0.5).setStrokeStyle(2, 0x5c4632, 0.9));
+            }
+            layer.add(t);
+        }
 
         return x;
     }
