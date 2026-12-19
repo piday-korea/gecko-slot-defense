@@ -12,7 +12,8 @@
 //        await AdMob.prepareRewardVideoAd({ adId: '보상형 광고 단위 ID' });
 //        const reward = await AdMob.showRewardVideoAd();   // 끝까지 보면 보상 이벤트가 온다
 //        return !!reward;                                  // 보상을 받았으면 true, 닫았으면 false
-//      (광고를 못 불러오면 지금처럼 fallbackWait()로 3초 대기 후 true를 줄지, false를 줄지 그때 정한다)
+//      ★ AdMob으로 바꿀 땐 끝까지 본 경우에만 보상: 보상 이벤트가 왔을 때만 true, 못 불러왔거나
+//        중간에 닫으면 false ("광고를 불러오지 못했어요" 안내). fallbackWait()의 대기 후 보상은 웹 전용이다.
 //   3) AdMob 광고는 앱 위에 따로 뜨므로 게임 일시정지(pauseGame/resumeGame)는 그대로 쓰면 된다.
 //   4) 광고 단위 ID는 ads.json에 칸을 하나 만들어 두고 읽는다(코드에 직접 쓰지 않음).
 // ───────────────────────────────────────────────────────────────────────────
@@ -312,6 +313,8 @@ function playPromoVideo ()
         }
 
         // 영상을 못 불러오면: 3초 대기 화면으로 대신하고 보상은 준다
+        // [웹 전용] 홍보 영상을 못 불러오면 잠깐 기다린 뒤 보상을 그대로 준다 (웹엔 진짜 광고가 없어서).
+        // AdMob으로 바꿀 땐 끝까지 본 경우에만 보상 — 이 대기 보상은 쓰지 않는다 (맨 위 설명 2번).
         function fallbackWait ()
         {
             if (waiting || ended || done) return;
