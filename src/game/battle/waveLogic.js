@@ -11,11 +11,11 @@ export function effHp (T)
     return T.hp * n * r;
 }
 
-// 잡몹 하나 (0~1 숫자 r로 mix를 위에서부터 맞춤). R = 숲(waves.json 최상위) 또는 waves.json stages.사막·동굴
+// 잡몹 하나 (0~1 숫자 r로 mix를 위에서부터 맞춤, toWave가 있는 줄은 그 웨이브까지만). R = 숲(waves.json 최상위) 또는 waves.json stages.사막·동굴
 // budget = 사막·동굴의 체력 예산용 숲 줄을 만드는 중(forestOnly 줄은 빼서, 숲에만 있는 변화가 사막·동굴 총 체력을 키우지 않게)
 function pick (w, R, r, budget = false)
 {
-    const mix = R.mix.find((x) => !(budget && x.forestOnly) && w >= x.fromWave && r < x.below);
+    const mix = R.mix.find((x) => !(budget && x.forestOnly) && w >= x.fromWave && !(x.toWave && w > x.toWave) && r < x.below);
 
     return mix ? mix.bug : R.defaultBug;
 }
@@ -88,7 +88,8 @@ export function buildQueue (w, W, EN, o = {})
 // 일일 보스 사냥 웨이브 i(1부터)의 줄 (기획서 10.8): 호위 잡몹 조금 + 보스 한 마리.
 // DB = daily.json boss. 웨이브 i는 일반 판 eqWaves[i-1] 웨이브의 세기로 친다:
 //   잡몹 체력 = 그 웨이브 잡몹 배수 × 스테이지 hpMult, 보스 체력 = 같은 자리 숲 보스 체력 × 그 웨이브 보스 배수 × hpMult.
-// o.stage = { id, hpMult }, o.boss = 보스 키, o.big = 큰 보스 자리인지, o.rnd = 난수 함수
+//   단, 보스 체력은 같은 웨이브 일반 판 보스의 DB.hpCapVsNormal배를 넘지 않는다(#46).
+// o.stage = { id, hpMult, rampWaves }, o.boss = 보스 키, o.big = 큰 보스 자리인지, o.rnd = 난수 함수
 export function buildDailyQueue (i, W, EN, DB, o)
 {
     const rnd = o.rnd || Math.random;
@@ -104,8 +105,20 @@ export function buildDailyQueue (i, W, EN, DB, o)
     for (let k = 0; k < n; k++) q.push({ t: pick(eq, R, rnd()), m, mm: m });
 
     const fb = o.big ? W.boss.bigBoss : W.boss.boss; // 같은 자리 숲 보스 (체력 기준)
+    let hp = EN[fb].hp * bm;
 
-    q.push({ t: o.boss, m: bm * EN[fb].hp / EN[o.boss].hp, mm: m });
+    // 상한(#46): 같은 스테이지 일반 판 eq웨이브 보스 체력 × hpCapVsNormal을 넘지 않게.
+    // 일반 판 보스 = 그 웨이브 자리(보스/큰 보스)의 숲 보스 체력 × 보스 배수 × 서서히 붙는 스테이지 배수(rampWaves)
+    if (DB.hpCapVsNormal > 0)
+    {
+        const nfb = eq % W.boss.bigEvery === 0 ? W.boss.bigBoss : W.boss.boss;
+        const ramp = st.rampWaves > 0 ? 1 + (sm - 1) * Math.min(1, eq / st.rampWaves) : sm;
+        const normal = EN[nfb].hp * (1 + W.bossHpPerWave * (eq - 1)) * ramp;
+
+        hp = Math.min(hp, normal * DB.hpCapVsNormal);
+    }
+
+    q.push({ t: o.boss, m: hp / EN[o.boss].hp, mm: m });
 
     return q;
 }
