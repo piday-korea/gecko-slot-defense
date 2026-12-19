@@ -576,24 +576,35 @@ export class Game extends Scene
         };
 
         // 자원 자리: 큰 화면은 예전 자리 그대로, 작은 화면은 실제 글자 폭(가장 긴 값 기준)만큼 차례로 띄운다
+        // 둥지 칸은 체력 + 거북 보호막(파란 "+100")까지 들어가게 넉넉히 잡는다 (예전: "38 +100진형"처럼 붙어 보임)
+        const nestW = this.textW('999', 15) + 6 + this.textW('+999', 13);
         let rx = [ 190, 280, 385, 465, 585 ];
 
         if (SMALL)
         {
             let x = 18;
 
-            rx = [ [ 32, '99999' ], [ 32, '100 +99' ], [ this.textW('진형', 15), '9/9' ], [ 32, '99' ], [ this.textW('웨이브', 15), '20/20' ] ].map(([ lw, v ]) =>
+            rx = [ [ 32, '99999' ], [ 32, null ], [ this.textW('진형', 15), '9/9' ], [ 32, '99' ], [ this.textW('웨이브', 15), '20/20' ] ].map(([ lw, v ]) =>
             {
                 const at = x;
 
-                x += lw + 6 + this.textW(v, 15) + 14;
+                x += lw + 6 + (v === null ? nestW : this.textW(v, 15)) + 14;
 
                 return at;
             });
         }
+        else
+        {
+            // 큰 화면: 예전 자리 그대로 두되, 둥지 칸이 모자라면 오른쪽 칸들을 그만큼 민다
+            const push = rx[1] + 32 + 6 + nestW + 18 - rx[2];
+
+            if (push > 0) for (let i = 2; i < rx.length; i++) rx[i] += push;
+        }
 
         this.goldText = res(this.L.TOP.x + rx[0], '골드', 'cur-gold');
         this.nestText = res(this.L.TOP.x + rx[1], '둥지', 'cur-nestHp');
+        // 거북 보호막 (둥지 체력 옆, 파란색 작은 글씨)
+        this.barText = this.text(this.ui, 0, cy, '', 13, '#78c8ff', { shadow: 0 }).setOrigin(0, 0.5);
         this.dlText = res(this.L.TOP.x + rx[2], '진형');
         this.sfText = res(this.L.TOP.x + rx[3], '슈퍼푸드', 'cur-sf');
         this.waveText = res(this.L.TOP.x + rx[4], '웨이브');
@@ -2000,6 +2011,7 @@ export class Game extends Scene
             this.time.delayedCall(700, () => { if (this.S === S && S.egg === E && !S.over) { E.phase = 'spin'; openEggSummary(this); } });
         }
 
+        this.autoCardTick(dt);
         this.drawField(time / 1000);
         this.hud();
 
@@ -2596,7 +2608,9 @@ export class Game extends Scene
         const set = (t, v) => { v = String(v); if (t.text !== v) t.setText(v); };
 
         set(this.goldText, S.gold);
-        set(this.nestText, Math.ceil(S.nest) + (S.barrier > 0 ? ` +${Math.ceil(S.barrier)}` : ''));
+        set(this.nestText, Math.ceil(S.nest));
+        set(this.barText, S.barrier > 0 ? `+${Math.ceil(S.barrier)}` : '');
+        this.barText.x = this.nestText.x + this.nestText.width + 6;
         this.nestText.setColor(S.nest <= BATTLE.nestLowWarn ? '#ff5a4a' : C.amb);
         set(this.dlText, `${S.dl.length}/${DEALERS.maxDealers}`);
         set(this.sfText, S.sf);
@@ -2632,7 +2646,11 @@ export class Game extends Scene
         const endlessTag = S.endless ? '무한 모드 · ' : '';
         const dy = S.endless ? 22 : 0; // 무한 모드 기록 줄만큼 보스 줄을 내림
 
-        set(this.endlessText, S.endless ? `무한 최고 ${eb ? waveRecord(eb) : '기록 없음 · 첫 도전!'}` : '');
+        // 무한 모드: "지금 n웨이브 / 최고 m웨이브". 최고 기록은 판이 끝날 때 저장(지금처럼)하므로 여기서는 저장된 값을 보여 주고,
+        // 끝까지 버틴 웨이브가 그보다 많아지면 "기록 경신 중!"을 붙인다
+        set(this.endlessText, S.endless
+            ? `지금 ${S.wave}웨이브 / ${eb ? `최고 ${eb}웨이브` : '최고 기록 없음 · 첫 도전!'}${eb && S.wave - (S.active ? 1 : 0) > eb ? ' · 기록 경신 중!' : ''}`
+            : '');
         this.bossName.y = this.L.SY + 30 + dy;
 
         const stName = S.daily ? `일일 보스 ${S.daily.name}` : stageById(S.stage).name; // 지금 스테이지 이름 (늘 보이게, 일일 보스면 보스 이름)
@@ -2666,7 +2684,7 @@ export class Game extends Scene
         this.waveBtn.setEnabled(!S.active && !S.over && !S.choosing && !(S.daily && (S.wave >= S.lastWave || S.en.length > 0)));
         this.waveBtn.setLabel(S.over ? '종료' : S.active ? '전투 중' : S.choosing ? '고르는 중' : S.wave === 0 ? '첫 웨이브' : `다음 · ${Math.ceil(Math.max(0, S.breakT))}초`);
         // 먹이 버프 "첫 스킬 카드 무료"가 남아 있으면 슈퍼푸드 없이도 열 수 있음
-        this.cardBtn.setLabel(S.freeCards > 0 ? `스킬 카드 무료 ${S.freeCards}` : `스킬 카드 ${S.sf}`);
+        this.cardBtn.setLabel(S.freeCards > 0 ? `스킬 카드 무료 ${S.freeCards}` : `스킬 카드 ${S.sf}/${SKILLS.cardMax}`); // 몇 장까지 모이는지 같이 (#45)
         // 흐릴 때 누르면 이유: 슈퍼푸드가 모자람 / 모든 스킬이 최고 레벨(뽑을 카드가 없음)
         const noCard = !this.battle.hasCards();
         const cardWhy = S.over ? null : noCard ? '모든 스킬이 최고 레벨이에요' : `슈퍼푸드가 ${SKILLS.cardCost - S.sf}개 모자라요`;
@@ -2680,6 +2698,38 @@ export class Game extends Scene
         this.refreshHud();
         this.renderSkills();
         this.renderInfo();
+        this.placeEggText();
+    }
+
+    // 알 보너스 무료 스핀 글자("무료 스핀 15회", "받은 골드…")를 딜러 정보 판에 가리지 않는 자리로.
+    // 정보 판(오른쪽 위)이 있으면 그 왼쪽 빈 곳 가운데, 왼쪽이 너무 좁으면 판 아래. 글이 자리보다 넓으면 줄을 바꾸고(큰 글자는 줄임)
+    placeEggText ()
+    {
+        const t = this.eggText;
+        const sub = this.eggSub;
+
+        if (!t.text) return;
+
+        const L = this.L;
+        const PAD = 10;
+        const box = this.info ? this.infoBox : null;
+        let x0 = L.SX + PAD;
+        let x1 = L.SX + L.SW - PAD;
+        let y = L.SY + L.SH * 0.1;
+
+        if (box)
+        {
+            if (box.x - PAD - x0 >= 260) x1 = box.x - PAD;
+            else y = box.y + box.h + PAD;
+        }
+
+        const w = x1 - x0;
+
+        t.setScale(1);
+        t.setScale(Math.min(1, w / Math.max(1, t.width)));
+        sub.setWordWrapWidth(w, true);
+        t.setPosition(Math.round((x0 + x1) / 2), Math.round(y));
+        sub.setPosition(t.x, Math.round(y + t.displayHeight + 6));
     }
 
     // 시너지 칩 줄: 아이콘 + 이름·숫자(지금/다음 단계) + 효과. 켜짐 = 밝게·초록 테두리, 하나만 더 = 흐리게.
@@ -3143,6 +3193,31 @@ export class Game extends Scene
                 this.openCards(true);
             });
         }
+    }
+
+    // 자동 스킬이 켜져 있으면 쌓인 스킬 카드도 한 장씩 차례로 쓴다 (#45, skills.json autoCardGap 간격).
+    // 창이 떠 있거나 멈춤·알 보너스·고르는 중에는 기다린다. 슬롯 자동 돌리기는 멈추지 않는다(창을 띄우지 않으니까)
+    autoCardTick (dt)
+    {
+        const S = this.S;
+
+        if (!SV.autoSkill || S.over || S.paused || S.egg || S.choosing || this.modal || this.eggUi) return;
+        if (!(S.sf >= SKILLS.cardCost || S.freeCards > 0)) { this.autoCardT = Math.min(this.autoCardT || 0, SKILLS.autoCardGap / 2); return; }
+
+        this.autoCardT = (this.autoCardT || 0) - dt;
+        if (this.autoCardT > 0) return;
+        this.autoCardT = SKILLS.autoCardGap;
+        if (!this.battle.hasCards()) return;
+
+        const pick = this.battle.autoCardPick(this.battle.cardChoices());
+
+        // 교체를 직접 골라야 하는 카드만 나왔으면 이번엔 쓰지 않고(값도 안 냄) 조금 뒤에 다시 뽑아 본다
+        if (!pick) { this.autoCardT = SKILLS.autoCardGap * 3; return; }
+
+        if (S.freeCards > 0) S.freeCards--;
+        else S.sf -= SKILLS.cardCost;
+        if (pick.kind === 'gold' || pick.kind === 'rainbow') sfx.lvl();
+        this.showBanner(`자동 스킬 카드 · ${this.battle.giveSkill(pick.k, pick.n)}`);
     }
 
     // 스킬 카드 3장 중 하나 고르기 (v4 openCards). free = 대각성 보상(슈퍼푸드 안 씀)

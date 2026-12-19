@@ -26,8 +26,9 @@ export const isStandalone = () =>
     window.matchMedia('(display-mode: fullscreen)').matches ||
     window.matchMedia('(display-mode: standalone)').matches;
 
-// 터치 폰을 세로로 들고 있는지 (PC 창이 세로로 길쭉한 것은 제외)
-const portraitQuery = window.matchMedia('(orientation: portrait) and (pointer: coarse)');
+// 화면(창)이 세로로 길쭉한지. 예전에는 터치 폰만 봤는데(pointer: coarse), 터치로 안 잡히는 기기·PC 창을 세로로 줄이면
+// 안내 없이 게임이 세로 크기로 바뀌며 찌그러져 보였다 → 창 비율만 본다 (index.html #rotate 안내와 같은 조건)
+const portraitQuery = window.matchMedia('(orientation: portrait)');
 
 // 화면(칸) 비율에 맞는 게임 크기(정수). 16:9보다 넓으면 가로를, 좁으면 세로를 늘린다
 export function gameSizeFor (w, h)
@@ -56,6 +57,8 @@ function fitContainer ()
     const h = Math.floor(safe.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom));
 
     if (w <= 0 || h <= 0) return;
+    // 세로인 동안은 "가로로 돌려 주세요" 안내가 덮고 있으니 게임 크기를 바꾸지 않는다(가로로 돌아오면 다시 맞춤)
+    if (game && portraitQuery.matches) return;
 
     let bw = w;
     let bh = h;
@@ -76,7 +79,7 @@ function fitContainer ()
     else game.scale.refresh();
 }
 
-// 세로로 들면 게임을 잠깐 멈추고, 가로로 돌리면 이어서 (안내 화면 뒤에서 곤충이 오지 않게)
+// 세로가 되면 판(Game)을 잠깐 멈추고, 가로로 돌아오면 이어서 (안내 화면 뒤에서 곤충이 오지 않게)
 function onOrientation ()
 {
     if (!game) return;

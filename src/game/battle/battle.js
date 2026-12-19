@@ -630,10 +630,25 @@ export class Battle
 
         if (e.drop)
         {
-            S.sf += e.drop;
-            S.fl.push({ x: cx(e), y: e.y - e.h - 8, txt: '슈퍼푸드+' + e.drop, c: '#ff8fc0', t: 1.4 });
+            // 스킬 카드(판 안 슈퍼푸드)는 skills.json cardMax장까지만 모인다. 넘친 장수는 먹이로 (#45)
+            const got = Math.max(0, Math.min(e.drop, SKILLS.cardMax - S.sf));
+            const over = e.drop - got;
+
+            S.sf += got;
             sfx.superfood();
-            this.h.banner('슈퍼푸드 +' + e.drop + ' · 스킬 카드를 열어요');
+            if (over > 0)
+            {
+                S.food += over * SKILLS.cardOverFood;
+                S.fl.push({ x: cx(e), y: e.y - e.h - 8, txt: `먹이+${over * SKILLS.cardOverFood}`, c: '#ff8fc0', t: 1.4 });
+                this.h.banner(`카드가 가득 찼어요 (최대 ${SKILLS.cardMax}장) · 넘친 카드는 먹이 +${over * SKILLS.cardOverFood}`);
+            }
+            else
+            {
+                S.fl.push({ x: cx(e), y: e.y - e.h - 8, txt: '슈퍼푸드+' + got, c: '#ff8fc0', t: 1.4 });
+                this.h.banner(S.sf >= SKILLS.cardMax
+                    ? `슈퍼푸드 +${got} · 카드가 가득 찼어요 (${SKILLS.cardMax}장) · 스킬 카드를 열어 주세요`
+                    : `슈퍼푸드 +${got} · 스킬 카드를 열어요`);
+            }
         }
     }
 
@@ -1414,6 +1429,39 @@ export class Battle
         }
 
         return ch;
+    }
+
+    // 자동 스킬이 켜져 있을 때 쌓인 스킬 카드를 대신 고르기 (#45). ch = cardChoices() 결과.
+    // 고르는 순서: 무지개(가진 스킬 중 가장 높은 레벨에 +3) → 가진 스킬을 올리는 카드(금 카드·높은 레벨 먼저) → 빈 칸이 있으면 새 스킬
+    // (궁극기는 맨 나중). 스킬 칸이 꽉 차서 교체를 골라야 하는 카드만 나오면 null(직접 고르게 둠)
+    autoCardPick (ch)
+    {
+        const S = this.S;
+        const free = S.sk.length < S.maxSk;
+        const owned = S.sk.filter((s) => !SK[s.k].ult && s.lv < SKILLS.maxLevel).sort((a, b) => b.lv - a.lv);
+        let best = null;
+
+        for (const card of ch)
+        {
+            let score = -1;
+            let k = card.k;
+
+            if (card.kind === 'rainbow')
+            {
+                if (owned.length) { score = 100; k = owned[0].k; }
+            }
+            else
+            {
+                const ex = S.sk.find((s) => s.k === card.k);
+
+                if (ex && !SK[card.k].ult && ex.lv < SKILLS.maxLevel) score = 50 + card.n * 10 + ex.lv;
+                else if (!ex && free) score = SK[card.k].ult ? 10 : 30 + card.n * 10;
+            }
+
+            if (score > (best ? best.score : -1)) best = { score, k, n: card.n, kind: card.kind };
+        }
+
+        return best;
     }
 
     // ---------- 배치 ----------

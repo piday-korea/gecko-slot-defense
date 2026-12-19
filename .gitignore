@@ -158,3 +158,6 @@ vite.config.ts.timestamp-*
 
 # 개발자용 "모든 것 해제" 저장 코드 (npm run make-master-save가 만듦, 저장소에 올리지 않음)
 tools/master-save/output/
+
+# 테스트용 저장 코드 (npm run make-test-save가 만듦, 저장소에 올리지 않음)
+tools/test-save/output/

@@ -83,7 +83,9 @@
             0%, 20% { transform: rotate(0deg); }
             60%, 100% { transform: rotate(-90deg); }
         }
-        @media (orientation: portrait) and (pointer: coarse) {
+        #rotate small { font-size: 15px; color: #b9a68a; }
+        /* 폰·태블릿·PC 창 모두: 세로로 길쭉해지면 안내 (판 중이면 게임이 멈춤, screen.js) */
+        @media (orientation: portrait) {
             #rotate { display: flex; }
         }
 
@@ -127,7 +129,8 @@
 
     <div id="rotate">
         <div class="phone"></div>
-        <div>폰을 가로로 돌려 주세요</div>
+        <div>가로로 돌려 주세요</div>
+        <small>게임은 잠깐 멈춰 있어요 · 가로가 되면 이어서 해요</small>
     </div>
 
     <div id="a2hs">

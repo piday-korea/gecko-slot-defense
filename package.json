@@ -15,7 +15,8 @@
     "art:mating": "node tools/hero-art/individual-preview.mjs",
     "art:outfits": "node tools/hero-art/outfit-preview.mjs",
     "sim:mating": "node tools/mating-sim/run.mjs",
-    "make-master-save": "node tools/master-save/make.mjs"
+    "make-master-save": "node tools/master-save/make.mjs",
+    "make-test-save": "node tools/test-save/make.mjs"
   },
   "dependencies": {
     "galmuri": "^2.40.3",

@@ -223,12 +223,14 @@ export function openManual (scene, st = {})
 
     // 내용: 작은 화면은 끌어서 보는 칸 안에 (오른쪽 스크롤 막대 자리 16은 비움)
     // 일일·꾸미기 탭은 칸이 4개(2×2)보다 많으면(옷입히기·광고) 큰 화면에서도 끌어서 본다
+    // 큰 화면도 내용이 창보다 길면(기본 규칙의 팁이 늘어난 경우 등) 끌어서 본다. 내용이 창 안에 들어가면 scrollView는 아무것도 안 함
     const scroll = small || (tab === 9 && MANUAL.daily.sections.length > 4);
-    const sv = scroll ? scrollView(scene, c, m.x + 12, top - 6, MW - 24, m.y + MH - 18 - (top - 6)) : null;
-    const ctx = { scene, c: sv ? sv.c : c, x: m.x + 28, y: top, w: MW - 56 - (scroll ? 16 : 0), h: MH - TOP_Y - 30, was, tab, sub: st.sub || 0, small };
+    const sv = scrollView(scene, c, m.x + 12, top - 6, MW - 24, m.y + MH - 18 - (top - 6));
+    const ctx = { scene, c: sv.c, x: m.x + 28, y: top, w: MW - 56 - (scroll ? 16 : 0), h: MH - TOP_Y - 30, was, tab, sub: st.sub || 0, small };
 
     [ basicTab, symbolTab, linesTab, synergyTab, skillsTab, growthTab, oddsTab, feedTab, bugTab, dailyTab ][tab](ctx);
-    if (sv) sv.done(sv.bottom() + 16);
+    // 끝까지 내렸을 때 마지막 줄이 창 아래 테두리에 붙어 잘려 보이지 않게 여백을 넉넉히 (전: 16)
+    sv.done(sv.bottom() + 40);
 
     // 만든 사람 (manual.json 맨 끝 credit): [닫기] 버튼 왼쪽에 작게. 탭 내용이 창 아래까지 차도 겹치지 않는 자리
     scene.text(c, m.x + MW - 216, m.y + 16 + xb / 2, MANUAL.credit, 13, MUT, { shadow: 0 }).setOrigin(1, 0.5);
@@ -670,7 +672,8 @@ function oddsSymbols ({ scene, c, x, y, w, small })
     const nt = scene.text(c, x, y, `${lvNote('dealer')} ${fill(MANUAL.odds.symbolNote)}${forestNote}`, 13, MUT, { shadow: 0, wrap: w });
 
     const cols = [ { x: 0, w: 160 }, { x: 170, w: 90, align: 'right' }, { x: 280, w: 160, align: 'right' }, { x: 460, w: 160, align: 'right' } ];
-    const ty = small ? Math.max(y + 50, below(nt, 12)) : y + 50;
+    // 위 설명 글이 세 줄이 되어도 표 제목(심볼·비중…)과 겹치지 않게, 큰 화면에서도 글 아래에 둔다
+    const ty = Math.max(y + 50, below(nt, 12));
 
     table(scene, c, x, ty, cols,
         [ '심볼', '비중', `${reelsWith.join('·')}번 릴`, `${reelsWithout.join('·')}번 릴` ],
@@ -744,11 +747,11 @@ function oddsSummon ({ scene, c, x, y, w, small })
     const cols = [ { x: 0, w: 200 }, { x: 210, w: 70, align: 'right' }, { x: 290, w: 130, align: 'right' } ];
 
     // 작은 화면: 두 무리를 위아래로 (글씨가 커서 나란히 놓으면 겹침)
-    let sy = small ? below(nt, 12) : y + 40;
+    let sy = Math.max(y + 40, below(nt, 12));
 
     [ left, right ].forEach((group, gi) =>
     {
-        let ty = small ? sy : y + 40;
+        let ty = sy;
         const gx = small ? x : x + gi * (w / 2 + 10);
 
         for (const F of group)
@@ -812,7 +815,7 @@ function oddsMorph ({ scene, c, x, y, w, small })
     const T = oddsTable();
 
     const nt = scene.text(c, x, y, fill(MANUAL.odds.morphNote), 13, MUT, { shadow: 0, wrap: w });
-    const ty = small ? Math.max(y + 40, below(nt, 12)) : y + 40;
+    const ty = Math.max(y + 40, below(nt, 12));
 
     // 등급별
     const gcols = [ { x: 0, w: 120 }, { x: 130, w: 60, align: 'right' }, { x: 200, w: 120, align: 'right' } ];
@@ -851,7 +854,7 @@ function oddsFeed ({ scene, c, x, y, w, small })
 {
     const nt = scene.text(c, x, y, fill(MANUAL.odds.feedNote), 13, MUT, { shadow: 0, wrap: w });
 
-    feedTable(scene, c, x, small ? Math.max(y + 50, below(nt, 12)) : y + 50, 28, w);
+    feedTable(scene, c, x, Math.max(y + 50, below(nt, 12)), 28, w);
 }
 
 function feedTab ({ scene, c, x, y, w, small })
