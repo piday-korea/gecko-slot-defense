@@ -214,8 +214,10 @@ export class Nest extends Scene
         const goY = rowY - GO_LIFT;
 
         this.goY = goY;
-        // 알림(토스트) 자리: 아래 버튼 줄 바로 위, 버튼 줄 가운데 (크레 판 위쪽의 경험치 막대·교감 줄을 가리지 않게)
-        this.toastAt = { x: (PAD + goX - 8) / 2, bottom: rowY - 10, maxW: goX - 8 - PAD - 24 };
+        // 알림(토스트) 자리: 아래 버튼 줄 위에 겹쳐 가운데 (크레 판의 경험치 막대·교감 줄과 판 아래쪽 "다음 판 버프" 줄을 가리지 않게).
+        // 잠긴 버튼을 눌렀을 때 그 줄 위에 잠깐 뜨고, 터치는 막지 않는다
+        // (메이팅·숲·옷장처럼 창이 떠 있을 때는 예전 자리 bottom 그대로: 그 창들의 알림 위치는 이미 맞춰 둠)
+        this.toastAt = { x: (PAD + goX - 8) / 2, bottom: rowY - 10, mid: rowY + ROW_PANEL_H / 2, maxW: goX - 8 - PAD - 24 };
 
         // 위 바: "둥지" + 작은 [도감] [설명서] ··· 지갑
         const TH = this.topH;
@@ -1156,7 +1158,7 @@ export class Nest extends Scene
 
         const bw = Math.ceil(t.width) + PX * 2;
         const bh = Math.ceil(t.height) + PY * 2;
-        const y0 = at.bottom - bh / 2;
+        const y0 = at.mid !== undefined && !this.modal ? at.mid + 6 : at.bottom - bh / 2; // 떠오르며 12 올라가니 끝날 때 가운데보다 조금 위
 
         box.clear();
         box.fillStyle(0x0b0705, 0.94).fillRect(-bw / 2, -bh / 2, bw, bh);
