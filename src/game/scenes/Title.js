@@ -9,6 +9,8 @@ import { autoOpenBanners, isBannerOpen } from '../bannerPopup';
 import { openExport, openImport, isSavePopupOpen, closeSavePopup } from '../savePopup';
 import { takeTransferDone } from '../saveTransfer';
 import { openSettings } from './settingsScreen';
+import { cloudOn, watchCloud } from '../cloud/cloudSave';
+import { cloudLabel, openAccount } from '../cloud/cloudUi';
 import { playBgm, bgmFor } from '../audio/bgm';
 import { openSoundTest } from './soundTest';
 
@@ -19,7 +21,8 @@ import { openSoundTest } from './soundTest';
 // 버튼을 누르면 시작하지 않는다(버튼은 링크만 새 탭으로 연다).
 // 들어오면 홍보·광고 배너 팝업이 한 번 뜬다(bannerPopup.js). 팝업이 떠 있는 동안에는 시작하지 않는다.
 // 가운데: "크레 슬롯 디펜스" 글자 아래에 크레(노멀 성체) 도트 그림을 크게(숨쉬기 동작), 코르크 받침 위에.
-// 오른쪽 위: [저장 내보내기] [저장 불러오기] (다른 기기로 진행도 옮기기, savePopup.js). 판 밖인 이 화면에서만 연다.
+// 오른쪽 위: [구글 로그인] (구글 계정으로 저장 이어 하기, cloud/, 기획서 10.25). 저장 코드로 옮기기(savePopup.js)는 [설정] 안에 있다.
+//   Firebase 주소(cloud.json)가 비어 있으면 예전처럼 [저장 내보내기] [저장 불러오기]가 나온다.
 // 왼쪽 위: [설정] (배경음악·효과음 볼륨, 광고 영상 소리 기본 켜기, 기획서 10.23·10.24).
 // 배경음악: 타이틀 곡 (기획서 10.24). 개발 화면에서 주소 뒤에 ?test=sound → 모든 효과음·배경음악을 들어 보는 창
 // 불러오기·되돌리기를 하면 게임이 새로 시작되고, 이 화면에서 결과를 알려 주는 불러오기 창이 다시 뜬다(그때는 배너 팝업을 띄우지 않음).
@@ -96,6 +99,7 @@ export class Title extends Scene
 
         // 저장 옮기기 창은 화면을 떠날 때 입력칸까지 확실히 없앤다
         this.events.once('shutdown', closeSavePopup);
+        this.events.once('shutdown', watchCloud(() => this.drawPromo(this.scale.width, this.scale.height)));
 
         playBgm(bgmFor('title')); // 첫 터치 전에는 소리가 안 나고, 첫 터치 때부터 들린다
 
@@ -103,7 +107,8 @@ export class Title extends Scene
 
         // 확인용 ?test=sound (개발 화면에서만): 모든 효과음·배경음악을 하나씩 들어 보는 창
         if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('test') === 'sound') openSoundTest(this);
-        else if (done) openImport(done);
+        else if (done === 'cloud-login') openAccount('구글에 저장된 진행도를 이어받았어요!');
+        else if (done && done !== 'cloud') openImport(done);
         else autoOpenBanners(this.game); // 배너 팝업 (오늘 하루 보지 않기를 했으면 안 뜸)
 
         this.tweens.add({ targets: hint, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });
@@ -138,8 +143,12 @@ export class Title extends Scene
         const SH = tapSize(this, 60);
         const sx = width - 16 - SW * 2 - 10;
 
-        this.button(sx, 16, SW, SH, '저장 내보내기', () => openExport(), { size: 19, up: true });
-        this.button(sx + SW + 10, 16, SW, SH, '저장 불러오기', () => openImport(), { size: 19, up: true });
+        if (cloudOn) this.button(sx + SW + 10, 16, SW, SH, cloudLabel(), () => { if (!this.modal) openAccount(); }, { size: 19, up: true });
+        else
+        {
+            this.button(sx, 16, SW, SH, '저장 내보내기', () => openExport(), { size: 19, up: true });
+            this.button(sx + SW + 10, 16, SW, SH, '저장 불러오기', () => openImport(), { size: 19, up: true });
+        }
 
         // 왼쪽 위: [설정]
         this.button(16, 16, Math.max(120, this.textW('설정', 19) + 48), SH, '설정', () => this.openSettings(), { size: 19, up: true });
@@ -149,7 +158,7 @@ export class Title extends Scene
     openSettings ()
     {
         if (this.modal || isBannerOpen() || isSavePopupOpen()) return;
-        openSettings(this);
+        openSettings(this, cloudOn ? { onExport: () => openExport(), onImport: () => openImport() } : {});
     }
 }
 

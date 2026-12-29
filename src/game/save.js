@@ -138,11 +138,17 @@ let frozen = false;
 
 export function freezeSave () { frozen = true; }
 
+// 저장할 때마다 불러 줄 함수 (구글 계정 연동이 "바뀐 게 있다"를 아는 데 씀, cloud/cloudSave.js)
+let savedHook = null;
+
+export function onSaved (fn) { savedHook = fn; }
+
 export function saveSV ()
 {
     if (frozen) return;
     try { localStorage.setItem(KEY, JSON.stringify(SV)); }
     catch (e) { /* 저장 못 해도 게임은 계속 */ }
+    if (savedHook) savedHook();
 }
 
 // 확인용 표시 (저장하지 않음). endless = 다음 판을 무한 모드 확인용 웨이브에서 시작 (battle.js newRun이 한 번 쓰고 끔)

@@ -19,6 +19,7 @@
     "make-test-save": "node tools/test-save/make.mjs"
   },
   "dependencies": {
+    "firebase": "^13.5.1",
     "galmuri": "^2.40.3",
     "phaser": "^4.3.0"
   },

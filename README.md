@@ -56,6 +56,7 @@ gecko-slot-defense/
 │       ├── slot/slotLogic.js   # 슬롯 규칙 (릴 결과·당첨·보상)
 │       ├── battle/battle.js    # 전투 규칙 (웨이브·곤충·딜러·스킬·사냥 보너스·정산)
 │       ├── save.js             # 크레 레벨 저장 (localStorage)
+│       ├── cloud/              # 구글 계정으로 저장 이어 하기 (Firebase, 주소는 data/cloud.json, 접근 규칙은 firestore.rules)
 │       ├── art/pixelArt.js     # 도트 그림 데이터
 │       ├── audio/sfx.js        # 효과음 (코드로 만든 소리)
 │       └── scenes/             # Boot(로딩) → Title(제목) → Game(슬롯 + 전투)
