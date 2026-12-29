@@ -1,5 +1,10 @@
 {
-  "firebase": { "apiKey": "", "authDomain": "", "projectId": "", "appId": "" },
+  "firebase": {
+    "apiKey": "AIzaSyAgCpitbn4i5SP2p6Xptr5YrwcEU9gIACQ",
+    "authDomain": "gecko-defense.firebaseapp.com",
+    "projectId": "gecko-defense",
+    "appId": "1:858618942296:web:e8af851d2505ba3e698b2d"
+  },
   "uploadGapSec": 60,
   "recheckAfterHiddenSec": 120
 }
