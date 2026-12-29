@@ -17,7 +17,8 @@ import { KEY, freezeSave } from './save';
 const PREFIX = 'gecko-slot-defense';
 const BACKUP_KEY = 'gecko-slot-defense-transfer-backup'; // 불러오기 직전 이 기기 저장 (되돌리기 한 번용, 코드와 같은 모양)
 const DONE_KEY = 'gecko-slot-defense-transfer-done'; // 새로 시작한 뒤 "불러왔어요/되돌렸어요"를 알려 주기 (sessionStorage)
-const DEVICE_ONLY = [ 'gecko-slot-defense-a2hs', 'gecko-slot-defense-banner-hide' ];
+export const CLOUD_KEY = 'gecko-slot-defense-cloud'; // 구글 계정 연동 기록 (이 기기에만, cloud/cloudSave.js)
+const DEVICE_ONLY = [ 'gecko-slot-defense-a2hs', 'gecko-slot-defense-banner-hide', CLOUD_KEY ];
 const FORMAT = 1; // 코드 형식 번호
 const HEAD = 'CRE';
 
@@ -235,7 +236,69 @@ export function undoImport ()
     return { ok: true };
 }
 
-// 새로 시작한 직후 한 번: 방금 불러왔는지('import')·되돌렸는지('undo'), 아니면 null
+// ---------- 구글 계정 연동용 (cloud/cloudSave.js) ----------
+// 켜 두기만 해도 바뀌는 칸(founders는 도감 크레의 무늬 번호를 처음 볼 때 저절로 만드는 것): 이것만 다르면 "진행도가 바뀌었다"고 보지 않는다
+const IDLE = [ 'lastSeen', 'offMin', 'daily', 'ads', 'settings', 'leftRun', 'founders' ];
+
+// 칸 순서와 상관없이 같은 내용이면 같은 글자
+const sorted = (v) => (v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.keys(v).sort().map((k) => [ k, sorted(v[k]) ]))
+    : Array.isArray(v) ? v.map(sorted) : v);
+
+// 진행도 지문: 두 저장이 같은 진행도인지 견주는 짧은 글자
+export function printOf (data)
+{
+    const main = JSON.parse(data[KEY]);
+
+    for (const k of IDLE) delete main[k];
+
+    return crc32(toB64url(JSON.stringify(sorted({ ...data, [KEY]: main }))));
+}
+
+// 이 기기의 지금 진행도 { code, print, lv, fresh 아직 아무것도 안 했는지 }. 저장이 없으면 null
+export function snapshot ()
+{
+    const data = readAll();
+
+    if (!data[KEY]) return null;
+
+    const main = JSON.parse(data[KEY]);
+    const fresh = !(main.runs > 0) && !(main.lv > 1) && !(main.best > 0) && !(main.cres && main.cres.length) && !main.leftRun;
+
+    return { code: encode(data), print: printOf(data), lv: main.lv, fresh };
+}
+
+// [되돌리기]용으로 이 저장 코드를 남겨 둔다
+export function keepBackup (code)
+{
+    try { localStorage.setItem(BACKUP_KEY, code); }
+    catch (e) { /* 못 남겨도 진행도는 그대로 */ }
+}
+
+// 구글에서 받은 저장으로 바꾸고 새로 시작. onWritten(지문) = 바꾼 직후 연동 기록을 남길 때
+export function applyCloud (code, what, onWritten)
+{
+    const r = decode(code);
+
+    if (!r.ok) return false;
+
+    try
+    {
+        const cur = readAll();
+
+        if (cur[KEY]) keepBackup(encode(cur));
+        if (!writeAll(r.data)) return false;
+        freezeSave();
+        onWritten(printOf(r.data));
+    }
+    catch (e) { return false; }
+
+    restart(what);
+
+    return true;
+}
+
+// 새로 시작한 직후 한 번: 방금 불러왔는지('import')·되돌렸는지('undo')·구글에서 이어받았는지('cloud'·'cloud-login'), 아니면 null
 export function takeTransferDone ()
 {
     try

@@ -10,6 +10,7 @@ import { setAdGame, setAdTestSkip } from '../ads/adService';
 import { resetAdDay, claimAdOutfits } from '../ads/adLimits';
 import { saveSV } from './save';
 import { setupAudio } from './audio/audioCore';
+import { setupCloud } from './cloud/cloudUi';
 
 // 게임 설정 안내: https://docs.phaser.io/api-documentation/typedef/types-core#gameconfig
 const config = {
@@ -58,6 +59,7 @@ const StartGame = (parent) => {
     }
 
     if (import.meta.env.DEV) window.__game = game; // 개발 화면에서만: 화면 크기별 확인 도구가 씬을 열 때 쓴다
+    setupCloud(game); // 구글 계정 저장 연동 (기획서 10.25)
     showA2hsGuide();
 
     return game;

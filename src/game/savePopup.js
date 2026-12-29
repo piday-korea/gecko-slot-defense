@@ -63,7 +63,7 @@ function addCss ()
     document.head.appendChild(s);
 }
 
-function el (tag, cls, text)
+export function el (tag, cls, text)
 {
     const e = document.createElement(tag);
 
@@ -73,7 +73,7 @@ function el (tag, cls, text)
     return e;
 }
 
-function btn (label, cls, onClick)
+export function btn (label, cls, onClick)
 {
     const b = el('button', cls ? `sp-btn ${cls}` : 'sp-btn', label);
 
@@ -89,7 +89,7 @@ const isTouch = () => window.matchMedia && window.matchMedia('(pointer: coarse)'
 export const isSavePopupOpen = () => !!root;
 
 // 창 틀(어두운 막 + 판 + [X])을 만들고 판을 돌려준다
-function openFrame (title)
+export function openFrame (title)
 {
     closeSavePopup();
 
@@ -171,7 +171,7 @@ function ask (panel, title, text, yes, onYes)
     panel.appendChild(wrap);
 }
 
-function setMsg (msg, text, kind)
+export function setMsg (msg, text, kind)
 {
     msg.textContent = text;
     msg.className = kind ? `sp-msg sp-${kind}` : 'sp-msg';

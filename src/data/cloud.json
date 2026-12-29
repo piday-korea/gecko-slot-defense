@@ -1,0 +1,5 @@
+{
+  "firebase": { "apiKey": "", "authDomain": "", "projectId": "", "appId": "" },
+  "uploadGapSec": 60,
+  "recheckAfterHiddenSec": 120
+}

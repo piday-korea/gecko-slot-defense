@@ -59,7 +59,7 @@ function slider (scene, parent, x, y, w, h, get, onMove, onEnd)
     return { draw, g, zone };
 }
 
-// opts.onClose: 창을 닫은 뒤 부를 것
+// opts.onClose: 창을 닫은 뒤 부를 것. opts.onExport·onImport: 저장 코드 버튼 (타이틀에서만, 판 도중에는 없음)
 export function openSettings (scene, opts = {})
 {
     if (scene.modal) return;
@@ -136,6 +136,19 @@ export function openSettings (scene, opts = {})
         const nx = nextAdOutfit();
 
         y += scene.text(L, x0, y, `광고를 끝까지 본 횟수 ${adTotal()}회${nx ? ` · 다음 옷 "${nx.item.name}"까지 ${nx.left}회` : ' · 광고 옷을 모두 받았어요'}`, 15, C.cream, { shadow: 0, wrap: IW }).height + 8;
+
+        // 비상용 저장 코드 (기획서 10.18): 평소에는 구글 계정 연동(10.25)을 쓴다
+        if (opts.onExport)
+        {
+            const bw = Math.floor((IW - 12) / 2);
+            const go = (fn) => () => { scene.closeModal(); fn(); };
+
+            y += 10;
+            y += scene.text(L, x0, y, '저장 코드 (구글 로그인을 못 쓸 때)', 19, C.ink, { shadow: 0, wrap: IW }).height + 10;
+            scene.button(x0, y, bw, bh, '저장 내보내기', go(opts.onExport), { parent: L, size: 18, up: true });
+            scene.button(x0 + bw + 12, y, bw, bh, '저장 불러오기', go(opts.onImport), { parent: L, size: 18, up: true });
+            y += bh + 8;
+        }
 
         return y;
     };
